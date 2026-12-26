@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -64,6 +65,7 @@ public final class GameLogKillParser {
     }
 
     public static final String OTHER_FACTION = "Other / Unrecognized";
+    public static final String UNKNOWN_NPC = "Unknown NPC";
 
     public static Optional<Long> extractCharacterId(String fileName) {
         Matcher m = FILE_NAME_CHARACTER_ID.matcher(fileName);
@@ -100,9 +102,7 @@ public final class GameLogKillParser {
                     continue;
                 }
                 boolean fleetMate = REMOTE_ASSISTANCE.matcher(plainText).find();
-                if (!fleetMate) {
-                    credit.named(target);
-                }
+                credit.named(target, fleetMate);
                 Optional<Instant> at = parseTimestamp(lineMatcher.group(1));
                 if (at.isPresent()) {
                     encounter = continueOrStart(encounter, encounters, at.get(), currentSystem);
@@ -121,13 +121,12 @@ public final class GameLogKillParser {
                 }
             } else if ("bounty".equalsIgnoreCase(category)) {
                 Optional<Instant> killedAt = parseTimestamp(lineMatcher.group(1));
-                Optional<String> killed = killedAt.map(credit::killedAt);
-                if (killed.isPresent()) {
-                    Double bounty = parseBountyAmount(plainText);
-                    kills.add(new ParsedKill(killedAt.get(), killed.get(), classifyFaction(killed.get()),
-                            currentSystem, bounty));
+                if (killedAt.isPresent() && credit.anyoneNamed()) {
                     encounter = continueOrStart(encounter, encounters, killedAt.get(), currentSystem);
-                    encounter.recordKill(killed.get(), killedAt.get(), bounty);
+                    String killed = credit.killedAt(killedAt.get(), encounter.npcs.keySet());
+                    Double bounty = parseBountyAmount(plainText);
+                    kills.add(new ParsedKill(killedAt.get(), killed, classifyFaction(killed), currentSystem, bounty));
+                    encounter.recordKill(killed, killedAt.get(), bounty);
                 }
             }
         }
@@ -169,13 +168,21 @@ public final class GameLogKillParser {
     }
 
     private static final class KillCredit {
-        private String lastNamed;
+        private String lastNpc;
+        private boolean fleetMateLast;
         private String lastHit;
         private Instant hitAt;
         private Instant creditedAt;
 
-        void named(String npc) {
-            lastNamed = npc;
+        void named(String name, boolean fleetMate) {
+            fleetMateLast = fleetMate;
+            if (!fleetMate) {
+                lastNpc = name;
+            }
+        }
+
+        boolean anyoneNamed() {
+            return lastNpc != null || fleetMateLast;
         }
 
         void hit(String npc, Instant at) {
@@ -188,14 +195,14 @@ public final class GameLogKillParser {
             lastHit = null;
         }
 
-        String killedAt(Instant at) {
+        String killedAt(Instant at, Set<String> npcsInThisFight) {
             boolean yours = lastHit != null && !at.isAfter(hitAt.plus(ENCOUNTER_GAP))
                     && (creditedAt == null || creditedAt.equals(at));
-            if (!yours) {
-                return lastNamed;
+            if (yours) {
+                creditedAt = at;
+                return lastHit;
             }
-            creditedAt = at;
-            return lastHit;
+            return fleetMateLast && !npcsInThisFight.contains(lastNpc) ? UNKNOWN_NPC : lastNpc;
         }
     }
 

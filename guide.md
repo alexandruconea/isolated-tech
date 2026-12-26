@@ -329,6 +329,8 @@ Your market sales come from **Update**: each sale of the item by any of your cha
 
 Everything Isolated Tech learns from your Gamelogs: the combat logs EVE writes on your computer. It finds them by itself; if not, set the folder in **Options > Settings...**. New kills show up within 10 minutes.
 
+EVE doesn't write which NPC a bounty was for, so a kill counts for the target you hit last. If you haven't hit anything since your last kill, or not in the last minute, it counts for the last NPC named in the fight. When the fight names only fleet mates you repair, it shows as **Unknown NPC**.
+
 It has three pages.
 
 **All Kills** counts your kills by date, faction, ship type and system.

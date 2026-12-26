@@ -124,8 +124,26 @@ class GameLogKillParserTest {
         assertEquals(1, parsed.encounters().size(), "the repairs still keep the fight going");
         assertEquals(List.of("Pithi Despoiler 1"), killsByNpc(parsed.encounters().getFirst()));
         assertEquals(List.of(), GameLogKillParser.parse(List.of(
-                "[ 2026.10.02 21:00:40 ] (combat) 64 remote shield boosted to Nozeu - Small Remote Shield Booster II",
-                bounty("21:00:41"))).encounters(), "without any NPC there's no fight to show");
+                "[ 2026.10.02 21:00:40 ] (combat) 64 remote shield boosted to Nozeu - Small Remote Shield Booster II"))
+                .encounters(), "without any NPC there's no fight to show");
+    }
+
+    @Test
+    void aKillInAFightWhereOnlyFleetMatesAreNamedIsOfAnUnknownNpc() {
+        GameLogKillParser.ParseResult parsed = GameLogKillParser.parse(List.of(
+                "[ 2026.10.02 21:00:00 ] (combat) 350 from Estamel Tharchon - Smashes",
+                "[ 2026.10.02 21:00:05 ] (combat) 64 remote armor repaired to Nozeu - Small Remote Armor Repairer II",
+                bounty("21:05:00"),
+                "[ 2026.10.02 21:05:01 ] (combat) 64 remote armor repaired to Nozeu - Small Remote Armor Repairer II",
+                bounty("21:05:02"),
+                "[ 2026.10.02 21:05:10 ] (combat) Estamel Tharchon misses you completely",
+                bounty("21:05:11")));
+
+        assertEquals(List.of("Unknown NPC", "Unknown NPC", "Estamel Tharchon"), killedNames(parsed));
+        ParsedEncounter fight = parsed.encounters().getLast();
+        assertEquals(List.of("Unknown NPC 2", "Estamel Tharchon 1"), killsByNpc(fight));
+        assertEquals(Instant.parse("2026-10-02T21:05:10Z"), fight.npcs().getLast().firstSeenAt(),
+                "an officer is first seen when the log names it, because its notes are kept by that moment");
     }
 
     @Test
