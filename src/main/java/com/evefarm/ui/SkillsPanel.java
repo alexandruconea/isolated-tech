@@ -623,7 +623,7 @@ public final class SkillsPanel extends TabPanel {
             @Override
             protected void done() {
                 updateButtons();
-                if (plan == null || plan.planId() != planId) {
+                if (!isOpen(planId)) {
                     return;
                 }
                 try {
@@ -659,6 +659,9 @@ public final class SkillsPanel extends TabPanel {
             @Override
             protected void done() {
                 updateButtons();
+                if (!isOpen(planId)) {
+                    return;
+                }
                 try {
                     QueueImport result = get();
                     apply(result.loaded(), planId);
@@ -678,6 +681,10 @@ public final class SkillsPanel extends TabPanel {
                 }
             }
         }.execute();
+    }
+
+    private boolean isOpen(long planId) {
+        return plan != null && plan.planId() == planId;
     }
 
     private void applyImport(SkillCatalogService.ItemRequirements imported) {
