@@ -46,6 +46,7 @@ class SkillsPanelTest {
     private static final SkillPlan OF_SECOND = new SkillPlan(2, SECOND, "Mining");
 
     private final CountDownLatch queueIsRead = new CountDownLatch(1);
+    private final CountDownLatch plansAreReadAfterTheQueue = new CountDownLatch(1);
     private SkillService skills;
     private SkillsPanel panel;
 
@@ -63,7 +64,12 @@ class SkillsPanelTest {
              MockedConstruction<SkillService> services = mockConstruction(SkillService.class)) {
             AppContext context = new AppContext(database);
             skills = services.constructed().getFirst();
-            when(skills.plans(PILOT)).thenReturn(List.of(OF_PILOT));
+            when(skills.plans(PILOT)).thenAnswer(call -> {
+                if (queueIsRead.getCount() == 0) {
+                    plansAreReadAfterTheQueue.countDown();
+                }
+                return List.of(OF_PILOT);
+            });
             when(skills.plans(SECOND)).thenReturn(List.of(OF_SECOND));
             when(skills.skillQueue(PILOT)).thenAnswer(call -> {
                 queueIsRead.await();
@@ -108,7 +114,7 @@ class SkillsPanelTest {
         Parts.until(() -> plans().equals(List.of(OF_SECOND)), this::plans);
 
         queueIsRead.countDown();
-        verify(skills, timeout(5_000).times(2)).plans(PILOT);
+        assertTrue(plansAreReadAfterTheQueue.await(5, TimeUnit.SECONDS), "the queue was read");
         CountDownLatch everythingBeforeIsShown = new CountDownLatch(1);
         BackgroundLoader.load(() -> 1, one -> everythingBeforeIsShown.countDown(), "nothing", failure -> {
         });
