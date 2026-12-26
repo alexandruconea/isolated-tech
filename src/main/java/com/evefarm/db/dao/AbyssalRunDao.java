@@ -15,7 +15,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -115,14 +114,8 @@ public final class AbyssalRunDao {
     }
 
     public void delete(long runId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement("DELETE FROM abyssal_run WHERE id = ?")) {
-                ps.setLong(1, runId);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to delete Abyssal run " + runId, e);
-            }
-        }
+        Queries.save(database, "DELETE FROM abyssal_run WHERE id = ?", "Failed to delete Abyssal run " + runId,
+                ps -> ps.setLong(1, runId));
     }
 
     public List<String> listShipNames() {
@@ -136,18 +129,7 @@ public final class AbyssalRunDao {
                 GROUP BY name COLLATE NOCASE
                 ORDER BY SUM(flown) DESC, LENGTH(name), name COLLATE NOCASE
                 """;
-        synchronized (database) {
-            List<String> names = new ArrayList<>();
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery(sql)) {
-                while (rs.next()) {
-                    names.add(rs.getString(1));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the names of the ships", e);
-            }
-            return names;
-        }
+        return Queries.list(database, sql, "the names of the ships", rs -> rs.getString(1));
     }
 
     public List<AbyssalRun> listRuns() {
@@ -158,114 +140,62 @@ public final class AbyssalRunDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY r.started_at DESC, r.id DESC
                 """;
-        synchronized (database) {
-            List<AbyssalRun> runs = new ArrayList<>();
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery(sql)) {
-                while (rs.next()) {
-                    Long tier = JdbcUtil.getNullableLong(rs, "tier");
-                    String weather = rs.getString("weather");
-                    String fleet = rs.getString("fleet");
-                    Long shipTypeId = JdbcUtil.getNullableLong(rs, "ship_type_id");
-                    Long duration = JdbcUtil.getNullableLong(rs, "duration_seconds");
-                    runs.add(new AbyssalRun(
-                            rs.getLong("id"),
-                            rs.getLong("character_id"),
-                            rs.getString("character_name"),
-                            Instant.parse(rs.getString("started_at")),
-                            duration == null ? null : duration.intValue(),
-                            tier == null ? null : tierOf(tier.intValue()),
-                            weather == null ? null : AbyssWeather.valueOf(weather),
-                            fleet == null ? null : AbyssFleet.valueOf(fleet),
-                            shipTypeId == null ? null : shipTypeId.intValue(),
-                            rs.getString("ship_name"),
-                            rs.getInt("survived") != 0,
-                            rs.getDouble("loot_value"),
-                            JdbcUtil.getNullableDouble(rs, "filament_cost"),
-                            rs.getString("notes")));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list Abyssal runs", e);
-            }
-            return runs;
-        }
+        return Queries.list(database, sql, "the Abyssal runs", AbyssalRunDao::run);
+    }
+
+    private static AbyssalRun run(ResultSet rs) throws SQLException {
+        Integer tier = JdbcUtil.getNullableInt(rs, "tier");
+        String weather = rs.getString("weather");
+        String fleet = rs.getString("fleet");
+        return new AbyssalRun(
+                rs.getLong("id"),
+                rs.getLong("character_id"),
+                rs.getString("character_name"),
+                Instant.parse(rs.getString("started_at")),
+                JdbcUtil.getNullableInt(rs, "duration_seconds"),
+                tier == null ? null : tierOf(tier),
+                weather == null ? null : AbyssWeather.valueOf(weather),
+                fleet == null ? null : AbyssFleet.valueOf(fleet),
+                JdbcUtil.getNullableInt(rs, "ship_type_id"),
+                rs.getString("ship_name"),
+                rs.getInt("survived") != 0,
+                rs.getDouble("loot_value"),
+                JdbcUtil.getNullableDouble(rs, "filament_cost"),
+                rs.getString("notes"));
     }
 
     public List<AbyssalLoot> listLoot(long runId) {
         String sql = "SELECT type_id, type_name, quantity, unit_price FROM abyssal_run_loot WHERE run_id = ? "
                 + "ORDER BY quantity * COALESCE(unit_price, 0) DESC, type_name";
-        synchronized (database) {
-            List<AbyssalLoot> loot = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, runId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        loot.add(new AbyssalLoot(rs.getInt("type_id"), rs.getString("type_name"),
-                                rs.getLong("quantity"), JdbcUtil.getNullableDouble(rs, "unit_price")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the loot of Abyssal run " + runId, e);
-            }
-            return loot;
-        }
+        return Queries.list(database, sql, "the loot of Abyssal run " + runId, ps -> ps.setLong(1, runId),
+                rs -> new AbyssalLoot(rs.getInt("type_id"), rs.getString("type_name"), rs.getLong("quantity"),
+                        JdbcUtil.getNullableDouble(rs, "unit_price")));
     }
 
     public Optional<AbyssalCargo> findCargo(long runId) {
-        String sql = "SELECT cargo_before, cargo_after FROM abyssal_run_cargo WHERE run_id = ?";
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, runId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    return rs.next()
-                            ? Optional.of(new AbyssalCargo(rs.getString("cargo_before"), rs.getString("cargo_after")))
-                            : Optional.empty();
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the cargo of Abyssal run " + runId, e);
-            }
-        }
+        return Queries.first(database, "SELECT cargo_before, cargo_after FROM abyssal_run_cargo WHERE run_id = ?",
+                "the cargo of Abyssal run " + runId, ps -> ps.setLong(1, runId),
+                rs -> new AbyssalCargo(rs.getString("cargo_before"), rs.getString("cargo_after")));
     }
 
     public Map<Integer, String> listIgnoredItems() {
-        String sql = "SELECT type_id, type_name FROM abyssal_ignored_item ORDER BY type_name COLLATE NOCASE";
-        synchronized (database) {
-            Map<Integer, String> items = new LinkedHashMap<>();
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery(sql)) {
-                while (rs.next()) {
-                    items.put(rs.getInt("type_id"), rs.getString("type_name"));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the items ignored as Abyssal loot", e);
-            }
-            return items;
-        }
+        Map<Integer, String> items = new LinkedHashMap<>();
+        Queries.each(database, "SELECT type_id, type_name FROM abyssal_ignored_item ORDER BY type_name COLLATE NOCASE",
+                "the items ignored as Abyssal loot", rs -> items.put(rs.getInt("type_id"), rs.getString("type_name")));
+        return items;
     }
 
     public void ignoreItem(int typeId, String typeName) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "INSERT OR REPLACE INTO abyssal_ignored_item(type_id, type_name) VALUES (?, ?)")) {
-                ps.setInt(1, typeId);
-                ps.setString(2, typeName);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to ignore item " + typeId + " as Abyssal loot", e);
-            }
-        }
+        Queries.save(database, "INSERT OR REPLACE INTO abyssal_ignored_item(type_id, type_name) VALUES (?, ?)",
+                "Failed to ignore item " + typeId + " as Abyssal loot", ps -> {
+                    ps.setInt(1, typeId);
+                    ps.setString(2, typeName);
+                });
     }
 
     public void unignoreItem(int typeId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "DELETE FROM abyssal_ignored_item WHERE type_id = ?")) {
-                ps.setInt(1, typeId);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to stop ignoring item " + typeId, e);
-            }
-        }
+        Queries.save(database, "DELETE FROM abyssal_ignored_item WHERE type_id = ?",
+                "Failed to stop ignoring item " + typeId, ps -> ps.setInt(1, typeId));
     }
 
     private static AbyssTier tierOf(int level) {

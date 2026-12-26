@@ -1,16 +1,13 @@
 package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
+import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.Accelerator;
 import com.evefarm.model.CharacterAccelerator;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Types;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,79 +39,41 @@ public final class AcceleratorDao {
     }
 
     public List<Accelerator> catalog() {
-        synchronized (database) {
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery(
-                         "SELECT type_id, name, bonus, duration_hours FROM sde_accelerator ORDER BY type_id")) {
-                List<Accelerator> accelerators = new ArrayList<>();
-                while (rs.next()) {
-                    accelerators.add(new Accelerator(rs.getInt("type_id"), rs.getString("name"), rs.getInt("bonus"),
-                            rs.getDouble("duration_hours")));
-                }
-                return accelerators;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the accelerator list", e);
-            }
-        }
+        return Queries.list(database,
+                "SELECT type_id, name, bonus, duration_hours FROM sde_accelerator ORDER BY type_id",
+                "the accelerator list", rs -> new Accelerator(rs.getInt("type_id"), rs.getString("name"),
+                        rs.getInt("bonus"), rs.getDouble("duration_hours")));
     }
 
     public Optional<CharacterAccelerator> find(long characterId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT * FROM character_accelerator WHERE character_id = ?")) {
-                ps.setLong(1, characterId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return Optional.empty();
-                    }
-                    int typeId = rs.getInt("type_id");
-                    Integer type = rs.wasNull() ? null : typeId;
+        return Queries.first(database, "SELECT * FROM character_accelerator WHERE character_id = ?",
+                "the accelerator of character " + characterId, ps -> ps.setLong(1, characterId), rs -> {
                     String endsAt = rs.getString("ends_at");
-                    return Optional.of(new CharacterAccelerator(characterId, type, rs.getString("name"),
-                            rs.getInt("bonus"), Instant.parse(rs.getString("first_seen")),
-                            endsAt == null ? null : Instant.parse(endsAt), rs.getInt("set_by_user") != 0));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the accelerator of character " + characterId, e);
-            }
-        }
+                    return new CharacterAccelerator(characterId, JdbcUtil.getNullableInt(rs, "type_id"),
+                            rs.getString("name"), rs.getInt("bonus"), Instant.parse(rs.getString("first_seen")),
+                            endsAt == null ? null : Instant.parse(endsAt), rs.getInt("set_by_user") != 0);
+                });
     }
 
     public void save(CharacterAccelerator accelerator) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement("""
-                    INSERT OR REPLACE INTO character_accelerator(character_id, type_id, name, bonus, first_seen,
-                                                                 ends_at, set_by_user)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """)) {
-                ps.setLong(1, accelerator.characterId());
-                if (accelerator.typeId() == null) {
-                    ps.setNull(2, Types.INTEGER);
-                } else {
-                    ps.setInt(2, accelerator.typeId());
-                }
-                ps.setString(3, accelerator.name());
-                ps.setInt(4, accelerator.bonus());
-                ps.setString(5, accelerator.firstSeen().toString());
-                ps.setString(6, accelerator.endsAt() == null ? null : accelerator.endsAt().toString());
-                ps.setInt(7, accelerator.setByUser() ? 1 : 0);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save the accelerator of character "
-                        + accelerator.characterId(), e);
-            }
-        }
+        String sql = """
+                INSERT OR REPLACE INTO character_accelerator(character_id, type_id, name, bonus, first_seen,
+                                                             ends_at, set_by_user)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """;
+        Queries.save(database, sql, "Failed to save the accelerator of character " + accelerator.characterId(), ps -> {
+            ps.setLong(1, accelerator.characterId());
+            JdbcUtil.setNullable(ps, 2, accelerator.typeId());
+            ps.setString(3, accelerator.name());
+            ps.setInt(4, accelerator.bonus());
+            ps.setString(5, accelerator.firstSeen().toString());
+            ps.setString(6, accelerator.endsAt() == null ? null : accelerator.endsAt().toString());
+            ps.setInt(7, accelerator.setByUser() ? 1 : 0);
+        });
     }
 
     public void delete(long characterId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "DELETE FROM character_accelerator WHERE character_id = ?")) {
-                ps.setLong(1, characterId);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to clear the accelerator of character " + characterId, e);
-            }
-        }
+        Queries.save(database, "DELETE FROM character_accelerator WHERE character_id = ?",
+                "Failed to clear the accelerator of character " + characterId, ps -> ps.setLong(1, characterId));
     }
 }

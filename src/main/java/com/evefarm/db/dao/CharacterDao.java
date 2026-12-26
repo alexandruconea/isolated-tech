@@ -3,12 +3,10 @@ package com.evefarm.db.dao;
 import com.evefarm.db.Database;
 import com.evefarm.model.EveCharacter;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,35 +28,20 @@ public final class CharacterDao {
                   owner_hash = excluded.owner_hash,
                   removed_at = NULL
                 """;
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, characterName);
-                ps.setString(3, String.join(" ", scopes));
-                ps.setString(4, Instant.now().toString());
-                ps.setString(5, ownerHash);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to upsert character " + characterId, e);
-            }
-        }
+        Queries.save(database, sql, "Failed to save character " + characterId, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, characterName);
+            ps.setString(3, String.join(" ", scopes));
+            ps.setString(4, Instant.now().toString());
+            ps.setString(5, ownerHash);
+        });
     }
 
     public Optional<String> findOwnerHash(long characterId) {
-        String sql = "SELECT owner_hash FROM characters WHERE character_id = ? AND removed_at IS NULL";
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return Optional.empty();
-                    }
-                    return Optional.ofNullable(rs.getString("owner_hash"));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read owner hash for character " + characterId, e);
-            }
-        }
+        return Queries.first(database,
+                "SELECT owner_hash FROM characters WHERE character_id = ? AND removed_at IS NULL",
+                "the owner of character " + characterId, ps -> ps.setLong(1, characterId),
+                rs -> rs.getString("owner_hash"));
     }
 
     private static final List<String> CURRENT_STATE_TABLES = List.of(
@@ -90,23 +73,11 @@ public final class CharacterDao {
     }
 
     public List<EveCharacter> listAll() {
-        String sql = "SELECT * FROM characters WHERE removed_at IS NULL ORDER BY character_name";
-        List<EveCharacter> result = new ArrayList<>();
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(map(rs));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list characters", e);
-            }
-        }
-        return result;
+        return Queries.list(database, "SELECT * FROM characters WHERE removed_at IS NULL ORDER BY character_name",
+                "the characters", CharacterDao::character);
     }
 
-    private EveCharacter map(ResultSet rs) throws SQLException {
+    private static EveCharacter character(ResultSet rs) throws SQLException {
         String scopesRaw = rs.getString("scopes");
         List<String> scopes = scopesRaw == null || scopesRaw.isBlank()
                 ? List.of()

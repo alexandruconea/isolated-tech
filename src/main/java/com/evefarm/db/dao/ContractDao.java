@@ -8,9 +8,7 @@ import com.evefarm.model.ContractRow;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -75,21 +73,8 @@ public final class ContractDao {
                 WHERE character_id = ? AND items_status IS NULL
                 ORDER BY date_issued DESC
                 """;
-        synchronized (database) {
-            List<Long> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(rs.getLong(1));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list contracts without items for character "
-                        + characterId, e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the contracts without items of character " + characterId,
+                ps -> ps.setLong(1, characterId), rs -> rs.getLong(1));
     }
 
     public void saveItems(long characterId, long contractId, List<ContractItemEntry> items) {
@@ -122,51 +107,28 @@ public final class ContractDao {
     }
 
     public void markItemsUnavailable(long characterId, long contractId) {
-        synchronized (database) {
-            try {
-                setItemsStatus(database.connection(), characterId, contractId, ITEMS_UNAVAILABLE);
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to mark the items of contract " + contractId, e);
-            }
-        }
+        database.transaction("Failed to mark the items of contract " + contractId,
+                connection -> setItemsStatus(connection, characterId, contractId, ITEMS_UNAVAILABLE));
     }
 
     public Optional<List<ContractItemEntry>> findItems(long characterId, long contractId) {
-        synchronized (database) {
-            Connection connection = database.connection();
-            try {
-                try (PreparedStatement ps = connection.prepareStatement(
-                        "SELECT items_status FROM character_contract WHERE character_id = ? AND contract_id = ?")) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, contractId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next() || !ITEMS_SAVED.equals(rs.getString(1))) {
-                            return Optional.empty();
-                        }
-                    }
-                }
-                List<ContractItemEntry> items = new ArrayList<>();
-                try (PreparedStatement ps = connection.prepareStatement("""
+        String what = "the items of contract " + contractId;
+        Queries.Binder contract = ps -> {
+            ps.setLong(1, characterId);
+            ps.setLong(2, contractId);
+        };
+        return database.read(what, ignored -> Queries.first(database,
+                        "SELECT items_status FROM character_contract WHERE character_id = ? AND contract_id = ?",
+                        what, contract, rs -> rs.getString(1))
+                .filter(ITEMS_SAVED::equals)
+                .map(saved -> Queries.list(database, """
                         SELECT record_id, type_id, quantity, raw_quantity, is_included
                         FROM character_contract_item
                         WHERE character_id = ? AND contract_id = ?
                         ORDER BY record_id
-                        """)) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, contractId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            items.add(new ContractItemEntry(rs.getLong("record_id"), rs.getInt("type_id"),
-                                    rs.getLong("quantity"), JdbcUtil.getNullableInt(rs, "raw_quantity"),
-                                    rs.getInt("is_included") != 0));
-                        }
-                    }
-                }
-                return Optional.of(items);
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the items of contract " + contractId, e);
-            }
-        }
+                        """, what, contract, rs -> new ContractItemEntry(rs.getLong("record_id"), rs.getInt("type_id"),
+                        rs.getLong("quantity"), JdbcUtil.getNullableInt(rs, "raw_quantity"),
+                        rs.getInt("is_included") != 0))));
     }
 
     private static void setItemsStatus(Connection connection, long characterId, long contractId, String status)
@@ -208,39 +170,25 @@ public final class ContractDao {
                 ORDER BY ct.date_issued DESC
                 """;
 
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<ContractRow> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new ContractRow(
-                                rs.getLong("character_id"),
-                                rs.getString("character_name"),
-                                rs.getLong("contract_id"),
-                                rs.getString("type"),
-                                rs.getString("status"),
-                                rs.getString("title"),
-                                JdbcUtil.getNullableDouble(rs, "collateral"),
-                                JdbcUtil.getNullableDouble(rs, "price"),
-                                JdbcUtil.getNullableDouble(rs, "reward"),
-                                JdbcUtil.getNullableDouble(rs, "volume"),
-                                rs.getString("date_issued"),
-                                rs.getString("date_expired"),
-                                rs.getString("date_completed"),
-                                Queries.party(rs, "issuer"),
-                                Queries.party(rs, "assignee"),
-                                Queries.party(rs, "acceptor"),
-                                rs.getString("start_location_name"),
-                                rs.getString("end_location_name"),
-                                false
-                        ));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list contract rows", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the contracts", rs -> new ContractRow(
+                rs.getLong("character_id"),
+                rs.getString("character_name"),
+                rs.getLong("contract_id"),
+                rs.getString("type"),
+                rs.getString("status"),
+                rs.getString("title"),
+                JdbcUtil.getNullableDouble(rs, "collateral"),
+                JdbcUtil.getNullableDouble(rs, "price"),
+                JdbcUtil.getNullableDouble(rs, "reward"),
+                JdbcUtil.getNullableDouble(rs, "volume"),
+                rs.getString("date_issued"),
+                rs.getString("date_expired"),
+                rs.getString("date_completed"),
+                Queries.party(rs, "issuer"),
+                Queries.party(rs, "assignee"),
+                Queries.party(rs, "acceptor"),
+                rs.getString("start_location_name"),
+                rs.getString("end_location_name"),
+                false));
     }
 }

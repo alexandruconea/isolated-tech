@@ -4,12 +4,10 @@ import com.evefarm.db.Database;
 import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.AgentRow;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -64,26 +62,13 @@ public final class AgentDao {
     }
 
     public boolean isEmpty() {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement("SELECT 1 FROM sde_agent LIMIT 1");
-                 ResultSet rs = ps.executeQuery()) {
-                return !rs.next();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to check the agent catalog", e);
-            }
-        }
+        return !Queries.any(database, "SELECT 1 FROM sde_agent LIMIT 1", "the agent catalog");
     }
 
     public boolean hasAgentsWithoutLocationIds() {
-        String sql = "SELECT 1 FROM sde_agent WHERE solar_system_id IS NULL AND solar_system_name IS NOT NULL LIMIT 1";
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                return rs.next();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to check the agent catalog", e);
-            }
-        }
+        return Queries.any(database,
+                "SELECT 1 FROM sde_agent WHERE solar_system_id IS NULL AND solar_system_name IS NOT NULL LIMIT 1",
+                "the agent catalog");
     }
 
     public List<AgentRow> listAll() {
@@ -107,24 +92,7 @@ public final class AgentDao {
                        solar_system_id, constellation_id, region_id
                 FROM sde_agent
                 """ + which;
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<AgentRow> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                int index = 1;
-                for (long parameter : parameters) {
-                    ps.setLong(index++, parameter);
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(read(rs));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list agents", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the agents", ps -> JdbcUtil.setAll(ps, 1, parameters), AgentDao::read);
     }
 
     private static AgentRow read(ResultSet rs) throws SQLException {

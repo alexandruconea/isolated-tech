@@ -70,9 +70,9 @@ public final class BlueprintDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY type_name, b.material_efficiency DESC, b.time_efficiency DESC
                 """;
-        return Queries.list(database, sql, "the blueprints", ps -> {
-        }, rs -> new BlueprintRow(rs.getLong("character_id"), rs.getString("character_name"), rs.getLong("item_id"),
-                rs.getInt("type_id"), rs.getString("type_name"), rs.getString("group_name"), rs.getInt("quantity"),
+        return Queries.list(database, sql, "the blueprints", rs -> new BlueprintRow(rs.getLong("character_id"),
+                rs.getString("character_name"), rs.getLong("item_id"), rs.getInt("type_id"),
+                rs.getString("type_name"), rs.getString("group_name"), rs.getInt("quantity"),
                 rs.getInt("material_efficiency"), rs.getInt("time_efficiency"), rs.getInt("runs"),
                 rs.getString("location_name"), rs.getString("container_name"), rs.getString("location_flag"),
                 false));

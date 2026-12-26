@@ -140,6 +140,50 @@ class DatabaseTest {
         }
     }
 
+    private void addFive(Connection ignored) {
+        database.transaction("Failed to add five", connection -> {
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("INSERT INTO item VALUES (5)");
+            }
+        });
+    }
+
+    @Test
+    void aSaveInsideAnotherOneIsSavedTogetherWithIt() throws SQLException {
+        database.transaction("Failed", connection -> {
+            replaceWithTen(connection);
+            addFive(connection);
+        });
+
+        assertEquals("5,10", items());
+        assertTrue(database.connection().getAutoCommit());
+    }
+
+    @Test
+    void whenTheOuterSaveFailsTheInnerOneIsUndoneToo() throws SQLException {
+        assertThrows(IllegalStateException.class, () -> database.transaction("Failed", connection -> {
+            addFive(connection);
+            throw new SQLException("disk full");
+        }));
+
+        assertEquals("1,2,3", items());
+        assertTrue(database.connection().getAutoCommit());
+    }
+
+    @Test
+    void whenTheInnerSaveFailsOnlyItsPartIsUndone() throws SQLException {
+        database.transaction("Failed", connection -> {
+            addFive(connection);
+            assertEquals("Failed to replace the items", assertThrows(IllegalStateException.class,
+                    () -> database.transaction("Failed to replace the items", inner -> {
+                        replaceWithTen(inner);
+                        throw new SQLException("broken row");
+                    })).getMessage());
+        });
+
+        assertEquals("1,2,3,5", items());
+    }
+
     @Test
     void laterWritesAreSavedAfterAFailedTransaction() throws SQLException {
         assertThrows(IllegalStateException.class, () -> database.transaction("Failed", connection -> {

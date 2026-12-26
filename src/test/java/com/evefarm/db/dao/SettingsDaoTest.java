@@ -119,6 +119,16 @@ class SettingsDaoTest {
     }
 
     @Test
+    void aSettingChangedInTheMiddleOfAReadIsSavedAfterIt() {
+        database.read("the settings", connection -> {
+            settings.set("volume", "80");
+            return null;
+        });
+
+        assertEquals("80", afterReopening("volume"));
+    }
+
+    @Test
     void aSettingThatDidNotChangeIsNotWrittenAgain() throws SQLException {
         settings.set("volume", "80");
         String before = value("SELECT total_changes()");

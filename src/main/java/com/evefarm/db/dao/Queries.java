@@ -6,12 +6,15 @@ import com.evefarm.model.AssetRow;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.Party;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 final class Queries {
 
@@ -21,9 +24,22 @@ final class Queries {
     }
 
     @FunctionalInterface
+    interface RowBinder<T> {
+        void bind(PreparedStatement ps, T row) throws SQLException;
+    }
+
+    @FunctionalInterface
     interface RowReader<T> {
         T read(ResultSet rs) throws SQLException;
     }
+
+    @FunctionalInterface
+    interface RowUse {
+        void use(ResultSet rs) throws SQLException;
+    }
+
+    private static final Binder NO_VALUES = ps -> {
+    };
 
     static final String PLACE_COLUMNS = """
              a.location_id,
@@ -39,27 +55,85 @@ final class Queries {
     private Queries() {
     }
 
-    static <T> List<T> list(Database database, String sql, String what, Binder binder, RowReader<T> reader) {
-        synchronized (database) {
-            List<T> rows = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
+    static void each(Database database, String sql, String what, Binder binder, RowUse use) {
+        database.read(what, connection -> {
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 binder.bind(ps);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        rows.add(reader.read(rs));
+                        use.use(rs);
                     }
                 }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read " + what, e);
             }
-            return rows;
+            return null;
+        });
+    }
+
+    static void each(Database database, String sql, String what, RowUse use) {
+        each(database, sql, what, NO_VALUES, use);
+    }
+
+    static <T> List<T> list(Database database, String sql, String what, RowReader<T> reader) {
+        return list(database, sql, what, NO_VALUES, reader);
+    }
+
+    static <T> List<T> list(Database database, String sql, String what, Binder binder, RowReader<T> reader) {
+        List<T> rows = new ArrayList<>();
+        each(database, sql, what, binder, rs -> rows.add(reader.read(rs)));
+        return rows;
+    }
+
+    static <T> Optional<T> first(Database database, String sql, String what, Binder binder, RowReader<T> reader) {
+        return database.read(what, connection -> {
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                binder.bind(ps);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? Optional.ofNullable(reader.read(rs)) : Optional.empty();
+                }
+            }
+        });
+    }
+
+    static <K, V> Map<K, V> map(Database database, String sql, String what, Binder binder, RowReader<K> key,
+                                RowReader<V> value) {
+        Map<K, V> rows = new HashMap<>();
+        each(database, sql, what, binder, rs -> rows.put(key.read(rs), value.read(rs)));
+        return rows;
+    }
+
+    static int count(Database database, String sql, String what) {
+        return first(database, sql, what, NO_VALUES, rs -> rs.getInt(1)).orElse(0);
+    }
+
+    static boolean any(Database database, String sql, String what) {
+        return first(database, sql, what, NO_VALUES, rs -> true).isPresent();
+    }
+
+    static int save(Database database, String sql, String failure, Binder binder) {
+        return database.transactionResult(failure, connection -> save(connection, sql, binder));
+    }
+
+    static int save(Connection connection, String sql, Binder binder) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            binder.bind(ps);
+            return ps.executeUpdate();
+        }
+    }
+
+    static <T> void saveAll(Connection connection, String sql, Iterable<T> rows, RowBinder<T> binder)
+            throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (T row : rows) {
+                binder.bind(ps, row);
+                ps.addBatch();
+            }
+            ps.executeBatch();
         }
     }
 
     static double sum(Database database, String sql, long corporationId) {
-        List<Double> sums = list(database, sql, "the totals of corporation " + corporationId,
-                ps -> ps.setLong(1, corporationId), rs -> rs.getDouble(1));
-        return sums.isEmpty() ? 0 : sums.getFirst();
+        return first(database, sql, "the totals of corporation " + corporationId,
+                ps -> ps.setLong(1, corporationId), rs -> rs.getDouble(1)).orElse(0.0);
     }
 
     static Party party(ResultSet rs, String who) throws SQLException {

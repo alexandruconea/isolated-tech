@@ -39,18 +39,16 @@ public final class SavedTexts {
     private Map<String, String> readAll() {
         String sql = "SELECT " + keyColumn + ", " + textColumn + " FROM " + table
                 + " WHERE " + keyColumn + " IS NOT NULL AND " + textColumn + " IS NOT NULL";
-        Map<String, String> read = new ConcurrentHashMap<>();
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
+        return database.read(table, connection -> {
+            Map<String, String> read = new ConcurrentHashMap<>();
+            try (PreparedStatement ps = connection.prepareStatement(sql);
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     read.put(rs.getString(1), rs.getString(2));
                 }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read " + table, e);
             }
-        }
-        return read;
+            return read;
+        });
     }
 
     public Optional<String> find(String key) {
@@ -71,7 +69,7 @@ public final class SavedTexts {
                 return;
             }
         }
-        if (SwingUtilities.isEventDispatchThread() || Thread.holdsLock(database)) {
+        if (SwingUtilities.isEventDispatchThread() || database.inUseHere()) {
             WRITER.execute(this::writeOrLog);
         } else {
             write();
