@@ -15,6 +15,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackupRestoreServiceTest {
@@ -65,6 +67,26 @@ class BackupRestoreServiceTest {
         service.backupTo(file);
 
         assertNull(service.validateBackupFile(file), "the copy passes the same check Restore Data uses");
+    }
+
+    @Test
+    void aBackupIsWrittenWhileTheAppIsSavingAndHasOnlyWhatIsSaved(@TempDir Path directory) throws Exception {
+        Database database = databaseWithTheme(directory.resolve("evefarm.db"), "adwaita");
+        BackupRestoreService service = new BackupRestoreService(database, new SettingsDao(database), () -> null);
+        Path file = directory.resolve("Malpais' backup.db");
+        try {
+            database.transaction("Failed", connection -> {
+                try (Statement statement = connection.createStatement()) {
+                    statement.executeUpdate("UPDATE app_settings SET value = 'half done'");
+                }
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> service.backupTo(file));
+            });
+        } finally {
+            database.close();
+        }
+
+        assertEquals("adwaita", theme(file));
+        assertNull(service.validateBackupFile(file));
     }
 
     @Test

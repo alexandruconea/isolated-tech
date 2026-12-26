@@ -1,11 +1,14 @@
 package com.evefarm.db;
 
 import com.evefarm.util.AppPaths;
+import org.sqlite.SQLiteConfig;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -22,6 +25,9 @@ public final class Database {
         T run(Connection connection) throws SQLException;
     }
 
+    private static final String IN_MEMORY = ":memory:";
+
+    private final String location;
     private final Connection connection;
     private final String usualSync;
     private final Map<String, SavedTexts> savedTexts = new ConcurrentHashMap<>();
@@ -30,12 +36,13 @@ public final class Database {
         this(AppPaths.databaseFile().toString());
     }
 
-    public Database(String jdbcPathOrFile) {
+    public Database(String location) {
+        this.location = location;
         Connection opened = null;
         try {
             Files.createDirectories(AppPaths.appDataDir());
             Class.forName("org.sqlite.JDBC");
-            opened = DriverManager.getConnection("jdbc:sqlite:" + jdbcPathOrFile);
+            opened = DriverManager.getConnection("jdbc:sqlite:" + location);
             try (Statement statement = opened.createStatement()) {
                 statement.execute("PRAGMA foreign_keys = ON");
                 usualSync = writesAhead(statement) ? "NORMAL" : "FULL";
@@ -127,6 +134,28 @@ public final class Database {
             connection.rollback();
         } catch (SQLException e) {
             failure.addSuppressed(e);
+        }
+    }
+
+    public void copyTo(Path file) throws SQLException {
+        savedTexts.values().forEach(SavedTexts::writeOrLog);
+        if (location.equals(IN_MEMORY)) {
+            synchronized (this) {
+                copy(connection, file);
+            }
+            return;
+        }
+        SQLiteConfig readOnly = new SQLiteConfig();
+        readOnly.setReadOnly(true);
+        try (Connection reader = readOnly.createConnection("jdbc:sqlite:" + location)) {
+            copy(reader, file);
+        }
+    }
+
+    private static void copy(Connection from, Path file) throws SQLException {
+        try (PreparedStatement ps = from.prepareStatement("VACUUM INTO ?")) {
+            ps.setString(1, file.toString());
+            ps.execute();
         }
     }
 

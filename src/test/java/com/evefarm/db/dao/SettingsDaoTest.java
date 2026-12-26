@@ -13,16 +13,22 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
-import java.util.logging.Level;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsDaoTest {
 
     private static final Duration SOON = Duration.ofSeconds(5);
+    private static final String DISK_FULL = "CREATE TEMP TRIGGER disk_full BEFORE INSERT ON main.app_settings "
+            + "BEGIN SELECT RAISE(ABORT, 'disk full'); END";
 
     @TempDir
     Path directory;
@@ -114,8 +120,7 @@ class SettingsDaoTest {
 
     @Test
     void whatCouldNotBeSavedIsSavedWithTheNextChange() throws SQLException {
-        execute("CREATE TEMP TRIGGER disk_full BEFORE INSERT ON main.app_settings "
-                + "BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+        execute(DISK_FULL);
         assertThrows(IllegalStateException.class, () -> settings.set("volume", "80"));
         execute("DROP TRIGGER disk_full");
 
@@ -125,19 +130,55 @@ class SettingsDaoTest {
         assertEquals("72.5", inTheDatabase("rate"));
     }
 
+    private void setInTheWindowWhileTheDiskIsFull(String key, String value) throws Exception {
+        CountDownLatch notSaved = new CountDownLatch(1);
+        Handler reported = new Handler() {
+            @Override
+            public void publish(LogRecord message) {
+                notSaved.countDown();
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger log = Logger.getLogger("com.evefarm.db.SavedTexts");
+        log.setUseParentHandlers(false);
+        log.addHandler(reported);
+        try {
+            execute(DISK_FULL);
+            setInTheWindow(key, value);
+            assertTrue(notSaved.await(5, TimeUnit.SECONDS), "the failed save is in the log");
+            execute("DROP TRIGGER disk_full");
+        } finally {
+            log.removeHandler(reported);
+            log.setUseParentHandlers(true);
+        }
+    }
+
     @Test
     void whatTheWindowCouldNotSaveIsSavedWhenTheAppCloses() throws Exception {
-        Logger log = Logger.getLogger("com.evefarm.db.SavedTexts");
-        log.setLevel(Level.OFF);
-        try {
-            execute("CREATE TEMP TRIGGER disk_full BEFORE INSERT ON main.app_settings "
-                    + "BEGIN SELECT RAISE(ABORT, 'disk full'); END");
-            setInTheWindow("volume", "80");
-            execute("DROP TRIGGER disk_full");
+        setInTheWindowWhileTheDiskIsFull("volume", "80");
 
-            assertEquals("80", afterReopening("volume"));
+        assertEquals("80", afterReopening("volume"));
+    }
+
+    @Test
+    void whatTheWindowCouldNotSaveIsInTheNextBackup() throws Exception {
+        setInTheWindowWhileTheDiskIsFull("volume", "80");
+        Path backup = directory.resolve("evefarm-backup.db");
+
+        database.copyTo(backup);
+
+        Database copy = new Database(backup.toString());
+        try {
+            assertEquals("80", new SettingsDao(copy).getOrDefault("volume", ""));
         } finally {
-            log.setLevel(null);
+            copy.close();
         }
     }
 

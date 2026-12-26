@@ -84,17 +84,13 @@ public final class BackupRestoreService {
         Files.createDirectories(target.getParent());
         Path partial = target.resolveSibling("." + target.getFileName() + "." + UUID.randomUUID() + ".partial");
         try {
-            synchronized (database) {
-                try (Statement statement = database.connection().createStatement()) {
-                    statement.execute("VACUUM INTO '" + partial.toString().replace("'", "''") + "'");
-                } catch (SQLException e) {
-                    throw new IOException("Failed to write the backup to " + target, e);
-                }
-            }
+            database.copyTo(partial);
             BackupGamelogs.addTo(partial, gamelogDirectory.get());
             backupPassword().ifPresent(password ->
                     BackupLogins.addPortableCopies(partial, new PasswordProtection(password)));
             moveReplacing(partial, target);
+        } catch (SQLException e) {
+            throw new IOException("Failed to write the backup to " + target, e);
         } finally {
             Files.deleteIfExists(partial);
         }
