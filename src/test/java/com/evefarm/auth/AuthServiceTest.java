@@ -133,6 +133,24 @@ class AuthServiceTest {
     }
 
     @Test
+    void aCharacterRemovedJustAfterItsRefreshIsSavedDoesNotKeepAToken() {
+        TokenDao tokens = mock(TokenDao.class);
+        EveSsoClient sso = mock(EveSsoClient.class);
+        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class),
+                Runnable::run);
+        when(tokens.find(42L)).thenReturn(Optional.of(TokenRecord.active("refresh")));
+        when(sso.refreshAccessToken(any(), eq("refresh"))).thenReturn(new TokenResponse("access", "refresh", 1199));
+        when(tokens.saveRefreshedLogin(42L, "refresh")).thenAnswer(saved -> {
+            service.removeCharacter(42L);
+            return true;
+        });
+        service.getValidAccessToken(42L);
+
+        when(tokens.find(42L)).thenReturn(Optional.empty());
+        assertThrows(NoLoginException.class, () -> service.getValidAccessToken(42L));
+    }
+
+    @Test
     void aRefreshWithoutANewRefreshTokenKeepsTheOldOne() {
         long characterId = 42L;
         TokenDao tokens = mock(TokenDao.class);

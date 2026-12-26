@@ -129,11 +129,12 @@ public final class AuthService {
             }
             String refreshToken = refreshed.refreshToken() == null || refreshed.refreshToken().isBlank()
                     ? record.refreshToken() : refreshed.refreshToken();
+            remember(characterId, refreshed);
             if (!tokenDao.saveRefreshedLogin(characterId, refreshToken)) {
+                accessTokens.remove(characterId);
                 endAtEve(refreshToken);
                 throw new NoLoginException(characterId);
             }
-            remember(characterId, refreshed);
             return refreshed.accessToken();
         }
     }
