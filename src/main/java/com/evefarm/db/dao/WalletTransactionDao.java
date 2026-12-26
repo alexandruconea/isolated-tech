@@ -5,14 +5,9 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.TransactionEntry;
 import com.evefarm.model.TransactionRow;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -81,33 +76,19 @@ public final class WalletTransactionDao {
                 ORDER BY t.date DESC
                 """;
 
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<TransactionRow> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new TransactionRow(
-                                rs.getLong("character_id"),
-                                rs.getString("character_name"),
-                                rs.getString("date"),
-                                rs.getInt("type_id"),
-                                rs.getString("type_name"),
-                                rs.getString("group_name"),
-                                rs.getLong("quantity"),
-                                rs.getDouble("price"),
-                                Queries.party(rs, "client"),
-                                rs.getString("location_name"),
-                                rs.getInt("is_buy") != 0,
-                                false
-                        ));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list wallet transaction rows", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the wallet transactions", rs -> new TransactionRow(
+                rs.getLong("character_id"),
+                rs.getString("character_name"),
+                rs.getString("date"),
+                rs.getInt("type_id"),
+                rs.getString("type_name"),
+                rs.getString("group_name"),
+                rs.getLong("quantity"),
+                rs.getDouble("price"),
+                Queries.party(rs, "client"),
+                rs.getString("location_name"),
+                rs.getInt("is_buy") != 0,
+                false));
     }
 
     public record Sale(long transactionId, Instant date, int typeId, long quantity, double price, long characterId) {
@@ -123,26 +104,11 @@ public final class WalletTransactionDao {
         String sql = "SELECT date, quantity, price, is_buy FROM wallet_transaction "
                 + "WHERE character_id IN (" + JdbcUtil.placeholders(characterIds.size()) + ") AND date >= ? "
                 + "ORDER BY date";
-        synchronized (database) {
-            List<Trade> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                int index = 1;
-                for (Long characterId : characterIds) {
-                    ps.setLong(index++, characterId);
-                }
-                ps.setString(index, since.toString());
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        double value = rs.getLong("quantity") * rs.getDouble("price");
-                        result.add(new Trade(Instant.parse(rs.getString("date")),
-                                rs.getInt("is_buy") != 0 ? -value : value));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the market transactions", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the market transactions",
+                ps -> ps.setString(JdbcUtil.setAll(ps, 1, characterIds), since.toString()), rs -> {
+                    double value = rs.getLong("quantity") * rs.getDouble("price");
+                    return new Trade(Instant.parse(rs.getString("date")), rs.getInt("is_buy") != 0 ? -value : value);
+                });
     }
 
     public List<Sale> findSales(Collection<Integer> typeIds) {
@@ -152,25 +118,10 @@ public final class WalletTransactionDao {
         String placeholders = JdbcUtil.placeholders(typeIds.size());
         String sql = "SELECT transaction_id, date, type_id, quantity, price, character_id FROM wallet_transaction "
                 + "WHERE is_buy = 0 AND type_id IN (" + placeholders + ") ORDER BY date, transaction_id";
-        synchronized (database) {
-            List<Sale> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                int index = 1;
-                for (Integer typeId : typeIds) {
-                    ps.setInt(index++, typeId);
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new Sale(rs.getLong("transaction_id"), Instant.parse(rs.getString("date")),
-                                rs.getInt("type_id"), rs.getLong("quantity"), rs.getDouble("price"),
-                                rs.getLong("character_id")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the market sales", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the market sales", ps -> JdbcUtil.setAll(ps, 1, typeIds),
+                rs -> new Sale(rs.getLong("transaction_id"), Instant.parse(rs.getString("date")),
+                        rs.getInt("type_id"), rs.getLong("quantity"), rs.getDouble("price"),
+                        rs.getLong("character_id")));
     }
 
     public Map<Integer, Long> soldUnits(Instant from, Instant to) {
@@ -180,20 +131,9 @@ public final class WalletTransactionDao {
                 WHERE is_buy = 0 AND date >= ? AND date < ?
                 GROUP BY type_id
                 """;
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setString(1, from.toString());
-                ps.setString(2, to.toString());
-                Map<Integer, Long> sold = new HashMap<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        sold.put(rs.getInt("type_id"), rs.getLong("quantity"));
-                    }
-                }
-                return sold;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the market sales", e);
-            }
-        }
+        return Queries.map(database, sql, "the units sold", ps -> {
+            ps.setString(1, from.toString());
+            ps.setString(2, to.toString());
+        }, rs -> rs.getInt("type_id"), rs -> rs.getLong("quantity"));
     }
 }

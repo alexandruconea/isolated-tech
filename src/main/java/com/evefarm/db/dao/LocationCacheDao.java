@@ -2,11 +2,8 @@ package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
 import com.evefarm.db.JdbcUtil;
-import com.evefarm.util.Chunks;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
@@ -49,50 +46,18 @@ public final class LocationCacheDao {
     }
 
     public Optional<String> findName(long locationId, long characterId) {
-        String sql = "SELECT name FROM location_cache WHERE location_id = ?" + STILL_VALID;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, locationId);
-                bindStillValid(ps, 2, characterId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        return Optional.ofNullable(rs.getString("name"));
-                    }
-                    return Optional.empty();
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read location_cache for " + locationId, e);
-            }
-        }
+        return Queries.first(database, "SELECT name FROM location_cache WHERE location_id = ?" + STILL_VALID,
+                "the name of location " + locationId, ps -> {
+                    ps.setLong(1, locationId);
+                    bindStillValid(ps, 2, characterId);
+                }, rs -> rs.getString("name"));
     }
 
     public Set<Long> findExistingIds(Collection<Long> locationIds, long characterId) {
-        List<Long> distinct = locationIds.stream().distinct().toList();
         Set<Long> result = new HashSet<>();
-        int chunkSize = 500;
-        synchronized (database) {
-            Connection connection = database.connection();
-            for (List<Long> chunk : Chunks.of(distinct, chunkSize)) {
-                String placeholders = JdbcUtil.placeholders(chunk.size());
-                String sql = "SELECT location_id FROM location_cache WHERE location_id IN (" + placeholders + ")"
-                        + STILL_VALID;
-                try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                    int index = 1;
-                    for (Long id : chunk) {
-                        ps.setLong(index++, id);
-                    }
-                    bindStillValid(ps, index, characterId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            result.add(rs.getLong("location_id"));
-                        }
-                    }
-                } catch (SQLException e) {
-                    throw new IllegalStateException("Failed to check cached location ids", e);
-                }
-            }
-        }
+        Queries.eachOf(database, "SELECT location_id FROM location_cache WHERE location_id IN (%s)" + STILL_VALID,
+                "the saved locations", locationIds, (ps, index) -> bindStillValid(ps, index, characterId),
+                rs -> result.add(rs.getLong("location_id")));
         return result;
     }
 
@@ -111,20 +76,14 @@ public final class LocationCacheDao {
                   type_id = excluded.type_id,
                   cached_at = excluded.cached_at
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, locationId);
-                ps.setString(2, name);
-                ps.setString(3, locationType);
-                JdbcUtil.setNullable(ps, 4, systemId);
-                JdbcUtil.setNullable(ps, 5, typeId);
-                ps.setString(6, Instant.now().toString());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to upsert location_cache for " + locationId, e);
-            }
-        }
+        Queries.save(database, sql, "Failed to upsert location_cache for " + locationId, ps -> {
+            ps.setLong(1, locationId);
+            ps.setString(2, name);
+            ps.setString(3, locationType);
+            JdbcUtil.setNullable(ps, 4, systemId);
+            JdbcUtil.setNullable(ps, 5, typeId);
+            ps.setString(6, Instant.now().toString());
+        });
     }
 
     public void saveUnknown(long locationId, String name) {
@@ -135,16 +94,11 @@ public final class LocationCacheDao {
                   location_type = CASE location_type WHEN 'refused' THEN 'unknown' ELSE location_type END,
                   cached_at = excluded.cached_at
                 """;
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, locationId);
-                ps.setString(2, name);
-                ps.setString(3, Instant.now().toString());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save the unknown location " + locationId, e);
-            }
-        }
+        Queries.save(database, sql, "Failed to save the unknown location " + locationId, ps -> {
+            ps.setLong(1, locationId);
+            ps.setString(2, name);
+            ps.setString(3, Instant.now().toString());
+        });
     }
 
     public void saveRefused(long locationId, long characterId, String name) {

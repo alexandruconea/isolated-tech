@@ -5,11 +5,8 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.MarketQuote;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Map;
 
 public final class MarketQuoteDao {
@@ -21,33 +18,20 @@ public final class MarketQuoteDao {
     }
 
     public Map<Integer, MarketQuote> load(long placeId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT * FROM market_place_price WHERE place_id = ?")) {
-                ps.setLong(1, placeId);
-                Map<Integer, MarketQuote> quotes = new HashMap<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        int typeId = rs.getInt("type_id");
-                        quotes.put(typeId, new MarketQuote(typeId,
-                                JdbcUtil.getNullableDouble(rs, "sell_min"),
-                                JdbcUtil.getNullableDouble(rs, "sell_percentile"),
-                                JdbcUtil.getNullableDouble(rs, "sell_median"),
-                                JdbcUtil.getNullableDouble(rs, "sell_avg"),
-                                JdbcUtil.getNullableDouble(rs, "buy_max"),
-                                JdbcUtil.getNullableDouble(rs, "buy_percentile"),
-                                JdbcUtil.getNullableDouble(rs, "buy_median"),
-                                JdbcUtil.getNullableDouble(rs, "buy_avg"),
-                                rs.getDouble("sell_volume"), rs.getDouble("buy_volume"),
-                                rs.getInt("sell_orders"), rs.getInt("buy_orders"),
-                                Instant.parse(rs.getString("fetched_at"))));
-                    }
-                }
-                return quotes;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the saved market prices", e);
-            }
-        }
+        return Queries.map(database, "SELECT * FROM market_place_price WHERE place_id = ?",
+                "the saved market prices", ps -> ps.setLong(1, placeId), rs -> rs.getInt("type_id"),
+                rs -> new MarketQuote(rs.getInt("type_id"),
+                        JdbcUtil.getNullableDouble(rs, "sell_min"),
+                        JdbcUtil.getNullableDouble(rs, "sell_percentile"),
+                        JdbcUtil.getNullableDouble(rs, "sell_median"),
+                        JdbcUtil.getNullableDouble(rs, "sell_avg"),
+                        JdbcUtil.getNullableDouble(rs, "buy_max"),
+                        JdbcUtil.getNullableDouble(rs, "buy_percentile"),
+                        JdbcUtil.getNullableDouble(rs, "buy_median"),
+                        JdbcUtil.getNullableDouble(rs, "buy_avg"),
+                        rs.getDouble("sell_volume"), rs.getDouble("buy_volume"),
+                        rs.getInt("sell_orders"), rs.getInt("buy_orders"),
+                        Instant.parse(rs.getString("fetched_at"))));
     }
 
     public void save(long placeId, Collection<MarketQuote> quotes) {

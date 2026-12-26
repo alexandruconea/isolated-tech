@@ -5,10 +5,7 @@ import com.evefarm.model.PlanetCatalog;
 import com.evefarm.model.PlanetItem;
 import com.evefarm.model.PlanetSchematic;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -65,40 +62,25 @@ public final class PlanetCatalogDao {
     }
 
     public PlanetCatalog loadAll() {
-        synchronized (database) {
-            Connection connection = database.connection();
+        String what = "the planetary data";
+        return database.read(what, ignored -> {
             Map<Integer, Map<Integer, Integer>> inputs = new HashMap<>();
+            Queries.each(database, "SELECT schematic_id, type_id, quantity FROM sde_planet_schematic_input", what,
+                    rs -> inputs.computeIfAbsent(rs.getInt(1), id -> new LinkedHashMap<>())
+                            .put(rs.getInt(2), rs.getInt(3)));
             Map<Integer, PlanetSchematic> schematics = new LinkedHashMap<>();
-            Map<Integer, PlanetItem> items = new HashMap<>();
-            try (Statement statement = connection.createStatement()) {
-                try (ResultSet rs = statement.executeQuery(
-                        "SELECT schematic_id, type_id, quantity FROM sde_planet_schematic_input")) {
-                    while (rs.next()) {
-                        inputs.computeIfAbsent(rs.getInt(1), ignored -> new LinkedHashMap<>())
-                                .put(rs.getInt(2), rs.getInt(3));
-                    }
-                }
-                try (ResultSet rs = statement.executeQuery("SELECT schematic_id, name, cycle_seconds, "
-                        + "output_type_id, output_quantity FROM sde_planet_schematic")) {
-                    while (rs.next()) {
-                        int id = rs.getInt("schematic_id");
-                        schematics.put(id, new PlanetSchematic(id, rs.getString("name"), rs.getInt("cycle_seconds"),
-                                rs.getInt("output_type_id"), rs.getInt("output_quantity"),
-                                Map.copyOf(inputs.getOrDefault(id, Map.of()))));
-                    }
-                }
-                try (ResultSet rs = statement.executeQuery(
-                        "SELECT type_id, name, group_id, volume, capacity FROM sde_planet_item")) {
-                    while (rs.next()) {
-                        int id = rs.getInt("type_id");
-                        items.put(id, new PlanetItem(id, rs.getString("name"), rs.getInt("group_id"),
-                                rs.getDouble("volume"), rs.getDouble("capacity")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to load the planetary data", e);
-            }
+            Queries.each(database, "SELECT schematic_id, name, cycle_seconds, output_type_id, output_quantity "
+                    + "FROM sde_planet_schematic", what, rs -> {
+                int id = rs.getInt("schematic_id");
+                schematics.put(id, new PlanetSchematic(id, rs.getString("name"), rs.getInt("cycle_seconds"),
+                        rs.getInt("output_type_id"), rs.getInt("output_quantity"),
+                        Map.copyOf(inputs.getOrDefault(id, Map.of()))));
+            });
+            Map<Integer, PlanetItem> items = Queries.map(database,
+                    "SELECT type_id, name, group_id, volume, capacity FROM sde_planet_item", what,
+                    rs -> rs.getInt("type_id"), rs -> new PlanetItem(rs.getInt("type_id"), rs.getString("name"),
+                            rs.getInt("group_id"), rs.getDouble("volume"), rs.getDouble("capacity")));
             return new PlanetCatalog(schematics, items);
-        }
+        });
     }
 }

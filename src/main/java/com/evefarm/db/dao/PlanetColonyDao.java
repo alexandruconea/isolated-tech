@@ -4,11 +4,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.JdbcUtil;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -61,22 +57,9 @@ public final class PlanetColonyDao {
     }
 
     public Map<Long, String> planetNames(long characterId) {
-        synchronized (database) {
-            Map<Long, String> names = new HashMap<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT planet_id, planet_name FROM planet_colony WHERE character_id = ? "
-                            + "AND planet_name IS NOT NULL")) {
-                ps.setLong(1, characterId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        names.put(rs.getLong(1), rs.getString(2));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the planet names", e);
-            }
-            return names;
-        }
+        return Queries.map(database, "SELECT planet_id, planet_name FROM planet_colony WHERE character_id = ? "
+                        + "AND planet_name IS NOT NULL", "the planet names", ps -> ps.setLong(1, characterId),
+                rs -> rs.getLong(1), rs -> rs.getString(2));
     }
 
     public List<Stored> list() {
@@ -91,21 +74,10 @@ public final class PlanetColonyDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY c.character_name, p.planet_name, p.planet_id
                 """;
-        synchronized (database) {
-            List<Stored> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(new Stored(rs.getLong("character_id"), rs.getString("character_name"),
-                            rs.getLong("planet_id"), rs.getLong("solar_system_id"), rs.getString("system_name"),
-                            JdbcUtil.getNullableDouble(rs, "security"), rs.getString("planet_type"),
-                            rs.getString("planet_name"), rs.getInt("upgrade_level"), rs.getString("last_update"),
-                            rs.getString("layout_json")));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the planetary colonies", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the planetary colonies", rs -> new Stored(rs.getLong("character_id"),
+                rs.getString("character_name"), rs.getLong("planet_id"), rs.getLong("solar_system_id"),
+                rs.getString("system_name"), JdbcUtil.getNullableDouble(rs, "security"),
+                rs.getString("planet_type"), rs.getString("planet_name"), rs.getInt("upgrade_level"),
+                rs.getString("last_update"), rs.getString("layout_json")));
     }
 }

@@ -3,15 +3,8 @@ package com.evefarm.db.dao;
 import com.evefarm.db.Database;
 import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.TypeInfo;
-import com.evefarm.util.Chunks;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Types;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -27,53 +20,19 @@ public final class TypeCacheDao {
     }
 
     public Optional<TypeInfo> find(int typeId) {
-        String sql = "SELECT * FROM type_cache WHERE type_id = ?";
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setInt(1, typeId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return Optional.empty();
-                    }
-                    return Optional.of(new TypeInfo(
-                            rs.getInt("type_id"),
-                            rs.getString("name"),
-                            rs.getString("group_name"),
-                            rs.getString("category_name"),
-                            rs.getDouble("volume")
-                    ));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read type_cache for " + typeId, e);
-            }
-        }
+        return Queries.first(database, "SELECT * FROM type_cache WHERE type_id = ?", "type " + typeId,
+                ps -> ps.setInt(1, typeId), rs -> new TypeInfo(
+                        rs.getInt("type_id"),
+                        rs.getString("name"),
+                        rs.getString("group_name"),
+                        rs.getString("category_name"),
+                        rs.getDouble("volume")));
     }
 
     public Set<Integer> findExistingIds(Collection<Integer> typeIds) {
-        List<Integer> distinct = typeIds.stream().distinct().toList();
         Set<Integer> result = new HashSet<>();
-        int chunkSize = 500;
-        synchronized (database) {
-            Connection connection = database.connection();
-            for (List<Integer> chunk : Chunks.of(distinct, chunkSize)) {
-                String placeholders = JdbcUtil.placeholders(chunk.size());
-                String sql = "SELECT type_id FROM type_cache WHERE type_id IN (" + placeholders + ")";
-                try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                    int index = 1;
-                    for (Integer id : chunk) {
-                        ps.setInt(index++, id);
-                    }
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            result.add(rs.getInt("type_id"));
-                        }
-                    }
-                } catch (SQLException e) {
-                    throw new IllegalStateException("Failed to check cached type ids", e);
-                }
-            }
-        }
+        Queries.eachOf(database, "SELECT type_id FROM type_cache WHERE type_id IN (%s)", "the saved types", typeIds,
+                rs -> result.add(rs.getInt("type_id")));
         return result;
     }
 
@@ -90,45 +49,20 @@ public final class TypeCacheDao {
                   volume = excluded.volume,
                   cached_at = excluded.cached_at
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setInt(1, type.typeId());
-                ps.setString(2, type.name());
-                if (groupId != null) {
-                    ps.setInt(3, groupId);
-                } else {
-                    ps.setNull(3, Types.INTEGER);
-                }
-                ps.setString(4, type.groupName());
-                if (categoryId != null) {
-                    ps.setInt(5, categoryId);
-                } else {
-                    ps.setNull(5, Types.INTEGER);
-                }
-                ps.setString(6, type.categoryName());
-                ps.setDouble(7, type.volume());
-                ps.setString(8, Instant.now().toString());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to upsert type_cache for " + type.typeId(), e);
-            }
-        }
+        Queries.save(database, sql, "Failed to upsert type_cache for " + type.typeId(), ps -> {
+            ps.setInt(1, type.typeId());
+            ps.setString(2, type.name());
+            JdbcUtil.setNullable(ps, 3, groupId);
+            ps.setString(4, type.groupName());
+            JdbcUtil.setNullable(ps, 5, categoryId);
+            ps.setString(6, type.categoryName());
+            ps.setDouble(7, type.volume());
+            ps.setString(8, Instant.now().toString());
+        });
     }
 
     public List<Integer> listAllTypeIds() {
-        List<Integer> result = new ArrayList<>();
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement("SELECT type_id FROM type_cache");
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(rs.getInt("type_id"));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list type_cache type ids", e);
-            }
-        }
-        return result;
+        return Queries.list(database, "SELECT type_id FROM type_cache", "the saved types",
+                rs -> rs.getInt("type_id"));
     }
 }

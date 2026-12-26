@@ -6,14 +6,10 @@ import com.evefarm.model.KillDayTypeRow;
 import com.evefarm.model.KillEvent;
 import com.evefarm.model.ParsedKill;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,22 +66,9 @@ public final class KillDao {
     }
 
     public Optional<LogFileProgress> findProgress(String fileName) {
-        String sql = "SELECT last_size, parser_version FROM kill_log_progress WHERE file_name = ?";
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, fileName);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return Optional.empty();
-                    }
-                    return Optional.of(
-                            new LogFileProgress(rs.getLong("last_size"), rs.getInt("parser_version")));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read log progress for " + fileName, e);
-            }
-        }
+        return Queries.first(database, "SELECT last_size, parser_version FROM kill_log_progress WHERE file_name = ?",
+                "the log progress of " + fileName, ps -> ps.setString(1, fileName),
+                rs -> new LogFileProgress(rs.getLong("last_size"), rs.getInt("parser_version")));
     }
 
     public void saveProgress(String fileName, long size, int parserVersion) {
@@ -95,28 +78,16 @@ public final class KillDao {
                   last_size = excluded.last_size,
                   parser_version = excluded.parser_version
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, fileName);
-                ps.setLong(2, size);
-                ps.setInt(3, parserVersion);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save log progress for " + fileName, e);
-            }
-        }
+        Queries.save(database, sql, "Failed to save log progress for " + fileName, ps -> {
+            ps.setString(1, fileName);
+            ps.setLong(2, size);
+            ps.setInt(3, parserVersion);
+        });
     }
 
     public void clearLogProgress() {
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement("DELETE FROM kill_log_progress")) {
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to reset log progress", e);
-            }
-        }
+        Queries.save(database, "DELETE FROM kill_log_progress", "Failed to reset log progress", ps -> {
+        });
     }
 
     public Map<String, Long> countKillsByNpcName() {
@@ -127,18 +98,8 @@ public final class KillDao {
                 WHERE c.removed_at IS NULL
                 GROUP BY k.npc_name
                 """;
-        synchronized (database) {
-            Map<String, Long> result = new HashMap<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.put(rs.getString("npc_name"), rs.getLong("kills"));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to count kills per NPC", e);
-            }
-            return result;
-        }
+        return Queries.map(database, sql, "the kills per NPC", rs -> rs.getString("npc_name"),
+                rs -> rs.getLong("kills"));
     }
 
     public List<String> listDistinctFactions(Set<Long> characterIds) {
@@ -148,24 +109,8 @@ public final class KillDao {
         String placeholders = JdbcUtil.placeholders(characterIds.size());
         String sql = "SELECT DISTINCT faction_label FROM character_kills "
                 + "WHERE character_id IN (" + placeholders + ") ORDER BY faction_label";
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<String> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                int index = 1;
-                for (Long id : characterIds) {
-                    ps.setLong(index++, id);
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(rs.getString("faction_label"));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list distinct kill factions", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the factions killed", ps -> JdbcUtil.setAll(ps, 1, characterIds),
+                rs -> rs.getString("faction_label"));
     }
 
     public List<String> listDistinctSystems(Set<Long> characterIds, Set<String> factionLabels) {
@@ -178,28 +123,10 @@ public final class KillDao {
                 + "WHERE character_id IN (" + characterPlaceholders + ") "
                 + "AND faction_label IN (" + factionPlaceholders + ") "
                 + "ORDER BY system";
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<String> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                int index = 1;
-                ps.setString(index++, KillDayTypeRow.UNKNOWN_SYSTEM);
-                for (Long id : characterIds) {
-                    ps.setLong(index++, id);
-                }
-                for (String label : factionLabels) {
-                    ps.setString(index++, label);
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(rs.getString("system"));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list distinct kill systems", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the systems with kills", ps -> {
+            ps.setString(1, KillDayTypeRow.UNKNOWN_SYSTEM);
+            JdbcUtil.setAll(ps, JdbcUtil.setAll(ps, 2, characterIds), factionLabels);
+        }, rs -> rs.getString("system"));
     }
 
     public List<String> listDistinctNpcNames(Set<Long> characterIds, Set<String> factionLabels, String systemFilter) {
@@ -213,28 +140,10 @@ public final class KillDao {
                 + "AND faction_label IN (" + factionPlaceholders + ") "
                 + systemFilterClause(systemFilter)
                 + "ORDER BY npc_name";
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<String> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                int index = 1;
-                for (Long id : characterIds) {
-                    ps.setLong(index++, id);
-                }
-                for (String label : factionLabels) {
-                    ps.setString(index++, label);
-                }
-                bindSystemFilter(ps, index, systemFilter);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(rs.getString("npc_name"));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list distinct kill NPC names", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the NPCs killed", ps -> {
+            int index = JdbcUtil.setAll(ps, 1, characterIds);
+            bindSystemFilter(ps, JdbcUtil.setAll(ps, index, factionLabels), systemFilter);
+        }, rs -> rs.getString("npc_name"));
     }
 
     private static String systemFilterClause(String systemFilter) {
@@ -268,35 +177,15 @@ public final class KillDao {
                 + "AND faction_label IN (" + factionPlaceholders + ") "
                 + "AND npc_name IN (" + namePlaceholders + ") "
                 + systemFilterClause(systemFilter);
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<KillEvent> events = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                int index = 1;
-                ps.setString(index++, from.toString());
-                ps.setString(index++, to.toString());
-                for (Long id : characterIds) {
-                    ps.setLong(index++, id);
-                }
-                for (String label : factionLabels) {
-                    ps.setString(index++, label);
-                }
-                for (String name : npcNames) {
-                    ps.setString(index++, name);
-                }
-                bindSystemFilter(ps, index, systemFilter);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        LocalDate day = Instant.parse(rs.getString("killed_at"))
-                                .atZone(ZoneId.systemDefault()).toLocalDate();
-                        events.add(new KillEvent(day, rs.getString("faction_label"), rs.getString("npc_name"),
-                                rs.getString("solar_system")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list kill day/type rows", e);
-            }
-            return KillDayTypeRow.groupByDayTypeAndSystem(events);
-        }
+        List<KillEvent> events = Queries.list(database, sql, "the kills per day", ps -> {
+            ps.setString(1, from.toString());
+            ps.setString(2, to.toString());
+            int index = JdbcUtil.setAll(ps, 3, characterIds);
+            index = JdbcUtil.setAll(ps, index, factionLabels);
+            index = JdbcUtil.setAll(ps, index, npcNames);
+            bindSystemFilter(ps, index, systemFilter);
+        }, rs -> new KillEvent(Instant.parse(rs.getString("killed_at")).atZone(ZoneId.systemDefault()).toLocalDate(),
+                rs.getString("faction_label"), rs.getString("npc_name"), rs.getString("solar_system")));
+        return KillDayTypeRow.groupByDayTypeAndSystem(events);
     }
 }

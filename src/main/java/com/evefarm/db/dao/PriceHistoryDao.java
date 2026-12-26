@@ -5,8 +5,6 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.PriceDay;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -24,39 +22,16 @@ public final class PriceHistoryDao {
     }
 
     public Map<Integer, Instant> readAt(long regionId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT type_id, fetched_at FROM market_daily_price_read WHERE region_id = ?")) {
-                ps.setLong(1, regionId);
-                Map<Integer, Instant> readAt = new HashMap<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        readAt.put(rs.getInt(1), Instant.parse(rs.getString(2)));
-                    }
-                }
-                return readAt;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read when the market history was saved", e);
-            }
-        }
+        return Queries.map(database, "SELECT type_id, fetched_at FROM market_daily_price_read WHERE region_id = ?",
+                "when the market history was saved", ps -> ps.setLong(1, regionId),
+                rs -> rs.getInt(1), rs -> Instant.parse(rs.getString(2)));
     }
 
     public Map<Integer, LocalDate> lastDays(long regionId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT type_id, MAX(day) FROM market_daily_price WHERE region_id = ? GROUP BY type_id")) {
-                ps.setLong(1, regionId);
-                Map<Integer, LocalDate> lastDays = new HashMap<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        lastDays.put(rs.getInt(1), LocalDate.ofEpochDay(rs.getLong(2)));
-                    }
-                }
-                return lastDays;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read up to when the market history is saved", e);
-            }
-        }
+        return Queries.map(database,
+                "SELECT type_id, MAX(day) FROM market_daily_price WHERE region_id = ? GROUP BY type_id",
+                "up to when the market history is saved", ps -> ps.setLong(1, regionId),
+                rs -> rs.getInt(1), rs -> LocalDate.ofEpochDay(rs.getLong(2)));
     }
 
     public Map<Integer, List<PriceDay>> load(long regionId, Collection<Integer> typeIds, LocalDate from) {
@@ -64,31 +39,19 @@ public final class PriceHistoryDao {
         if (typeIds.isEmpty()) {
             return histories;
         }
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement("""
-                    SELECT type_id, day, average, highest, lowest, volume, orders
-                    FROM market_daily_price
-                    WHERE region_id = ? AND type_id IN (%s) AND day >= ?
-                    ORDER BY type_id, day
-                    """.formatted(JdbcUtil.placeholders(typeIds.size())))) {
-                int index = 1;
-                ps.setLong(index++, regionId);
-                for (int typeId : typeIds) {
-                    ps.setInt(index++, typeId);
-                }
-                ps.setLong(index, from.toEpochDay());
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        histories.computeIfAbsent(rs.getInt(1), ignored -> new ArrayList<>())
-                                .add(new PriceDay(LocalDate.ofEpochDay(rs.getLong(2)), rs.getDouble(3),
-                                        rs.getDouble(4), rs.getDouble(5), rs.getLong(6), rs.getLong(7)));
-                    }
-                }
-                return histories;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the saved market history", e);
-            }
-        }
+        String sql = """
+                SELECT type_id, day, average, highest, lowest, volume, orders
+                FROM market_daily_price
+                WHERE region_id = ? AND type_id IN (%s) AND day >= ?
+                ORDER BY type_id, day
+                """.formatted(JdbcUtil.placeholders(typeIds.size()));
+        Queries.each(database, sql, "the saved market history", ps -> {
+            ps.setLong(1, regionId);
+            ps.setLong(JdbcUtil.setAll(ps, 2, typeIds), from.toEpochDay());
+        }, rs -> histories.computeIfAbsent(rs.getInt(1), ignored -> new ArrayList<>())
+                .add(new PriceDay(LocalDate.ofEpochDay(rs.getLong(2)), rs.getDouble(3), rs.getDouble(4),
+                        rs.getDouble(5), rs.getLong(6), rs.getLong(7))));
+        return histories;
     }
 
     public void save(long regionId, Map<Integer, List<PriceDay>> histories, Instant fetchedAt) {

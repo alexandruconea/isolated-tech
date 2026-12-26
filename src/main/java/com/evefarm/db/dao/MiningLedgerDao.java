@@ -5,10 +5,7 @@ import com.evefarm.model.MiningEntry;
 import com.evefarm.model.MiningLedgerRow;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 
 public final class MiningLedgerDao {
@@ -59,30 +56,19 @@ public final class MiningLedgerDao {
             sql.append(" AND m.date >= ?");
         }
         sql.append(" ORDER BY m.date DESC, c.character_name, ore_name");
-        synchronized (database) {
-            List<MiningLedgerRow> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql.toString())) {
-                if (fromDate != null) {
-                    ps.setString(1, fromDate);
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new MiningLedgerRow(
-                                rs.getLong("character_id"),
-                                rs.getString("character_name"),
-                                rs.getString("date"),
-                                rs.getString("system_name"),
-                                rs.getInt("type_id"),
-                                rs.getString("ore_name"),
-                                rs.getString("group_name"),
-                                rs.getLong("quantity"),
-                                rs.getDouble("volume")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the mining ledger", e);
+        return Queries.list(database, sql.toString(), "the mining ledger", ps -> {
+            if (fromDate != null) {
+                ps.setString(1, fromDate);
             }
-            return result;
-        }
+        }, rs -> new MiningLedgerRow(
+                rs.getLong("character_id"),
+                rs.getString("character_name"),
+                rs.getString("date"),
+                rs.getString("system_name"),
+                rs.getInt("type_id"),
+                rs.getString("ore_name"),
+                rs.getString("group_name"),
+                rs.getLong("quantity"),
+                rs.getDouble("volume")));
     }
 }

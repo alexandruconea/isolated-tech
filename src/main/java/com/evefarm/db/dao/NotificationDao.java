@@ -3,8 +3,6 @@ package com.evefarm.db.dao;
 import com.evefarm.db.Database;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -19,22 +17,12 @@ public final class NotificationDao {
     }
 
     public Set<String> sentKeys(String kind, long characterId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT item_key FROM notification_sent WHERE kind = ? AND character_id = ?")) {
-                ps.setString(1, kind);
-                ps.setLong(2, characterId);
-                Set<String> keys = new LinkedHashSet<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        keys.add(rs.getString("item_key"));
-                    }
-                }
-                return keys;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the sent notifications", e);
-            }
-        }
+        return new LinkedHashSet<>(Queries.list(database,
+                "SELECT item_key FROM notification_sent WHERE kind = ? AND character_id = ?",
+                "the sent notifications", ps -> {
+                    ps.setString(1, kind);
+                    ps.setLong(2, characterId);
+                }, rs -> rs.getString("item_key")));
     }
 
     public void replace(String kind, long characterId, Collection<String> sentKeys) {

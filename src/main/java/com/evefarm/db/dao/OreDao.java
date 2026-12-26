@@ -6,10 +6,7 @@ import com.evefarm.model.Ore;
 import com.evefarm.model.OreCatalog;
 import com.evefarm.model.OreMaterial;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -75,53 +72,32 @@ public final class OreDao {
     }
 
     public int countNamed() {
-        synchronized (database) {
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery("SELECT COUNT(name) FROM sde_ore")) {
-                rs.next();
-                return rs.getInt(1);
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to count the ore catalog", e);
-            }
-        }
+        return Queries.count(database, "SELECT COUNT(name) FROM sde_ore", "the ore catalog");
     }
 
     public OreCatalog load() {
-        synchronized (database) {
-            Connection connection = database.connection();
+        String what = "the ore catalog";
+        return database.read(what, ignored -> {
             Map<Integer, Map<Integer, Long>> materials = new HashMap<>();
+            Queries.each(database, "SELECT type_id, material_type_id, quantity FROM sde_ore_material", what,
+                    rs -> materials.computeIfAbsent(rs.getInt(1), id -> new LinkedHashMap<>())
+                            .put(rs.getInt(2), rs.getLong(3)));
             Map<Integer, Ore> ores = new LinkedHashMap<>();
+            Queries.each(database, "SELECT * FROM sde_ore", what, rs -> {
+                int typeId = rs.getInt("type_id");
+                ores.put(typeId, new Ore(typeId, rs.getString("name"), rs.getInt("group_id"),
+                        rs.getString("family"), rs.getDouble("volume"), rs.getInt("portion_size"),
+                        rs.getBoolean("on_market"), JdbcUtil.getNullableInt(rs, "compressed_type_id"),
+                        rs.getDouble("compressed_volume"), JdbcUtil.getNullableInt(rs, "batch_type_id"),
+                        rs.getDouble("batch_volume"), Map.copyOf(materials.getOrDefault(typeId, Map.of()))));
+            });
             Map<Integer, OreMaterial> refined = new LinkedHashMap<>();
-            try (Statement statement = connection.createStatement()) {
-                try (ResultSet rs = statement.executeQuery(
-                        "SELECT type_id, material_type_id, quantity FROM sde_ore_material")) {
-                    while (rs.next()) {
-                        materials.computeIfAbsent(rs.getInt(1), ignored -> new LinkedHashMap<>())
-                                .put(rs.getInt(2), rs.getLong(3));
-                    }
-                }
-                try (ResultSet rs = statement.executeQuery("SELECT * FROM sde_ore")) {
-                    while (rs.next()) {
-                        int typeId = rs.getInt("type_id");
-                        ores.put(typeId, new Ore(typeId, rs.getString("name"), rs.getInt("group_id"),
-                                rs.getString("family"), rs.getDouble("volume"), rs.getInt("portion_size"),
-                                rs.getBoolean("on_market"), JdbcUtil.getNullableInt(rs, "compressed_type_id"),
-                                rs.getDouble("compressed_volume"), JdbcUtil.getNullableInt(rs, "batch_type_id"),
-                                rs.getDouble("batch_volume"),
-                                Map.copyOf(materials.getOrDefault(typeId, Map.of()))));
-                    }
-                }
-                try (ResultSet rs = statement.executeQuery("SELECT * FROM sde_refined_material")) {
-                    while (rs.next()) {
-                        int typeId = rs.getInt("type_id");
-                        refined.put(typeId, new OreMaterial(typeId, rs.getString("name"), rs.getDouble("volume"),
-                                rs.getInt("group_id")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to load the ore catalog", e);
-            }
+            Queries.each(database, "SELECT * FROM sde_refined_material", what, rs -> {
+                int typeId = rs.getInt("type_id");
+                refined.put(typeId, new OreMaterial(typeId, rs.getString("name"), rs.getDouble("volume"),
+                        rs.getInt("group_id")));
+            });
             return new OreCatalog(ores, refined);
-        }
+        });
     }
 }

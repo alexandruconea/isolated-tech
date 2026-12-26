@@ -5,12 +5,7 @@ import com.evefarm.model.ItemType;
 import com.evefarm.model.JournalPayout;
 import com.evefarm.model.OfficerDrop;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -30,19 +25,13 @@ public final class OfficerDao {
                   belt = excluded.belt,
                   notes = excluded.notes
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, officerName);
-                ps.setString(3, firstSeenAt.toString());
-                ps.setString(4, belt);
-                ps.setString(5, notes);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save details for " + officerName, e);
-            }
-        }
+        Queries.save(database, sql, "Failed to save details for " + officerName, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, officerName);
+            ps.setString(3, firstSeenAt.toString());
+            ps.setString(4, belt);
+            ps.setString(5, notes);
+        });
     }
 
     public void savePayout(long characterId, String officerName, Instant firstSeenAt, JournalPayout payout) {
@@ -56,21 +45,15 @@ public final class OfficerDao {
                   payout_reason = excluded.payout_reason,
                   payout_description = excluded.payout_description
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, officerName);
-                ps.setString(3, firstSeenAt.toString());
-                ps.setString(4, payout.paidAt().toString());
-                ps.setDouble(5, payout.amount());
-                ps.setString(6, payout.reason());
-                ps.setString(7, payout.description());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save the bounty payout for " + officerName, e);
-            }
-        }
+        Queries.save(database, sql, "Failed to save the bounty payout for " + officerName, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, officerName);
+            ps.setString(3, firstSeenAt.toString());
+            ps.setString(4, payout.paidAt().toString());
+            ps.setDouble(5, payout.amount());
+            ps.setString(6, payout.reason());
+            ps.setString(7, payout.description());
+        });
     }
 
     public void addDrop(long characterId, String officerName, Instant firstSeenAt, ItemType item, int quantity,
@@ -80,34 +63,21 @@ public final class OfficerDao {
                   unit_price, added_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, officerName);
-                ps.setString(3, firstSeenAt.toString());
-                ps.setInt(4, item.typeId());
-                ps.setString(5, item.typeName());
-                ps.setInt(6, quantity);
-                ps.setDouble(7, unitPrice);
-                ps.setString(8, Instant.now().toString());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to add a drop for " + officerName, e);
-            }
-        }
+        Queries.save(database, sql, "Failed to add a drop for " + officerName, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, officerName);
+            ps.setString(3, firstSeenAt.toString());
+            ps.setInt(4, item.typeId());
+            ps.setString(5, item.typeName());
+            ps.setInt(6, quantity);
+            ps.setDouble(7, unitPrice);
+            ps.setString(8, Instant.now().toString());
+        });
     }
 
     public void removeDrop(long dropId) {
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement("DELETE FROM officer_drop WHERE id = ?")) {
-                ps.setLong(1, dropId);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to remove drop " + dropId, e);
-            }
-        }
+        Queries.save(database, "DELETE FROM officer_drop WHERE id = ?", "Failed to remove drop " + dropId,
+                ps -> ps.setLong(1, dropId));
     }
 
     public List<OfficerDrop> listDrops(long characterId, String officerName, Instant firstSeenAt) {
@@ -116,43 +86,18 @@ public final class OfficerDao {
                 WHERE character_id = ? AND officer_name = ? AND first_seen_at = ?
                 ORDER BY quantity * unit_price DESC, type_name
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<OfficerDrop> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, officerName);
-                ps.setString(3, firstSeenAt.toString());
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new OfficerDrop(rs.getLong("id"), rs.getInt("type_id"),
-                                rs.getString("type_name"), rs.getInt("quantity"), rs.getDouble("unit_price")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list drops for " + officerName, e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the drops of " + officerName, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, officerName);
+            ps.setString(3, firstSeenAt.toString());
+        }, rs -> new OfficerDrop(rs.getLong("id"), rs.getInt("type_id"), rs.getString("type_name"),
+                rs.getInt("quantity"), rs.getDouble("unit_price")));
     }
 
     public List<String> listBelts(String solarSystem) {
-        String sql = "SELECT belt_name FROM asteroid_belt_cache WHERE solar_system = ? ORDER BY belt_name";
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<String> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, solarSystem);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(rs.getString("belt_name"));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list belts for " + solarSystem, e);
-            }
-            return result;
-        }
+        return Queries.list(database,
+                "SELECT belt_name FROM asteroid_belt_cache WHERE solar_system = ? ORDER BY belt_name",
+                "the belts of " + solarSystem, ps -> ps.setString(1, solarSystem), rs -> rs.getString("belt_name"));
     }
 
     public void saveBelts(String solarSystem, Map<Long, String> beltNamesById) {
@@ -160,19 +105,11 @@ public final class OfficerDao {
                 INSERT INTO asteroid_belt_cache(solar_system, belt_id, belt_name) VALUES (?, ?, ?)
                 ON CONFLICT(solar_system, belt_id) DO UPDATE SET belt_name = excluded.belt_name
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                for (Map.Entry<Long, String> belt : beltNamesById.entrySet()) {
+        database.transaction("Failed to save belts for " + solarSystem, connection ->
+                Queries.saveAll(connection, sql, beltNamesById.entrySet(), (ps, belt) -> {
                     ps.setString(1, solarSystem);
                     ps.setLong(2, belt.getKey());
                     ps.setString(3, belt.getValue());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save belts for " + solarSystem, e);
-            }
-        }
+                }));
     }
 }

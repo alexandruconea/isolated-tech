@@ -48,8 +48,7 @@ final class BackupLogins {
     static Here here(Database live) {
         Map<Long, Map<String, Object>> characters = new HashMap<>();
         Map<Long, Map<String, Object>> tokens = new HashMap<>();
-        synchronized (live) {
-            Connection connection = live.connection();
+        live.read("the logins on this computer", connection -> {
             try (PreparedStatement characterRows = connection.prepareStatement(
                     "SELECT * FROM characters WHERE removed_at IS NULL");
                  PreparedStatement tokenRows = connection.prepareStatement("SELECT * FROM tokens WHERE status = ?")) {
@@ -64,10 +63,9 @@ final class BackupLogins {
                         tokens.put(rs.getLong("character_id"), row(rs));
                     }
                 }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Couldn't read the logins on this computer", e);
             }
-        }
+            return null;
+        });
         Map<Long, Login> logins = new HashMap<>();
         tokens.forEach((characterId, token) -> {
             Map<String, Object> character = characters.get(characterId);

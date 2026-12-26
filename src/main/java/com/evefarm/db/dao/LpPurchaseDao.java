@@ -5,10 +5,8 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.LpPurchase;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -60,31 +58,19 @@ public final class LpPurchaseDao {
     }
 
     public List<LpPurchase> listAll() {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement("""
-                    SELECT p.*, COALESCE(c.character_name, '#' || p.character_id) AS character_name
-                    FROM lp_purchase p
-                    LEFT JOIN characters c ON c.character_id = p.character_id
-                    ORDER BY p.purchased_at, p.purchase_id
-                    """);
-                 ResultSet rs = ps.executeQuery()) {
-                List<LpPurchase> result = new ArrayList<>();
-                while (rs.next()) {
-                    result.add(new LpPurchase(rs.getLong("purchase_id"), rs.getLong("character_id"),
-                            rs.getString("character_name"), rs.getLong("corporation_id"),
-                            rs.getString("corporation_name"), rs.getLong("offer_id"), rs.getInt("type_id"),
-                            rs.getString("type_name"), rs.getInt("offers"), rs.getLong("units"),
-                            rs.getLong("lp_spent"), rs.getDouble("isk_spent"), rs.getDouble("other_cost"),
-                            JdbcUtil.getNullableDouble(rs, "target_isk_per_lp"),
-                            Instant.parse(rs.getString("purchased_at")),
-                            JdbcUtil.getNullableLong(rs, "journal_entry_id"), rs.getLong("used_units"),
-                            rs.getString("notes")));
-                }
-                return result;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the LP Store purchases", e);
-            }
-        }
+        String sql = """
+                SELECT p.*, COALESCE(c.character_name, '#' || p.character_id) AS character_name
+                FROM lp_purchase p
+                LEFT JOIN characters c ON c.character_id = p.character_id
+                ORDER BY p.purchased_at, p.purchase_id
+                """;
+        return Queries.list(database, sql, "the LP Store purchases", rs -> new LpPurchase(
+                rs.getLong("purchase_id"), rs.getLong("character_id"), rs.getString("character_name"),
+                rs.getLong("corporation_id"), rs.getString("corporation_name"), rs.getLong("offer_id"),
+                rs.getInt("type_id"), rs.getString("type_name"), rs.getInt("offers"), rs.getLong("units"),
+                rs.getLong("lp_spent"), rs.getDouble("isk_spent"), rs.getDouble("other_cost"),
+                JdbcUtil.getNullableDouble(rs, "target_isk_per_lp"), Instant.parse(rs.getString("purchased_at")),
+                JdbcUtil.getNullableLong(rs, "journal_entry_id"), rs.getLong("used_units"), rs.getString("notes")));
     }
 
     public void linkPayment(long purchaseId, long journalEntryId, Instant paidAt) {
@@ -112,21 +98,10 @@ public final class LpPurchaseDao {
     }
 
     public Set<Long> handledPayments() {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement("""
-                    SELECT entry_id FROM lp_payment_ignored
-                    UNION SELECT journal_entry_id FROM lp_purchase WHERE journal_entry_id IS NOT NULL
-                    """);
-                 ResultSet rs = ps.executeQuery()) {
-                Set<Long> result = new HashSet<>();
-                while (rs.next()) {
-                    result.add(rs.getLong(1));
-                }
-                return result;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the handled LP Store payments", e);
-            }
-        }
+        return new HashSet<>(Queries.list(database, """
+                SELECT entry_id FROM lp_payment_ignored
+                UNION SELECT journal_entry_id FROM lp_purchase WHERE journal_entry_id IS NOT NULL
+                """, "the handled LP Store payments", rs -> rs.getLong(1)));
     }
 
     private static void bind(PreparedStatement ps, LpPurchase purchase) throws SQLException {

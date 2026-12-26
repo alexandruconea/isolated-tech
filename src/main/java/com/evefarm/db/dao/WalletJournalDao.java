@@ -7,12 +7,8 @@ import com.evefarm.model.JournalPayout;
 import com.evefarm.model.JournalRow;
 import com.evefarm.model.MissionAgent;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -81,31 +77,17 @@ public final class WalletJournalDao {
                 ORDER BY j.date DESC
                 """;
 
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<JournalRow> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new JournalRow(
-                                rs.getLong("character_id"),
-                                rs.getString("character_name"),
-                                rs.getString("date"),
-                                rs.getString("ref_type"),
-                                rs.getDouble("amount"),
-                                rs.getDouble("balance"),
-                                rs.getString("description"),
-                                Queries.party(rs, "first_party"),
-                                Queries.party(rs, "second_party"),
-                                false
-                        ));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list wallet journal rows", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the wallet journal", rs -> new JournalRow(
+                rs.getLong("character_id"),
+                rs.getString("character_name"),
+                rs.getString("date"),
+                rs.getString("ref_type"),
+                rs.getDouble("amount"),
+                rs.getDouble("balance"),
+                rs.getString("description"),
+                Queries.party(rs, "first_party"),
+                Queries.party(rs, "second_party"),
+                false));
     }
 
     public record DatedAmount(String date, double amount) {
@@ -117,44 +99,20 @@ public final class WalletJournalDao {
                 WHERE character_id = ? AND ref_type = 'bounty_prizes' AND date BETWEEN ? AND ?
                 ORDER BY date
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<JournalPayout> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, from.toString());
-                ps.setString(3, to.toString());
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new JournalPayout(Instant.parse(rs.getString("date")), rs.getDouble("amount"),
-                                rs.getString("reason"), rs.getString("description")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read bounty payouts for " + characterId, e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the bounty payouts of character " + characterId, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, from.toString());
+            ps.setString(3, to.toString());
+        }, rs -> new JournalPayout(Instant.parse(rs.getString("date")), rs.getDouble("amount"),
+                rs.getString("reason"), rs.getString("description")));
     }
 
     public List<DatedAmount> findByRefType(long characterId, String refType) {
         String sql = "SELECT date, amount FROM wallet_journal_entry WHERE character_id = ? AND ref_type = ?";
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<DatedAmount> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, refType);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new DatedAmount(rs.getString("date"), rs.getDouble("amount")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read " + refType + " journal entries for " + characterId, e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the " + refType + " journal entries of character " + characterId, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, refType);
+        }, rs -> new DatedAmount(rs.getString("date"), rs.getDouble("amount")));
     }
 
     public List<DatedAmount> findByRefTypes(long characterId, Set<String> refTypes, Instant since) {
@@ -163,26 +121,11 @@ public final class WalletJournalDao {
         }
         String sql = "SELECT date, amount FROM wallet_journal_entry WHERE character_id = ? AND date >= ? "
                 + "AND ref_type IN (" + JdbcUtil.placeholders(refTypes.size()) + ") ORDER BY date";
-        synchronized (database) {
-            List<DatedAmount> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, since.toString());
-                int index = 3;
-                for (String refType : refTypes) {
-                    ps.setString(index++, refType);
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new DatedAmount(rs.getString("date"), rs.getDouble("amount")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read " + refTypes + " journal entries for " + characterId,
-                        e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the " + refTypes + " journal entries of character " + characterId, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, since.toString());
+            JdbcUtil.setAll(ps, 3, refTypes);
+        }, rs -> new DatedAmount(rs.getString("date"), rs.getDouble("amount")));
     }
 
     public List<String> planetaryTaxes(long characterId) {
@@ -216,23 +159,10 @@ public final class WalletJournalDao {
                   AND j.date >= ?
                 ORDER BY j.date
                 """;
-        synchronized (database) {
-            List<MissionIncomeEntry> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setString(1, since.toString());
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new MissionIncomeEntry(rs.getLong("character_id"),
-                                rs.getString("character_name"), Instant.parse(rs.getString("date")),
-                                rs.getString("ref_type"), rs.getDouble("amount"), rs.getString("reason"),
-                                rs.getString("agent_name")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the mission income", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the mission income", ps -> ps.setString(1, since.toString()),
+                rs -> new MissionIncomeEntry(rs.getLong("character_id"), rs.getString("character_name"),
+                        Instant.parse(rs.getString("date")), rs.getString("ref_type"), rs.getDouble("amount"),
+                        rs.getString("reason"), rs.getString("agent_name")));
     }
 
     public List<MissionAgent> findMissionAgents() {
@@ -247,20 +177,10 @@ public final class WalletJournalDao {
                   AND j.first_party_id IS NOT NULL
                 ORDER BY j.first_party_id
                 """;
-        synchronized (database) {
-            List<MissionAgent> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(new MissionAgent(rs.getLong("agent_id"), rs.getString("agent_name"),
-                            JdbcUtil.getNullableLong(rs, "corporation_id"), rs.getString("corporation_name"),
-                            JdbcUtil.getNullableLong(rs, "faction_id"), rs.getString("faction_name")));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the mission agents", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the mission agents", rs -> new MissionAgent(rs.getLong("agent_id"),
+                rs.getString("agent_name"), JdbcUtil.getNullableLong(rs, "corporation_id"),
+                rs.getString("corporation_name"), JdbcUtil.getNullableLong(rs, "faction_id"),
+                rs.getString("faction_name")));
     }
 
     public record LpStorePayment(long characterId, long entryId, Instant date, double amount, long corporationId) {
@@ -273,19 +193,8 @@ public final class WalletJournalDao {
                 WHERE ref_type = 'lp_store' AND amount < 0 AND second_party_id IS NOT NULL
                 ORDER BY date
                 """;
-        synchronized (database) {
-            List<LpStorePayment> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(new LpStorePayment(rs.getLong("character_id"), rs.getLong("entry_id"),
-                            Instant.parse(rs.getString("date")), -rs.getDouble("amount"),
-                            rs.getLong("second_party_id")));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the LP Store payments", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the LP Store payments", rs -> new LpStorePayment(
+                rs.getLong("character_id"), rs.getLong("entry_id"), Instant.parse(rs.getString("date")),
+                -rs.getDouble("amount"), rs.getLong("second_party_id")));
     }
 }
