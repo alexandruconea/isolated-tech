@@ -5,12 +5,14 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.AssetRow;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.Party;
+import com.evefarm.util.Chunks;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,8 +40,14 @@ final class Queries {
         void use(ResultSet rs) throws SQLException;
     }
 
+    @FunctionalInterface
+    interface LaterBinder {
+        void bind(PreparedStatement ps, int index) throws SQLException;
+    }
+
+    private static final int MOST_VALUES = 500;
     private static final Binder NO_VALUES = ps -> {
-    };
+    };;
 
     static final String PLACE_COLUMNS = """
              a.location_id,
@@ -92,6 +100,26 @@ final class Queries {
                 }
             }
         });
+    }
+
+    static <T> void eachOf(Database database, String sql, String what, Collection<T> values, RowUse use) {
+        eachOf(database, sql, what, values, (ps, index) -> {
+        }, use);
+    }
+
+    static <T> void eachOf(Database database, String sql, String what, Collection<T> values, LaterBinder others,
+                           RowUse use) {
+        database.read(what, ignored -> {
+            for (List<T> some : Chunks.of(values.stream().distinct().toList(), MOST_VALUES)) {
+                each(database, sql.formatted(JdbcUtil.placeholders(some.size())), what,
+                        ps -> others.bind(ps, JdbcUtil.setAll(ps, 1, some)), use);
+            }
+            return null;
+        });
+    }
+
+    static <K, V> Map<K, V> map(Database database, String sql, String what, RowReader<K> key, RowReader<V> value) {
+        return map(database, sql, what, NO_VALUES, key, value);
     }
 
     static <K, V> Map<K, V> map(Database database, String sql, String what, Binder binder, RowReader<K> key,

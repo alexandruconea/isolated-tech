@@ -5,12 +5,8 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.IndustryJobEntry;
 import com.evefarm.model.IndustryJobRow;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -77,28 +73,16 @@ public final class IndustryJobDao {
                 + "FROM industry_job WHERE character_id IN (" + JdbcUtil.placeholders(characterIds.size()) + ") "
                 + "AND end_date >= ? AND end_date <= ? "
                 + "AND (status IS NULL OR status NOT IN ('cancelled', 'reverted'))";
-        synchronized (database) {
-            List<FinishedJob> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                int index = 1;
-                for (Long characterId : characterIds) {
-                    ps.setLong(index++, characterId);
-                }
-                ps.setString(index++, since.toString());
-                ps.setString(index, until.toString());
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        Integer runs = JdbcUtil.getNullableInt(rs, "runs");
-                        result.add(new FinishedJob(Instant.parse(rs.getString("end_date")), rs.getInt("activity_id"),
-                                rs.getInt("blueprint_type_id"), JdbcUtil.getNullableInt(rs, "product_type_id"),
-                                runs == null ? 1 : runs));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the finished industry jobs", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the finished industry jobs", ps -> {
+            int index = JdbcUtil.setAll(ps, 1, characterIds);
+            ps.setString(index++, since.toString());
+            ps.setString(index, until.toString());
+        }, rs -> {
+            Integer runs = JdbcUtil.getNullableInt(rs, "runs");
+            return new FinishedJob(Instant.parse(rs.getString("end_date")), rs.getInt("activity_id"),
+                    rs.getInt("blueprint_type_id"), JdbcUtil.getNullableInt(rs, "product_type_id"),
+                    runs == null ? 1 : runs);
+        });
     }
 
     public List<IndustryJobRow> listRows(Set<Long> characterIdFilter) {
@@ -125,41 +109,25 @@ public final class IndustryJobDao {
         }
         sql.append(" ORDER BY j.end_date DESC");
 
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<IndustryJobRow> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
-                if (characterIdFilter != null && !characterIdFilter.isEmpty()) {
-                    int index = 1;
-                    for (Long id : characterIdFilter) {
-                        ps.setLong(index++, id);
-                    }
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new IndustryJobRow(
-                                rs.getLong("character_id"),
-                                rs.getString("character_name"),
-                                rs.getLong("job_id"),
-                                rs.getInt("activity_id"),
-                                rs.getString("status"),
-                                rs.getInt("blueprint_type_id"),
-                                rs.getString("blueprint_name"),
-                                JdbcUtil.getNullableInt(rs, "product_type_id"),
-                                rs.getString("product_name"),
-                                JdbcUtil.getNullableInt(rs, "runs"),
-                                JdbcUtil.getNullableDouble(rs, "cost"),
-                                rs.getString("facility_name"),
-                                rs.getString("start_date"),
-                                rs.getString("end_date"),
-                                false
-                        ));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list industry job rows", e);
+        return Queries.list(database, sql.toString(), "the industry jobs", ps -> {
+            if (characterIdFilter != null) {
+                JdbcUtil.setAll(ps, 1, characterIdFilter);
             }
-            return result;
-        }
+        }, rs -> new IndustryJobRow(
+                rs.getLong("character_id"),
+                rs.getString("character_name"),
+                rs.getLong("job_id"),
+                rs.getInt("activity_id"),
+                rs.getString("status"),
+                rs.getInt("blueprint_type_id"),
+                rs.getString("blueprint_name"),
+                JdbcUtil.getNullableInt(rs, "product_type_id"),
+                rs.getString("product_name"),
+                JdbcUtil.getNullableInt(rs, "runs"),
+                JdbcUtil.getNullableDouble(rs, "cost"),
+                rs.getString("facility_name"),
+                rs.getString("start_date"),
+                rs.getString("end_date"),
+                false));
     }
 }

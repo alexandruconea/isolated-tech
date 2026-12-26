@@ -65,36 +65,26 @@ public final class JumpShipDao {
     }
 
     public List<JumpShip> list() {
-        synchronized (database) {
-            try (Statement statement = database.connection().createStatement()) {
-                Map<Integer, List<SkillRequirement>> skills = new HashMap<>();
-                try (ResultSet rs = statement.executeQuery(
-                        "SELECT type_id, skill_id, level FROM sde_jump_ship_skill ORDER BY type_id, skill_id")) {
-                    while (rs.next()) {
-                        skills.computeIfAbsent(rs.getInt("type_id"), id -> new ArrayList<>())
-                                .add(new SkillRequirement(rs.getInt("skill_id"), rs.getInt("level")));
-                    }
-                }
-                List<JumpShip> ships = new ArrayList<>();
-                try (ResultSet rs = statement.executeQuery("""
-                        SELECT * FROM sde_jump_ship
-                        ORDER BY jump_range DESC, fuel_saving DESC, group_name, name
-                        """)) {
-                    while (rs.next()) {
-                        int typeId = rs.getInt("type_id");
-                        ships.add(new JumpShip(typeId, rs.getString("name"), rs.getInt("group_id"),
-                                rs.getString("group_name"), rs.getDouble("jump_range"),
-                                new JumpShip.Fuel(rs.getInt("fuel_type_id"), rs.getString("fuel_name"),
-                                        rs.getDouble("fuel_volume")), rs.getDouble("fuel_per_light_year"),
-                                rs.getDouble("fuel_saving"), rs.getDouble("fuel_bay"), rs.getDouble("fatigue_share"),
-                                rs.getInt("low_slots"), rs.getBoolean("allowed_in_high_security"),
-                                List.copyOf(skills.getOrDefault(typeId, List.of()))));
-                    }
-                }
-                return ships;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the ships with a jump drive", e);
-            }
-        }
+        String what = "the ships with a jump drive";
+        return database.read(what, ignored -> {
+            Map<Integer, List<SkillRequirement>> skills = new HashMap<>();
+            Queries.each(database,
+                    "SELECT type_id, skill_id, level FROM sde_jump_ship_skill ORDER BY type_id, skill_id", what,
+                    rs -> skills.computeIfAbsent(rs.getInt("type_id"), id -> new ArrayList<>())
+                            .add(new SkillRequirement(rs.getInt("skill_id"), rs.getInt("level"))));
+            return Queries.list(database, """
+                    SELECT * FROM sde_jump_ship
+                    ORDER BY jump_range DESC, fuel_saving DESC, group_name, name
+                    """, what, rs -> ship(rs, skills.getOrDefault(rs.getInt("type_id"), List.of())));
+        });
+    }
+
+    private static JumpShip ship(ResultSet rs, List<SkillRequirement> skills) throws SQLException {
+        return new JumpShip(rs.getInt("type_id"), rs.getString("name"), rs.getInt("group_id"),
+                rs.getString("group_name"), rs.getDouble("jump_range"),
+                new JumpShip.Fuel(rs.getInt("fuel_type_id"), rs.getString("fuel_name"), rs.getDouble("fuel_volume")),
+                rs.getDouble("fuel_per_light_year"), rs.getDouble("fuel_saving"), rs.getDouble("fuel_bay"),
+                rs.getDouble("fatigue_share"), rs.getInt("low_slots"), rs.getBoolean("allowed_in_high_security"),
+                List.copyOf(skills));
     }
 }

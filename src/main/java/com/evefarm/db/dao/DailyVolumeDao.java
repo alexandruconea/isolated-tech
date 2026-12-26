@@ -3,8 +3,6 @@ package com.evefarm.db.dao;
 import com.evefarm.db.Database;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -21,24 +19,15 @@ public final class DailyVolumeDao {
 
     public Map<Integer, Double> findFetchedSince(long regionId, Collection<Integer> typeIds, Instant since) {
         Set<Integer> wanted = Set.copyOf(typeIds);
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT type_id, daily_volume, fetched_at FROM market_daily_volume WHERE region_id = ?")) {
-                ps.setLong(1, regionId);
-                Map<Integer, Double> result = new HashMap<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        int typeId = rs.getInt("type_id");
-                        if (wanted.contains(typeId) && !Instant.parse(rs.getString("fetched_at")).isBefore(since)) {
-                            result.put(typeId, rs.getDouble("daily_volume"));
-                        }
+        Map<Integer, Double> result = new HashMap<>();
+        Queries.each(database, "SELECT type_id, daily_volume, fetched_at FROM market_daily_volume WHERE region_id = ?",
+                "the daily market volumes", ps -> ps.setLong(1, regionId), rs -> {
+                    int typeId = rs.getInt("type_id");
+                    if (wanted.contains(typeId) && !Instant.parse(rs.getString("fetched_at")).isBefore(since)) {
+                        result.put(typeId, rs.getDouble("daily_volume"));
                     }
-                }
-                return result;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the daily market volumes", e);
-            }
-        }
+                });
+        return result;
     }
 
     public void save(long regionId, Map<Integer, Double> dailyVolumes, Instant fetchedAt) {

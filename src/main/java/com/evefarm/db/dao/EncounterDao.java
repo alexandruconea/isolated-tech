@@ -7,7 +7,6 @@ import com.evefarm.model.JournalPayout;
 import com.evefarm.model.OfficerSighting;
 import com.evefarm.model.ParsedEncounter;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -98,52 +97,38 @@ public final class EncounterDao {
                 WHERE n.npc_name IN (%s) AND c.removed_at IS NULL
                 ORDER BY n.first_seen_at DESC
                 """.formatted(placeholders);
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<OfficerSighting> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                int index = 1;
-                for (String name : officerNames) {
-                    ps.setString(index++, name);
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        String payoutAt = rs.getString("payout_at");
-                        JournalPayout payout = payoutAt == null ? null : new JournalPayout(Instant.parse(payoutAt),
-                                rs.getDouble("payout_amount"), rs.getString("payout_reason"),
-                                rs.getString("payout_description"));
-                        long encounterId = rs.getLong("id");
-                        long characterId = rs.getLong("character_id");
-                        String characterName = rs.getString("character_name");
-                        Instant firstSeenAt = Instant.parse(rs.getString("first_seen_at"));
-                        Instant killedAt = parseInstant(rs.getString("last_kill_at"));
-                        double bounty = rs.getDouble("bounty");
-                        result.add(new OfficerSighting(
-                                encounterId,
-                                characterId,
-                                characterName,
-                                rs.getString("npc_name"),
-                                null,
-                                firstSeenAt,
-                                killedAt,
-                                bounty,
-                                rs.getString("solar_system"),
-                                Instant.parse(rs.getString("started_at")),
-                                Instant.parse(rs.getString("ended_at")),
-                                rs.getInt("escort_kills"),
-                                rs.getDouble("drop_value"),
-                                rs.getString("belt"),
-                                rs.getString("notes"),
-                                payout,
-                                List.of(new OfficerSighting.Member(characterId, characterName, encounterId,
-                                        firstSeenAt, killedAt, rs.getLong("damage_dealt")))));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list officer sightings", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the officer sightings", ps -> JdbcUtil.setAll(ps, 1, officerNames),
+                EncounterDao::sighting);
+    }
+
+    private static OfficerSighting sighting(ResultSet rs) throws SQLException {
+        String payoutAt = rs.getString("payout_at");
+        JournalPayout payout = payoutAt == null ? null : new JournalPayout(Instant.parse(payoutAt),
+                rs.getDouble("payout_amount"), rs.getString("payout_reason"), rs.getString("payout_description"));
+        long encounterId = rs.getLong("id");
+        long characterId = rs.getLong("character_id");
+        String characterName = rs.getString("character_name");
+        Instant firstSeenAt = Instant.parse(rs.getString("first_seen_at"));
+        Instant killedAt = parseInstant(rs.getString("last_kill_at"));
+        return new OfficerSighting(
+                encounterId,
+                characterId,
+                characterName,
+                rs.getString("npc_name"),
+                null,
+                firstSeenAt,
+                killedAt,
+                rs.getDouble("bounty"),
+                rs.getString("solar_system"),
+                Instant.parse(rs.getString("started_at")),
+                Instant.parse(rs.getString("ended_at")),
+                rs.getInt("escort_kills"),
+                rs.getDouble("drop_value"),
+                rs.getString("belt"),
+                rs.getString("notes"),
+                payout,
+                List.of(new OfficerSighting.Member(characterId, characterName, encounterId,
+                        firstSeenAt, killedAt, rs.getLong("damage_dealt"))));
     }
 
     public List<EncounterSummary> listEncounterSummaries() {
@@ -157,28 +142,21 @@ public final class EncounterDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY e.started_at DESC, e.id DESC, n.first_seen_at, n.npc_name
                 """;
-        synchronized (database) {
-            Map<Long, EncounterSummary> byId = new LinkedHashMap<>();
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery(sql)) {
-                while (rs.next()) {
-                    long id = rs.getLong("id");
-                    EncounterSummary summary = byId.get(id);
-                    if (summary == null) {
-                        summary = new EncounterSummary(id, rs.getString("character_name"),
-                                Instant.parse(rs.getString("started_at")), Instant.parse(rs.getString("ended_at")),
-                                rs.getString("solar_system"), new ArrayList<>());
-                        byId.put(id, summary);
-                    }
-                    if (rs.getString("npc_name") != null) {
-                        summary.npcs().add(npc(rs));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list fights", e);
+        Map<Long, EncounterSummary> byId = new LinkedHashMap<>();
+        Queries.each(database, sql, "the fights", rs -> {
+            long id = rs.getLong("id");
+            EncounterSummary summary = byId.get(id);
+            if (summary == null) {
+                summary = new EncounterSummary(id, rs.getString("character_name"),
+                        Instant.parse(rs.getString("started_at")), Instant.parse(rs.getString("ended_at")),
+                        rs.getString("solar_system"), new ArrayList<>());
+                byId.put(id, summary);
             }
-            return new ArrayList<>(byId.values());
-        }
+            if (rs.getString("npc_name") != null) {
+                summary.npcs().add(npc(rs));
+            }
+        });
+        return new ArrayList<>(byId.values());
     }
 
     public List<ParsedEncounter.Npc> listEncounterNpcs(long encounterId) {
@@ -186,21 +164,8 @@ public final class EncounterDao {
                 SELECT npc_name, first_seen_at, last_seen_at, kills, bounty, last_kill_at, damage_dealt, damage_taken
                 FROM combat_encounter_npc WHERE encounter_id = ? ORDER BY first_seen_at, npc_name
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<ParsedEncounter.Npc> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, encounterId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(npc(rs));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list NPCs for fight " + encounterId, e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the NPCs of fight " + encounterId, ps -> ps.setLong(1, encounterId),
+                EncounterDao::npc);
     }
 
     private static ParsedEncounter.Npc npc(ResultSet rs) throws SQLException {

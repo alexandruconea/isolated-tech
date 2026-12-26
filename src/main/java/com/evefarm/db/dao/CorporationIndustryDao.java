@@ -11,7 +11,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -84,16 +83,12 @@ public final class CorporationIndustryDao {
         if (corporationIds.isEmpty()) {
             return List.of();
         }
-        List<Long> ids = new ArrayList<>(corporationIds);
         return Queries.list(database, "SELECT end_date, activity_id, blueprint_type_id, "
                         + "product_type_id, runs FROM corporation_industry_job WHERE corporation_id IN ("
-                        + JdbcUtil.placeholders(ids.size()) + ") AND end_date >= ? AND end_date <= ? "
+                        + JdbcUtil.placeholders(corporationIds.size()) + ") AND end_date >= ? AND end_date <= ? "
                         + "AND (status IS NULL OR status NOT IN ('cancelled', 'reverted'))",
                 "the finished industry jobs of the corporations", ps -> {
-                    int index = 1;
-                    for (Long id : ids) {
-                        ps.setLong(index++, id);
-                    }
+                    int index = JdbcUtil.setAll(ps, 1, corporationIds);
                     ps.setString(index++, since.toString());
                     ps.setString(index, until.toString());
                 }, CorporationIndustryDao::job);
@@ -126,8 +121,7 @@ public final class CorporationIndustryDao {
                 LEFT JOIN location_cache l ON l.location_id = j.facility_id
                 ORDER BY j.end_date DESC
                 """;
-        return Queries.list(database, sql, "the corporation industry jobs", ps -> {
-        }, rs -> {
+        return Queries.list(database, sql, "the corporation industry jobs", rs -> {
             String installer = rs.getString("installer_name");
             String owner = Queries.label(rs.getString("corporation_name"), rs.getString("ticker"))
                     + (installer == null ? "" : " · " + installer);
@@ -198,8 +192,8 @@ public final class CorporationIndustryDao {
                      AND b.location_flag LIKE 'CorpSAG%' AND d.division = CAST(substr(b.location_flag, 8) AS INTEGER)
                 ORDER BY type_name, b.material_efficiency DESC, b.time_efficiency DESC
                 """;
-        return Queries.list(database, sql, "the corporation blueprints", ps -> {
-        }, rs -> new BlueprintRow(rs.getLong("corporation_id"),
+        return Queries.list(database, sql, "the corporation blueprints", rs -> new BlueprintRow(
+                rs.getLong("corporation_id"),
                 Queries.label(rs.getString("corporation_name"), rs.getString("ticker")), rs.getLong("item_id"),
                 rs.getInt("type_id"), rs.getString("type_name"), rs.getString("group_name"), rs.getInt("quantity"),
                 rs.getInt("material_efficiency"), rs.getInt("time_efficiency"), rs.getInt("runs"),

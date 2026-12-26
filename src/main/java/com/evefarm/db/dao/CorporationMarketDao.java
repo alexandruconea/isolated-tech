@@ -143,15 +143,12 @@ public final class CorporationMarketDao {
     }
 
     public double contractCollateralValue(long corporationId) {
-        return Queries.list(database, """
+        return Queries.sum(database, """
                 SELECT COALESCE(SUM(COALESCE(collateral, 0)), 0) FROM corporation_contract
-                WHERE corporation_id = ? AND LOWER(type) = 'courier'
+                WHERE corporation_id = ?1 AND LOWER(type) = 'courier'
                   AND ((for_corporation = 1 AND status IN ('outstanding', 'in_progress'))
-                    OR (acceptor_id = ? AND status = 'in_progress'))
-                """, "the contract collateral of corporation " + corporationId, ps -> {
-                    ps.setLong(1, corporationId);
-                    ps.setLong(2, corporationId);
-                }, rs -> rs.getDouble(1)).stream().findFirst().orElse(0.0);
+                    OR (acceptor_id = ?1 AND status = 'in_progress'))
+                """, corporationId);
     }
 
     public void saveContracts(long corporationId, List<ContractEntry> entries) {
@@ -235,8 +232,8 @@ public final class CorporationMarketDao {
                 LEFT JOIN location_cache el ON el.location_id = ct.end_location_id
                 ORDER BY ct.date_issued DESC
                 """;
-        return Queries.list(database, sql, "the corporation contracts", ps -> {
-        }, rs -> new ContractRow(rs.getLong("corporation_id"),
+        return Queries.list(database, sql, "the corporation contracts", rs -> new ContractRow(
+                rs.getLong("corporation_id"),
                 Queries.label(rs.getString("corporation_name"), rs.getString("ticker")), rs.getLong("contract_id"),
                 rs.getString("type"), rs.getString("status"), rs.getString("title"),
                 JdbcUtil.getNullableDouble(rs, "collateral"), JdbcUtil.getNullableDouble(rs, "price"),
@@ -247,24 +244,22 @@ public final class CorporationMarketDao {
     }
 
     public Optional<List<ContractItemEntry>> findContractItems(long corporationId, long contractId) {
-        List<String> status = Queries.list(database,
-                "SELECT items_status FROM corporation_contract WHERE corporation_id = ? AND contract_id = ?",
-                "the items of corporation contract " + contractId, ps -> {
-                    ps.setLong(1, corporationId);
-                    ps.setLong(2, contractId);
-                }, rs -> String.valueOf(rs.getString(1)));
-        if (status.isEmpty() || !ITEMS_SAVED.equals(status.getFirst())) {
-            return Optional.empty();
-        }
-        return Optional.of(Queries.list(database, """
-                SELECT record_id, type_id, quantity, raw_quantity, is_included FROM corporation_contract_item
-                WHERE corporation_id = ? AND contract_id = ?
-                ORDER BY record_id
-                """, "the items of corporation contract " + contractId, ps -> {
+        String what = "the items of corporation contract " + contractId;
+        Queries.Binder contract = ps -> {
             ps.setLong(1, corporationId);
             ps.setLong(2, contractId);
-        }, rs -> new ContractItemEntry(rs.getLong("record_id"), rs.getInt("type_id"), rs.getLong("quantity"),
-                JdbcUtil.getNullableInt(rs, "raw_quantity"), rs.getInt("is_included") != 0)));
+        };
+        return database.read(what, ignored -> Queries.first(database,
+                        "SELECT items_status FROM corporation_contract WHERE corporation_id = ? AND contract_id = ?",
+                        what, contract, rs -> rs.getString(1))
+                .filter(ITEMS_SAVED::equals)
+                .map(saved -> Queries.list(database, """
+                        SELECT record_id, type_id, quantity, raw_quantity, is_included FROM corporation_contract_item
+                        WHERE corporation_id = ? AND contract_id = ?
+                        ORDER BY record_id
+                        """, what, contract, rs -> new ContractItemEntry(rs.getLong("record_id"), rs.getInt("type_id"),
+                        rs.getLong("quantity"), JdbcUtil.getNullableInt(rs, "raw_quantity"),
+                        rs.getInt("is_included") != 0))));
     }
 
     public void saveContractItems(long corporationId, long contractId, List<ContractItemEntry> items) {
