@@ -28,6 +28,7 @@ public final class EsiHttpClient {
 
     private static final Logger LOG = Logger.getLogger(EsiHttpClient.class.getName());
     private static final int PAGED_READ_ATTEMPTS = 3;
+    private static final int NOT_FOUND = 404;
     private static final Pattern NUMBERS = Pattern.compile("\\d+");
 
     public record Cached(String body, Duration age, Duration freshFor) {
@@ -108,28 +109,35 @@ public final class EsiHttpClient {
 
     public List<String> getAllPages(String path, String accessTokenOrNull, Map<String, String> query) {
         for (int attempt = 1; ; attempt++) {
-            List<String> pages = new ArrayList<>();
-            Map<String, String> pageQuery = new HashMap<>(query);
-            pageQuery.put("page", "1");
-            HttpResponse<Http.Body> first = ask(path, accessTokenOrNull, pageQuery);
-            pages.add(text(first));
-            Optional<String> snapshot = first.headers().firstValue("Last-Modified");
-            boolean sameSnapshot = true;
-
-            int totalPages = EsiLimits.number(first, "X-Pages").orElse(1);
-            for (int page = 2; page <= totalPages; page++) {
-                pageQuery.put("page", String.valueOf(page));
-                HttpResponse<Http.Body> response = ask(path, accessTokenOrNull, pageQuery);
-                pages.add(text(response));
-                if (snapshot.isPresent() && !snapshot.equals(response.headers().firstValue("Last-Modified"))) {
-                    sameSnapshot = false;
+            boolean lastAttempt = attempt == PAGED_READ_ATTEMPTS;
+            List<HttpResponse<Http.Body>> pages = new ArrayList<>();
+            pages.add(page(1, path, accessTokenOrNull, query));
+            int totalPages = EsiLimits.number(pages.getFirst(), "X-Pages").orElse(1);
+            try {
+                for (int page = 2; page <= totalPages; page++) {
+                    pages.add(page(page, path, accessTokenOrNull, query));
                 }
-            }
-            if (sameSnapshot || attempt == PAGED_READ_ATTEMPTS) {
-                return pages;
+                if (lastAttempt || areOneSnapshot(pages)) {
+                    return pages.stream().map(EsiHttpClient::text).toList();
+                }
+            } catch (EsiException e) {
+                if (lastAttempt || e.statusCode() != NOT_FOUND) {
+                    throw e;
+                }
             }
             LOG.info("ESI refreshed " + path + " while its pages were being read; reading them again");
         }
+    }
+
+    private HttpResponse<Http.Body> page(int number, String path, String accessTokenOrNull,
+                                         Map<String, String> query) {
+        Map<String, String> pageQuery = new HashMap<>(query);
+        pageQuery.put("page", String.valueOf(number));
+        return ask(path, accessTokenOrNull, pageQuery);
+    }
+
+    private static boolean areOneSnapshot(List<HttpResponse<Http.Body>> pages) {
+        return pages.stream().map(page -> page.headers().firstValue("Last-Modified")).distinct().count() == 1;
     }
 
     private HttpResponse<Http.Body> ask(String path, String accessTokenOrNull, Map<String, String> query) {

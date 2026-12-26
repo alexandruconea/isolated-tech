@@ -24,6 +24,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,7 +49,10 @@ class EsiHttpClientTest {
     private record Seen(String method, String path, String query, String compatibilityDate, String authorization) {
     }
 
+    private static final Reply NO_SUCH_PAGE = new Reply(404, Map.of(), "{\"error\":\"Requested page does not exist!\"}");
+
     private final Deque<Reply> replies = new ArrayDeque<>();
+    private final Map<String, Deque<Reply>> pages = new HashMap<>();
     private final List<Seen> seen = Collections.synchronizedList(new ArrayList<>());
     private final List<Duration> waits = new ArrayList<>();
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-25T12:00:00Z"));
@@ -63,7 +67,7 @@ class EsiHttpClientTest {
             seen.add(new Seen(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
                     exchange.getRequestURI().getQuery(), exchange.getRequestHeaders().getFirst("X-Compatibility-Date"),
                     exchange.getRequestHeaders().getFirst("Authorization")));
-            Reply reply = replies.removeFirst();
+            Reply reply = pages.getOrDefault(exchange.getRequestURI().getQuery(), replies).removeFirst();
             reply.headers().forEach((name, value) -> exchange.getResponseHeaders().add(name, value));
             byte[] bytes = reply.body().getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(reply.status(), bytes.length == 0 ? -1 : bytes.length);
@@ -73,6 +77,15 @@ class EsiHttpClientTest {
         });
         server.start();
         client = client(Http.Limits.USUAL);
+    }
+
+    private void onPage(int number, Reply... answers) {
+        pages.put("page=" + number, new ArrayDeque<>(List.of(answers)));
+    }
+
+    private static Reply page(String body, int ofPages, String lastModified) {
+        return new Reply(200, Map.of("X-Pages", String.valueOf(ofPages), "Last-Modified",
+                "Fri, 09 Oct 2026 " + lastModified + " GMT"), body);
     }
 
     private EsiHttpClient client(Http.Limits answerLimits) {
@@ -137,9 +150,9 @@ class EsiHttpClientTest {
 
     @Test
     void everyPageIsFetched() {
-        replies.add(new Reply(200, Map.of("X-Pages", "3"), "[1]"));
-        replies.add(new Reply(200, Map.of("X-Pages", "3"), "[2]"));
-        replies.add(new Reply(200, Map.of("X-Pages", "3"), "[3]"));
+        onPage(1, page("[1]", 3, "10:00:00"));
+        onPage(2, page("[2]", 3, "10:00:00"));
+        onPage(3, page("[3]", 3, "10:00:00"));
 
         assertEquals(List.of("[1]", "[2]", "[3]"), client.getAllPages("/markets/10000002/orders/", null, Map.of()));
         assertEquals(List.of("page=1", "page=2", "page=3"), seen.stream().map(Seen::query).toList());
@@ -147,13 +160,42 @@ class EsiHttpClientTest {
 
     @Test
     void pagesFromTwoDifferentSnapshotsAreReadAgain() {
-        replies.add(new Reply(200, Map.of("X-Pages", "2", "Last-Modified", "Fri, 09 Oct 2026 10:00:00 GMT"), "[1a]"));
-        replies.add(new Reply(200, Map.of("X-Pages", "2", "Last-Modified", "Fri, 09 Oct 2026 11:00:00 GMT"), "[2b]"));
-        replies.add(new Reply(200, Map.of("X-Pages", "2", "Last-Modified", "Fri, 09 Oct 2026 11:00:00 GMT"), "[1b]"));
-        replies.add(new Reply(200, Map.of("X-Pages", "2", "Last-Modified", "Fri, 09 Oct 2026 11:00:00 GMT"), "[2b]"));
+        onPage(1, page("[1a]", 2, "10:00:00"), page("[1b]", 2, "11:00:00"));
+        onPage(2, page("[2b]", 2, "11:00:00"), page("[2b]", 2, "11:00:00"));
 
         assertEquals(List.of("[1b]", "[2b]"), client.getAllPages("/characters/1/assets/", "token", Map.of()));
         assertEquals(4, seen.size());
+    }
+
+    @Test
+    void aListThatGotShorterWhileItWasReadIsReadAgain() {
+        onPage(1, page("[1a]", 3, "10:00:00"), page("[1b]", 2, "11:00:00"));
+        onPage(2, page("[2a]", 3, "10:00:00"), page("[2b]", 2, "11:00:00"));
+        onPage(3, NO_SUCH_PAGE);
+
+        assertEquals(List.of("[1b]", "[2b]"), client.getAllPages("/characters/1/assets/", "token", Map.of()));
+    }
+
+    @Test
+    void aPageThatIsNeverThereIsAFailureAfterThreeReadings() {
+        Reply first = page("[1]", 2, "10:00:00");
+        onPage(1, first, first, first);
+        onPage(2, NO_SUCH_PAGE, NO_SUCH_PAGE, NO_SUCH_PAGE);
+
+        EsiException error = assertThrows(EsiException.class,
+                () -> client.getAllPages("/characters/1/assets/", "token", Map.of()));
+
+        assertEquals("ESI answered HTTP 404: Requested page does not exist!", error.getMessage());
+        assertEquals(6, seen.size());
+    }
+
+    @Test
+    void aListThatIsNotThereIsAskedForOnce() {
+        onPage(1, NO_SUCH_PAGE);
+
+        assertThrows(EsiException.class, () -> client.getAllPages("/characters/1/assets/", "token", Map.of()));
+
+        assertEquals(1, seen.size());
     }
 
     @Test
