@@ -83,12 +83,25 @@ public final class AssetDao {
 
     public List<ArchivedMonth> listArchivedMonths() {
         String sql = """
-                SELECT a.month, MAX(a.captured_at) AS captured_at
-                FROM asset_archive a
-                JOIN characters c ON c.character_id = a.character_id
-                WHERE c.removed_at IS NULL
-                GROUP BY a.month
-                ORDER BY a.month DESC
+                WITH RECURSIVE saved(character_id, month) AS (
+                  SELECT c.character_id,
+                         (SELECT MAX(a.month) FROM asset_archive a WHERE a.character_id = c.character_id)
+                  FROM characters c
+                  WHERE c.removed_at IS NULL
+                  UNION ALL
+                  SELECT s.character_id,
+                         (SELECT MAX(a.month) FROM asset_archive a
+                          WHERE a.character_id = s.character_id AND a.month < s.month)
+                  FROM saved s
+                  WHERE s.month IS NOT NULL
+                )
+                SELECT s.month, MAX((SELECT a.captured_at FROM asset_archive a
+                                     WHERE a.character_id = s.character_id AND a.month = s.month
+                                     LIMIT 1)) AS captured_at
+                FROM saved s
+                WHERE s.month IS NOT NULL
+                GROUP BY s.month
+                ORDER BY s.month DESC
                 """;
         return Queries.list(database, sql, "the archived asset months",
                 rs -> new ArchivedMonth(rs.getString("month"), rs.getString("captured_at")));

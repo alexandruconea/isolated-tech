@@ -95,7 +95,8 @@ class MigrationRunnerTest {
             Map.entry(66, "26d7fe398c72273c8b049575307aa6858be0bde12f5ea223cbc52e6e72d41b3f"),
             Map.entry(67, "ee90e44c25d75d5651d73787d0ed4a07c59c620d60241e6d54a3d51177cc874a"),
             Map.entry(68, "648d4a0deb10d33ff7e9394cec5c3cca34b5c5c216e4b9985560516caab20879"),
-            Map.entry(69, "92a818298fa9b6f535980c0b46b883abca69c7c8ed58f0fcc25d4ab4d912704e"));
+            Map.entry(69, "92a818298fa9b6f535980c0b46b883abca69c7c8ed58f0fcc25d4ab4d912704e"),
+            Map.entry(70, "e7bb3861192645a841b686b818f74e90c7b856c196b6896c2b684489a7ca75fc"));
 
     @Test
     void semicolonInsideQuotedStringDoesNotSplit() {
