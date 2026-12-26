@@ -9,16 +9,20 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
 
 final class EsiLimits {
 
     private static final Logger LOG = Logger.getLogger(EsiLimits.class.getName());
     private static final int FEW_ERRORS_LEFT = 5;
-    private static final int DEFAULT_WAIT_SECONDS = 5;
+    private static final int DEFAULT_PAUSE_SECONDS = 5;
+    private static final int LONGEST_PAUSE_SECONDS = 3_600;
     private static final int LONGEST_WAIT_SECONDS = 60;
+    private static final int LONGEST_DELAY_MILLIS = 1_000;
+    private static final int SECONDS_AFTER_NO_ANSWER = 2;
     private static final int ATTEMPTS = 3;
-    private static final Duration AFTER_NO_ANSWER = Duration.ofSeconds(2);
+    private static final int TOO_MANY_REQUESTS = 429;
     private static final String EVERYTHING = "";
 
     interface Sleeper {
@@ -31,7 +35,7 @@ final class EsiLimits {
     private volatile boolean answering = true;
 
     EsiLimits() {
-        this(Clock.systemUTC(), Thread::sleep);
+        this(Clock.systemUTC(), time -> Thread.sleep(notAllAtOnce(time)));
     }
 
     EsiLimits(Clock clock, Sleeper sleeper) {
@@ -39,8 +43,16 @@ final class EsiLimits {
         this.sleeper = sleeper;
     }
 
+    static Duration notAllAtOnce(Duration time) {
+        return time.plusMillis(ThreadLocalRandom.current().nextInt(LONGEST_DELAY_MILLIS));
+    }
+
     void waitForTurn(String route) {
         for (Duration left = left(route); left.isPositive(); left = left(route)) {
+            if (left.toSeconds() > LONGEST_WAIT_SECONDS) {
+                throw new EsiException(TOO_MANY_REQUESTS, "too many requests; it can be asked again in "
+                        + Math.ceilDiv(left.toSeconds(), 60) + " minutes");
+            }
             rest(left);
         }
     }
@@ -70,15 +82,16 @@ final class EsiLimits {
                         "ESI's error limit is reached (420)");
                 yield attempt < ATTEMPTS;
             }
-            case 429 -> {
+            case TOO_MANY_REQUESTS -> {
                 close(route, retryAfterSeconds(response.headers().firstValue("Retry-After")),
                         "ESI's rate limit is reached (429)");
                 yield attempt < ATTEMPTS;
             }
             case 502, 503, 504 -> {
-                boolean again = repeatable && answering && attempt == 1;
+                int seconds = number(response, "Retry-After").orElse(SECONDS_AFTER_NO_ANSWER * attempt);
+                boolean again = repeatable && answering && attempt < ATTEMPTS && seconds <= LONGEST_WAIT_SECONDS;
                 if (again) {
-                    rest(AFTER_NO_ANSWER);
+                    rest(Duration.ofSeconds(seconds));
                 } else {
                     answering = false;
                 }
@@ -93,7 +106,8 @@ final class EsiLimits {
         Instant until = now.plusSeconds(seconds);
         closedUntil.values().removeIf(at -> !at.isAfter(now));
         if (!closedUntil.containsKey(route)) {
-            LOG.warning(why + "; waiting " + seconds + "s" + (route.equals(EVERYTHING) ? "" : " with " + route));
+            LOG.warning(why + "; asking " + (route.equals(EVERYTHING) ? "" : route + " ") + "again in " + seconds
+                    + "s");
         }
         closedUntil.merge(route, until, (one, other) -> one.isAfter(other) ? one : other);
     }
@@ -109,7 +123,7 @@ final class EsiLimits {
 
     static int retryAfterSeconds(Optional<String> retryAfter) {
         return retryAfter.flatMap(EsiLimits::number)
-                .map(seconds -> Math.clamp(seconds, 1, LONGEST_WAIT_SECONDS)).orElse(DEFAULT_WAIT_SECONDS);
+                .map(seconds -> Math.clamp(seconds, 1, LONGEST_PAUSE_SECONDS)).orElse(DEFAULT_PAUSE_SECONDS);
     }
 
     static Optional<Integer> number(HttpResponse<?> response, String header) {
