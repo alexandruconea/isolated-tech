@@ -1,6 +1,8 @@
 package com.evefarm.service;
 
 import com.evefarm.auth.AuthService;
+import com.evefarm.db.Database;
+import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.AssetDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.SkillPointFilterDao;
@@ -45,10 +47,10 @@ class TrackerSnapshotServiceTest {
         LoyaltyPointService loyalty = mock(LoyaltyPointService.class);
         when(loyalty.getLoyaltyPoints(42L)).thenReturn(List.of(
                 new LoyaltyPointRow(1000043L, 2_678_483L), new LoyaltyPointRow(1000419L, 53_000L)));
-        SettingsDao settings = mock(SettingsDao.class);
-        when(settings.getOrDefault(SettingsDao.LP_STORE_FAVORITE_CORPORATION_ID, "")).thenReturn("1000043");
-        when(settings.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP, SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP))
-                .thenReturn(700.0);
+        SettingsDao settings = settings();
+        LpTargetSettings targets = new LpTargetSettings(settings);
+        settings.set(SettingsDao.LP_STORE_FAVORITE_CORPORATION_ID, "1000043");
+        targets.setDefault(700);
         TrackerSnapshotService tracker = tracker(auth, mock(WalletApi.class), mock(AssetDao.class),
                 mock(SnapshotDao.class), mock(IndustryApi.class), mock(PriceService.class),
                 mock(IndustryCatalogService.class), loyalty, settings);
@@ -59,8 +61,8 @@ class TrackerSnapshotServiceTest {
         assertEquals(snapshot.lpValue(), snapshot.totalValue());
         verify(loyalty).refreshLoyaltyPointsForCharacter(42L);
 
-        when(settings.get(SettingsDao.LP_STORE_CORPORATION_TARGETS)).thenReturn(Optional.of(
-                "{\"1000043\":950.0,\"1000419\":2000.0}"));
+        targets.set(1000043L, 950);
+        targets.set(1000419L, 2_000);
         assertEquals(2_678_483 * 950.0, tracker.captureSnapshot(42L).lpValue(), "at the target of that corporation");
     }
 
@@ -126,7 +128,6 @@ class TrackerSnapshotServiceTest {
         AuthService auth = mock(AuthService.class);
         ClonesApi clones = mock(ClonesApi.class);
         PriceService prices = mock(PriceService.class);
-        SettingsDao settings = mock(SettingsDao.class);
         when(auth.getValidAccessToken(42L)).thenReturn("token");
         when(clones.listImplants(42L, "token")).thenReturn(List.of(10209, 10217));
         when(clones.getClones(42L, "token")).thenReturn(new CharacterClonesDto(null, null, List.of(
@@ -136,10 +137,9 @@ class TrackerSnapshotServiceTest {
         when(prices.getUnitPrice(10217)).thenReturn(OptionalDouble.of(200.0));
         when(prices.getUnitPrice(33516)).thenReturn(OptionalDouble.of(1_000.0));
         when(prices.getUnitPrice(25868)).thenReturn(OptionalDouble.of(5_000.0));
-        when(settings.getOrDefault(SettingsDao.LP_STORE_FAVORITE_CORPORATION_ID, "")).thenReturn("");
         TrackerSnapshotService tracker = tracker(auth, mock(WalletApi.class), mock(AssetDao.class),
                 mock(SnapshotDao.class), mock(IndustryApi.class), prices, mock(IndustryCatalogService.class),
-                mock(LoyaltyPointService.class), settings, clones);
+                mock(LoyaltyPointService.class), settings(), clones);
 
         TrackerSnapshot snapshot = tracker.captureSnapshot(42L);
 
@@ -158,6 +158,12 @@ class TrackerSnapshotServiceTest {
 
         assertEquals(110, TrackerSnapshotService.contractsValue(contracts, 42), 1e-9);
         assertEquals(3000, TrackerSnapshotService.contractCollateralValue(contracts, 42), 1e-9);
+    }
+
+    private static SettingsDao settings() {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        return new SettingsDao(database);
     }
 
     private static IndustryJobDto job(int activityId, int blueprintTypeId, int productTypeId, int runs) {
@@ -180,10 +186,8 @@ class TrackerSnapshotServiceTest {
     private static TrackerSnapshotService tracker(AuthService auth, WalletApi wallet, AssetDao assets,
                                                    SnapshotDao snapshots, IndustryApi industry, PriceService prices,
                                                    IndustryCatalogService catalog) {
-        SettingsDao settings = mock(SettingsDao.class);
-        when(settings.getOrDefault(SettingsDao.LP_STORE_FAVORITE_CORPORATION_ID, "")).thenReturn("");
         return tracker(auth, wallet, assets, snapshots, industry, prices, catalog, mock(LoyaltyPointService.class),
-                settings);
+                settings());
     }
 
     private static TrackerSnapshotService tracker(AuthService auth, WalletApi wallet, AssetDao assets,
