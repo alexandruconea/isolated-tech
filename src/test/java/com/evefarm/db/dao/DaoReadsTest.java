@@ -7,6 +7,7 @@ import com.evefarm.model.PriceMode;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.util.Elsewhere;
+import com.fasterxml.jackson.core.type.TypeReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -202,6 +203,10 @@ class DaoReadsTest {
         }
         if (generic.getRawType() == Class.class) {
             return PriceMode.class;
+        }
+        if (generic.getRawType() == TypeReference.class) {
+            return new TypeReference<String>() {
+            };
         }
         Object one = example(generic.getActualTypeArguments()[0]);
         return generic.getRawType() == Set.class ? Set.of(one) : List.of(one);

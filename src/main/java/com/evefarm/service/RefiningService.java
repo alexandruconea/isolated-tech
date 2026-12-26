@@ -7,8 +7,6 @@ import com.evefarm.model.CharacterSkills;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.Refinery.Implant;
 import com.evefarm.model.RefiningSetup;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,14 +14,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntUnaryOperator;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 public final class RefiningService {
 
-    private static final Logger LOG = Logger.getLogger(RefiningService.class.getName());
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Map<Integer, Implant> IMPLANTS =
             Map.of(27175, Implant.RX_801, 27169, Implant.RX_802, 27174, Implant.RX_804);
 
@@ -45,24 +39,14 @@ public final class RefiningService {
     }
 
     public RefiningSetup setup() {
-        String json = settingsDao.getOrDefault(SettingsDao.REFINING_SETUP, "");
-        if (!json.isBlank()) {
-            try {
-                return MAPPER.readValue(json, RefiningSetup.class);
-            } catch (JsonProcessingException e) {
-                LOG.log(Level.WARNING, "Couldn't read the saved refining setup", e);
-            }
-        }
-        double yield = settingsDao.getDouble(SettingsDao.MINING_REFINE_RATE, RefiningSetup.BEST_YIELD * 100) / 100;
-        return RefiningSetup.fixed(Math.clamp(yield, 0, 1), RefiningSetup.BEST_GAS_YIELD);
+        return settingsDao.getJson(SettingsDao.REFINING_SETUP, RefiningSetup.class).orElseGet(() -> {
+            double yield = settingsDao.getDouble(SettingsDao.MINING_REFINE_RATE, RefiningSetup.BEST_YIELD * 100) / 100;
+            return RefiningSetup.fixed(Math.clamp(yield, 0, 1), RefiningSetup.BEST_GAS_YIELD);
+        });
     }
 
     public void save(RefiningSetup setup) {
-        try {
-            settingsDao.set(SettingsDao.REFINING_SETUP, MAPPER.writeValueAsString(setup));
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to save the refining setup", e);
-        }
+        settingsDao.setJson(SettingsDao.REFINING_SETUP, setup);
     }
 
     public Refining refining() {

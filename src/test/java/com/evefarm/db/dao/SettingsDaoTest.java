@@ -3,6 +3,7 @@ package com.evefarm.db.dao;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.util.LogLines;
+import com.fasterxml.jackson.core.type.TypeReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -187,6 +191,36 @@ class SettingsDaoTest {
         settings.set("volume", "80");
 
         assertEquals("80", other.getOrDefault("volume", ""));
+    }
+
+    @Test
+    void listsAndTablesAreReadBackTheSame() {
+        settings.setJson("tabs", List.of("assets", "kills"));
+        settings.setJson("targets", Map.of("Jita", 5));
+
+        assertEquals(Optional.of(List.of("assets", "kills")), settings.getList("tabs", String[].class));
+        assertEquals(Optional.of(Map.of("Jita", 5)),
+                settings.getJson("targets", new TypeReference<Map<String, Integer>>() {
+                }));
+    }
+
+    @Test
+    void aSettingThatCantBeReadIsAsIfItWasNeverSaved() {
+        try (LogLines log = new LogLines("com.evefarm.db.SavedTexts")) {
+            for (String nothing : List.of("", " ", "null")) {
+                settings.set("tabs", nothing);
+                assertEquals(Optional.empty(), settings.getList("tabs", String[].class), "'" + nothing + "'");
+            }
+            assertEquals(List.of(), log.all());
+
+            settings.set("tabs", "[\"assets\"");
+            assertEquals(Optional.empty(), settings.getList("tabs", String[].class));
+            assertEquals(List.of("WARNING: Couldn't read tabs from app_settings, so its usual value is used"),
+                    log.all());
+        }
+
+        settings.set("tabs", "[\"assets\", null]");
+        assertEquals(Optional.of(List.of("assets")), settings.getList("tabs", String[].class));
     }
 
     @Test

@@ -17,8 +17,6 @@ import com.evefarm.service.PlanetPlanner.Area;
 import com.evefarm.service.PlanetPlanner.Market;
 import com.evefarm.service.PlanetPlanner.Terms;
 import com.evefarm.util.RomanNumerals;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,8 +29,6 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
@@ -42,8 +38,6 @@ public final class PlanetPlanService {
     public static final int INTERPLANETARY_CONSOLIDATION = 2495;
     public static final int COMMAND_CENTER_UPGRADES = 2505;
     static final int CUSTOMS_CODE_EXPERTISE = 33467;
-    private static final Logger LOG = Logger.getLogger(PlanetPlanService.class.getName());
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final double SECONDS_PER_HOUR = 3_600;
     private static final Map<Space, Double> USUAL_PER_HEAD = Map.of(Space.HIGH, 1_500.0, Space.LOW, 2_500.0,
             Space.NULL, 3_500.0, Space.WORMHOLE, 3_500.0, Space.POCHVEN, 3_500.0);
@@ -115,23 +109,11 @@ public final class PlanetPlanService {
     }
 
     public PlanetPlanSetup setup() {
-        String json = settingsDao.getOrDefault(SettingsDao.PLANET_PLAN, "");
-        if (!json.isBlank()) {
-            try {
-                return MAPPER.readValue(json, PlanetPlanSetup.class);
-            } catch (JsonProcessingException e) {
-                LOG.log(Level.WARNING, "Couldn't read the saved planetary plan", e);
-            }
-        }
-        return PlanetPlanSetup.USUAL;
+        return settingsDao.getJson(SettingsDao.PLANET_PLAN, PlanetPlanSetup.class).orElse(PlanetPlanSetup.USUAL);
     }
 
     public void save(PlanetPlanSetup setup) {
-        try {
-            settingsDao.set(SettingsDao.PLANET_PLAN, MAPPER.writeValueAsString(setup));
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to save the planetary plan", e);
-        }
+        settingsDao.setJson(SettingsDao.PLANET_PLAN, setup);
     }
 
     public Situation situation() {

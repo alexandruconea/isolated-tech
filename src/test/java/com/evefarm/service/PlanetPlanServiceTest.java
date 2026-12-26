@@ -115,6 +115,8 @@ class PlanetPlanServiceTest {
     void aSetupThatCantBeReadIsForgotten() {
         settings.set(SettingsDao.PLANET_PLAN, "{\"visitDays\": \"soon\"}");
         assertEquals(PlanetPlanSetup.USUAL, service.setup());
+        settings.set(SettingsDao.PLANET_PLAN, "null");
+        assertEquals(PlanetPlanSetup.USUAL, service.setup());
 
         settings.set(SettingsDao.PLANET_PLAN, "{\"visitDays\": 4, \"madeUp\": 1}");
         assertEquals(4, service.setup().visitDays());

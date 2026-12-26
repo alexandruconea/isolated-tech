@@ -25,7 +25,7 @@ public final class TableColumnStateDao {
     }
 
     public Optional<List<String>> find(String panelKey) {
-        return columns.find(panelKey).flatMap(json -> read(json, COLUMNS));
+        return columns.read(panelKey, json -> Json.read(json, COLUMNS, "the columns"));
     }
 
     public void save(String panelKey, List<String> columnKeysInOrder) {
@@ -33,7 +33,7 @@ public final class TableColumnStateDao {
     }
 
     public Map<String, Integer> findWidths(String tableKey) {
-        return widths.find(tableKey).flatMap(json -> read(json, WIDTHS)).orElse(Map.of());
+        return widths.read(tableKey, json -> Json.read(json, WIDTHS, "the column widths")).orElse(Map.of());
     }
 
     public void saveWidths(String tableKey, Map<String, Integer> widthsByColumnKey) {
@@ -42,13 +42,5 @@ public final class TableColumnStateDao {
 
     public void clearWidths(String tableKey) {
         widths.remove(tableKey);
-    }
-
-    private static <T> Optional<T> read(String json, TypeReference<T> type) {
-        try {
-            return Optional.ofNullable(Json.read(json, type, "the saved columns of a table"));
-        } catch (IllegalStateException e) {
-            return Optional.empty();
-        }
     }
 }

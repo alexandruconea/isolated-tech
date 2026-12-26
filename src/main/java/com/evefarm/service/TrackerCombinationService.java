@@ -7,7 +7,6 @@ import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.service.Forecast.Projection;
 import com.evefarm.service.Forecast.Transfer;
 import com.evefarm.service.IncomeSources.Source;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -25,13 +24,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.ToDoubleFunction;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 public final class TrackerCombinationService {
 
-    private static final Logger LOG = Logger.getLogger(TrackerCombinationService.class.getName());
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Duration SHORTEST_HISTORY = Duration.ofDays(30);
 
     public record Point(Instant at, double value) {
@@ -60,26 +55,14 @@ public final class TrackerCombinationService {
     }
 
     public List<TrackerCombination> combinations() {
-        String json = settingsDao.getOrDefault(SettingsDao.TRACKER_COMBINATIONS, "");
-        if (json.isBlank()) {
-            return TrackerCombination.defaults();
-        }
-        try {
-            return List.of(MAPPER.readValue(json, TrackerCombination[].class));
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Couldn't read the saved Tracker combinations", e);
-            return TrackerCombination.defaults();
-        }
+        return settingsDao.getList(SettingsDao.TRACKER_COMBINATIONS, TrackerCombination[].class)
+                .orElseGet(TrackerCombination::defaults);
     }
 
     public void saveCombinations(List<TrackerCombination> combinations, Map<String, String> renamed) {
-        try {
-            settingsDao.set(SettingsDao.TRACKER_COMBINATIONS, MAPPER.writeValueAsString(combinations));
-            settingsDao.get(SettingsDao.TRACKER_COMBINATION).map(renamed::get)
-                    .ifPresent(name -> settingsDao.set(SettingsDao.TRACKER_COMBINATION, name));
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Couldn't save the Tracker combinations", e);
-        }
+        settingsDao.setJson(SettingsDao.TRACKER_COMBINATIONS, combinations);
+        settingsDao.get(SettingsDao.TRACKER_COMBINATION).map(renamed::get)
+                .ifPresent(name -> settingsDao.set(SettingsDao.TRACKER_COMBINATION, name));
     }
 
     public Optional<TrackerCombination> selected() {

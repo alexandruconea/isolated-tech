@@ -2,7 +2,12 @@ package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
 import com.evefarm.db.SavedTexts;
+import com.evefarm.util.Json;
+import com.fasterxml.jackson.core.type.TypeReference;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public final class SettingsDao {
@@ -200,7 +205,23 @@ public final class SettingsDao {
         });
     }
 
+    public <T> Optional<T> getJson(String key, Class<T> type) {
+        return settings.read(key, json -> Json.read(json, type, key));
+    }
+
+    public <T> Optional<T> getJson(String key, TypeReference<T> type) {
+        return settings.read(key, json -> Json.read(json, type, key));
+    }
+
+    public <T> Optional<List<T>> getList(String key, Class<T[]> type) {
+        return getJson(key, type).map(values -> Arrays.stream(values).filter(Objects::nonNull).toList());
+    }
+
     public void set(String key, String value) {
         settings.save(key, value);
+    }
+
+    public void setJson(String key, Object value) {
+        set(key, Json.write(value));
     }
 }

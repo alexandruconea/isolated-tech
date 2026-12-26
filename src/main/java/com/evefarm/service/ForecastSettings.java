@@ -3,7 +3,6 @@ package com.evefarm.service;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.EveCharacter;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -16,8 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 public final class ForecastSettings {
 
@@ -31,9 +28,6 @@ public final class ForecastSettings {
     public static final int DEFAULT_WINDOW = 30;
     public static final String DEFAULT_VIEW = "Favorite Character";
     static final Duration LONGEST = Duration.ofDays(Forecast.MAX_DAYS);
-
-    private static final Logger LOG = Logger.getLogger(ForecastSettings.class.getName());
-    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     public enum Horizon {
         DAYS_30("30 days", 30), DAYS_90("90 days", 90), DAYS_180("180 days", 180), YEAR_END("End of year", 0),
@@ -139,12 +133,12 @@ public final class ForecastSettings {
     }
 
     public List<View> views() {
-        List<View> views = read(SettingsDao.FORECAST_VIEWS, View[].class);
+        List<View> views = settingsDao.getList(SettingsDao.FORECAST_VIEWS, View[].class).orElse(List.of());
         return views.isEmpty() ? List.of(View.standard(DEFAULT_VIEW)) : views;
     }
 
     public void saveViews(List<View> views) {
-        write(SettingsDao.FORECAST_VIEWS, views);
+        settingsDao.setJson(SettingsDao.FORECAST_VIEWS, views);
     }
 
     public View currentView() {
@@ -165,11 +159,11 @@ public final class ForecastSettings {
     }
 
     public List<Group> groups() {
-        return read(SettingsDao.CHARACTER_GROUPS, Group[].class);
+        return settingsDao.getList(SettingsDao.CHARACTER_GROUPS, Group[].class).orElse(List.of());
     }
 
     public void saveGroups(List<Group> groups, Map<String, String> renamed) {
-        write(SettingsDao.CHARACTER_GROUPS, groups);
+        settingsDao.setJson(SettingsDao.CHARACTER_GROUPS, groups);
         Map<String, String> selectors = new HashMap<>();
         renamed.forEach((from, to) -> selectors.put(GROUP_PREFIX + from, GROUP_PREFIX + to));
         saveViews(views().stream().map(view -> view.withCharacters(
@@ -234,27 +228,6 @@ public final class ForecastSettings {
             return Optional.of(LocalDate.parse(date.strip()));
         } catch (DateTimeParseException e) {
             return Optional.empty();
-        }
-    }
-
-    private <T> List<T> read(String key, Class<T[]> type) {
-        String json = settingsDao.getOrDefault(key, "");
-        if (json.isBlank()) {
-            return List.of();
-        }
-        try {
-            return List.of(MAPPER.readValue(json, type));
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Couldn't read the saved " + key, e);
-            return List.of();
-        }
-    }
-
-    private void write(String key, Object value) {
-        try {
-            settingsDao.set(key, MAPPER.writeValueAsString(value));
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Couldn't save the " + key, e);
         }
     }
 }

@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -53,6 +54,17 @@ public final class SavedTexts {
 
     public Optional<String> find(String key) {
         return Optional.ofNullable(texts.get(key));
+    }
+
+    public <T> Optional<T> read(String key, Function<String, T> reader) {
+        return find(key).filter(text -> !text.isBlank()).flatMap(text -> {
+            try {
+                return Optional.ofNullable(reader.apply(text));
+            } catch (IllegalStateException e) {
+                LOG.log(Level.WARNING, "Couldn't read " + key + " from " + table + ", so its usual value is used", e);
+                return Optional.empty();
+            }
+        });
     }
 
     public void remove(String key) {

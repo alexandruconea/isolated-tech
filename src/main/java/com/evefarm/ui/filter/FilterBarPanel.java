@@ -9,10 +9,8 @@ import com.evefarm.ui.Inputs;
 import com.evefarm.ui.Tile;
 import com.evefarm.ui.UiColors;
 import com.evefarm.ui.WrapFlowLayout;
+import com.evefarm.util.Json;
 import com.evefarm.util.Text;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -43,7 +41,6 @@ public final class FilterBarPanel extends JPanel {
     private final String panelKey;
     private final List<String> columnNames;
     private final SavedFilterDao savedFilterDao;
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private final List<FilterRow> rows = new ArrayList<>();
     private final JPanel rowsPanel = Tile.open(null);
     private final JTextField searchField = new JTextField(18);
@@ -268,8 +265,8 @@ public final class FilterBarPanel extends JPanel {
         }
     }
 
-    String toJson() throws JsonProcessingException {
-        return objectMapper.writeValueAsString(new Saved(searchField.getText().strip(),
+    String toJson() {
+        return Json.write(new Saved(searchField.getText().strip(),
                 rows.stream().map(FilterRow::toCondition).toList()));
     }
 
@@ -298,10 +295,10 @@ public final class FilterBarPanel extends JPanel {
         });
     }
 
-    void load(String json) throws JsonProcessingException {
-        JsonNode tree = objectMapper.readTree(json);
-        Saved saved = tree.isArray() ? new Saved("", List.of(objectMapper.treeToValue(tree, FilterCondition[].class)))
-                : objectMapper.treeToValue(tree, Saved.class);
+    void load(String json) {
+        Saved saved = Json.tree(json, "the filter").isArray()
+                ? new Saved("", List.of(Json.read(json, FilterCondition[].class, "the filter")))
+                : Json.read(json, Saved.class, "the filter");
         loading = true;
         try {
             searchField.setText(saved.search());
