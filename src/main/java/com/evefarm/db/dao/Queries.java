@@ -47,7 +47,7 @@ final class Queries {
 
     private static final int MOST_VALUES = 500;
     private static final Binder NO_VALUES = ps -> {
-    };;
+    };
 
     static final String PLACE_COLUMNS = """
              a.location_id,

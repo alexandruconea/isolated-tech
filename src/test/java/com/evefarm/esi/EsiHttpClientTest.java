@@ -60,7 +60,8 @@ class EsiHttpClientTest {
                         String knownTag) {
     }
 
-    private static final Reply NO_SUCH_PAGE = new Reply(404, Map.of(), "{\"error\":\"Requested page does not exist!\"}");
+    private static final Reply NO_SUCH_PAGE =
+            new Reply(404, Map.of(), "{\"error\":\"Requested page does not exist!\"}");
 
     private final Deque<Reply> replies = new ArrayDeque<>();
     private final Map<String, Deque<Reply>> pages = new HashMap<>();

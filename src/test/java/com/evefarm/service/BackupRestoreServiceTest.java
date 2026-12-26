@@ -164,7 +164,8 @@ class BackupRestoreServiceTest {
             migrations.when(() -> MigrationRunner.run(any())).thenAnswer(call -> {
                 Path file = fileOf(call.getArgument(0));
                 upgraded.add(file);
-                if (!file.toString().isEmpty() && file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+                if (!file.toString().isEmpty()
+                        && file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
                     assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
                 }
                 return call.callRealMethod();

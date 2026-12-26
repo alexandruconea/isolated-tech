@@ -67,7 +67,7 @@ class DatabaseReadTest {
 
     private static String items(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement();
-             ResultSet rs = statement.executeQuery("SELECT group_concat(id, ',') FROM (SELECT id FROM item ORDER BY id)")) {
+             ResultSet rs = statement.executeQuery("SELECT group_concat(id, ',' ORDER BY id) FROM item")) {
             rs.next();
             return rs.getString(1);
         }
@@ -250,8 +250,8 @@ class DatabaseReadTest {
             assertEquals(List.of(), log.all());
 
             Elsewhere.inTheWindow(this::readSlowly);
-            assertTrue(log.all().getFirst().matches("INFO: Reading the items took \\d+ ms, and the window waited for it"),
-                    log.all().toString());
+            String line = log.all().getFirst();
+            assertTrue(line.matches("INFO: Reading the items took \\d+ ms, and the window waited for it"), line);
         }
     }
 

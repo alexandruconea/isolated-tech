@@ -114,7 +114,8 @@ public final class Main {
                     + "You can try again with Options > Restore Data.");
         }
         return undone
-                ? Optional.of("The backup you restored couldn't be opened, so Isolated Tech put your previous data back.")
+                ? Optional.of("The backup you restored couldn't be opened, so Isolated Tech put your previous data "
+                        + "back.")
                 : Optional.empty();
     }
 
