@@ -157,6 +157,9 @@ jobs:
       - name: Check the jar works on Linux
         run: java --enable-native-access=ALL-UNNAMED -cp target/evefarm.jar packaging/CheckJar.java
 
+      - name: Check libraries for known vulnerabilities
+        run: python3 .github/scripts/check-vulnerabilities.py target/bom.json
+
       - name: Package the Linux app
         run: sh packaging/linux/package.sh "$VERSION"
 
@@ -182,6 +185,8 @@ jobs:
     permissions:
       contents: read
       actions: read
+      id-token: write
+      attestations: write
     env:
       TAG: ${{ github.ref_name }}
     steps:
@@ -213,6 +218,13 @@ jobs:
           version="${TAG#v}"
           java -cp signer SignRelease "dist/IsolatedTech-$version-win64.zip" "$version"
           java -cp signer SignRelease "dist/IsolatedTech-$version-linux-x64.tar.gz" "$version"
+
+      - name: Record which code and build made the packed apps
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: |
+            dist/IsolatedTech-*-win64.zip
+            dist/IsolatedTech-*-linux-x64.tar.gz
 
       - name: Keep the signatures for the release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

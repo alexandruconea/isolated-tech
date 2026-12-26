@@ -36,6 +36,8 @@ EVE Farm (version 1.0.51 and older) can't install Isolated Tech by itself, so do
 
 Isolated Tech checks for a new version when it starts and once a day. **Help → Check for Updates...** checks right away. An update is only downloaded from this repository's releases, and only installed when its signature matches the release key built into the app. Your data is backed up before the new version is installed.
 
+Every release after 1.3.0 also has a public record of the code and the build that made it. With the [GitHub CLI](https://cli.github.com), `gh attestation verify <file> --repo alexandruconea/isolated-tech` checks a zip or `.tar.gz` you downloaded against it.
+
 ## Your data
 
 Everything stays on your computer, in `%USERPROFILE%\.evefarm` on Windows and `~/.evefarm` on Linux (readable only by your user), a folder that still has the old name of the app:
