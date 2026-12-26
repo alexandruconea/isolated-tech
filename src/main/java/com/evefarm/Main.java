@@ -60,12 +60,16 @@ public final class Main {
                 LOG.log(Level.SEVERE, "Unexpected error in " + thread.getName(), error));
         try {
             startApp(instance);
-        } catch (Exception e) {
-            LOG.log(Level.SEVERE, "Fatal error during startup", e);
-            showMessage("Isolated Tech couldn't start:\n" + describe(e) + "\n\nDetails are in the log folder:\n"
-                    + AppPaths.appDataDir().resolve("logs"), JOptionPane.ERROR_MESSAGE);
-            System.exit(1);
+        } catch (Exception | LinkageError e) {
+            giveUp(e);
         }
+    }
+
+    private static void giveUp(Throwable error) {
+        LOG.log(Level.SEVERE, "Fatal error during startup", error);
+        showMessage("Isolated Tech couldn't start:\n" + describe(error) + "\n\nDetails are in the log folder:\n"
+                + AppPaths.appDataDir().resolve("logs"), JOptionPane.ERROR_MESSAGE);
+        System.exit(1);
     }
 
     private static void showMessage(String message, int type) {
@@ -82,6 +86,9 @@ public final class Main {
             root = root.getCause();
         }
         String top = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+        if (error instanceof LinkageError) {
+            top = "A part of the app couldn't be loaded: " + top;
+        }
         return root == error || root.getMessage() == null ? top : top + "\n(" + root.getMessage() + ")";
     }
 
@@ -143,16 +150,24 @@ public final class Main {
         }, "shutdown"));
 
         SwingUtilities.invokeLater(() -> {
-            warnIfTokensUnprotected();
-            MainFrame frame = new MainFrame(appContext);
-            frame.setVisible(true);
-            restoreProblem.ifPresent(problem -> JOptionPane.showMessageDialog(frame,
-                    problem + "\n\nDetails are in the log folder:\n" + AppPaths.appDataDir().resolve("logs"),
-                    "Restore Data", JOptionPane.WARNING_MESSAGE));
-            if (instance != null) {
-                instance.onShowRequested(() -> SwingUtilities.invokeLater(frame::bringToFront));
+            try {
+                openWindow(appContext, instance, restoreProblem);
+            } catch (RuntimeException | LinkageError e) {
+                giveUp(e);
             }
         });
+    }
+
+    private static void openWindow(AppContext appContext, SingleInstance instance, Optional<String> restoreProblem) {
+        warnIfTokensUnprotected();
+        MainFrame frame = new MainFrame(appContext);
+        frame.setVisible(true);
+        restoreProblem.ifPresent(problem -> JOptionPane.showMessageDialog(frame,
+                problem + "\n\nDetails are in the log folder:\n" + AppPaths.appDataDir().resolve("logs"),
+                "Restore Data", JOptionPane.WARNING_MESSAGE));
+        if (instance != null) {
+            instance.onShowRequested(() -> SwingUtilities.invokeLater(frame::bringToFront));
+        }
     }
 
     private static void warnIfTokensUnprotected() {
