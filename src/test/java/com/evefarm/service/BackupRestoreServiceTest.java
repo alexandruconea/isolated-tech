@@ -20,13 +20,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -289,6 +293,108 @@ class BackupRestoreServiceTest {
         } finally {
             database.close();
         }
+    }
+
+    private record DailyBackup(Path home, BackupRestoreService service, Path extra) {
+
+        Set<String> files() {
+            return Set.of(home.resolve(".evefarm").resolve("backups").toFile().list());
+        }
+
+        Set<String> extraFiles() {
+            return Set.of(extra.toFile().list());
+        }
+    }
+
+    private interface DailyBackupCheck {
+        void run(DailyBackup daily) throws Exception;
+    }
+
+    private static void withDailyBackups(Path directory, DailyBackupCheck check) throws Exception {
+        String home = System.getProperty("user.home");
+        System.setProperty("user.home", directory.toString());
+        Database database = databaseWithTheme(directory.resolve("live.db"), "adwaita");
+        try {
+            Path extra = Files.createDirectories(directory.resolve("extra"));
+            SettingsDao settings = new SettingsDao(database);
+            settings.set(SettingsDao.BACKUP_COPY_DIRECTORY, extra.toString());
+            check.run(new DailyBackup(directory, new BackupRestoreService(database, settings, () -> null), extra));
+        } finally {
+            database.close();
+            System.setProperty("user.home", home);
+        }
+    }
+
+    @Test
+    void theDailyBackupIsWrittenOnceAndCopiedToTheExtraFolder(@TempDir Path directory) throws Exception {
+        withDailyBackups(directory, daily -> {
+            Path backup = daily.service().autoBackupIfDue().orElseThrow();
+
+            assertEquals(Optional.empty(), daily.service().autoBackupIfDue(), "one a day is enough");
+            assertEquals(Set.of(backup.getFileName().toString()), daily.files());
+            assertEquals(Set.of(backup.getFileName().toString()), daily.extraFiles());
+            assertEquals("adwaita", theme(daily.extra().resolve(backup.getFileName())));
+        });
+    }
+
+    @Test
+    void anOldBackupThatCannotBeDeletedDoesNotStopTheExtraCopy(@TempDir Path directory) throws Exception {
+        withDailyBackups(directory, daily -> {
+            Path backups = Files.createDirectories(directory.resolve(".evefarm").resolve("backups"));
+            Files.createDirectories(backups.resolve("evefarm-auto-2026-11-01_1200.db").resolve("in-use"));
+            for (int day = 2; day <= 8; day++) {
+                Files.writeString(backups.resolve("evefarm-auto-2026-11-0" + day + "_1200.db"), "");
+            }
+
+            Path backup = daily.service().autoBackupIfDue().orElseThrow();
+
+            assertEquals(Set.of(backup.getFileName().toString()), daily.extraFiles());
+            assertFalse(daily.files().contains("evefarm-auto-2026-11-02_1200.db"), "the others are still deleted");
+        });
+    }
+
+    @Test
+    void aCopyThatFailsLeavesNothingBehindInTheExtraFolder(@TempDir Path directory) throws Exception {
+        withDailyBackups(directory, daily -> {
+            LocalDateTime now = LocalDateTime.now();
+            Set<String> inTheWay = new HashSet<>();
+            for (int minutes = 0; minutes < 3; minutes++) {
+                String name = "evefarm-auto-" + now.plusMinutes(minutes)
+                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")) + ".db";
+                Files.createDirectories(daily.extra().resolve(name).resolve("in-the-way"));
+                inTheWay.add(name);
+            }
+            Logger log = Logger.getLogger(BackupRestoreService.class.getName());
+            log.setLevel(Level.OFF);
+            try {
+                assertTrue(daily.service().autoBackupIfDue().isPresent(), "the backup itself is saved");
+            } finally {
+                log.setLevel(null);
+            }
+
+            assertEquals(inTheWay, daily.extraFiles());
+        });
+    }
+
+    @Test
+    void whatAnInterruptedBackupLeftIsDeletedWithTheNextOne(@TempDir Path directory) throws Exception {
+        withDailyBackups(directory, daily -> {
+            Path backups = Files.createDirectories(directory.resolve(".evefarm").resolve("backups"));
+            FileTime twoDaysAgo = FileTime.from(Instant.now().minus(Duration.ofDays(2)));
+            for (Path left : List.of(backups.resolve(".evefarm-auto-2026-12-01_1200.db.5f3c.partial"),
+                    backups.resolve(".evefarm-auto-2026-12-01_1200.db.5f3c.partial-journal"),
+                    daily.extra().resolve("evefarm-auto-2026-12-01_1200.db.partial"))) {
+                Files.setLastModifiedTime(Files.writeString(left, "half"), twoDaysAgo);
+            }
+            Files.writeString(daily.extra().resolve("evefarm-auto-2026-12-02_1200.db.partial"), "still being copied");
+            Files.setLastModifiedTime(Files.writeString(daily.extra().resolve("holiday.partial"), "mine"), twoDaysAgo);
+
+            String backup = daily.service().autoBackupIfDue().orElseThrow().getFileName().toString();
+
+            assertEquals(Set.of(backup), daily.files());
+            assertEquals(Set.of(backup, "evefarm-auto-2026-12-02_1200.db.partial", "holiday.partial"),
+                    daily.extraFiles());
+        });
     }
 
     @Test

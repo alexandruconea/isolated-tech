@@ -50,6 +50,8 @@ public final class BackupRestoreService {
     private static final DateTimeFormatter AUTO_BACKUP_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm");
     private static final Pattern AUTO_BACKUP_NAME =
             Pattern.compile("^evefarm-auto-(\\d{4}-\\d{2}-\\d{2}_\\d{4})\\.db$");
+    private static final String UNFINISHED_AUTO_BACKUPS = "{,.}" + AUTO_BACKUP_PREFIX + "*.partial*";
+    private static final Duration UNFINISHED_FOR_GOOD = Duration.ofDays(1);
     static final int KEEP_BEFORE_RESTORE = 3;
     private static final String BEFORE_RESTORE_PREFIX = "evefarm-before-restore-";
     private static final Pattern BEFORE_RESTORE_NAME = Pattern.compile("^evefarm-before-restore-\\d{8}-\\d{6}\\.db$");
@@ -174,8 +176,12 @@ public final class BackupRestoreService {
             Path directory = configured.get();
             Files.createDirectories(directory);
             Path partial = directory.resolve(file.getFileName() + ".partial");
-            Files.copy(file, partial, StandardCopyOption.REPLACE_EXISTING);
-            moveReplacing(partial, directory.resolve(file.getFileName()));
+            try {
+                Files.copy(file, partial, StandardCopyOption.REPLACE_EXISTING);
+                moveReplacing(partial, directory.resolve(file.getFileName()));
+            } finally {
+                deleteIfExists(partial);
+            }
             prune(directory);
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Couldn't copy the automatic backup to " + extra, e);
@@ -183,8 +189,14 @@ public final class BackupRestoreService {
     }
 
     private static void prune(Path directory) throws IOException {
-        for (Path file : backupsToDelete(listAutoBackups(directory))) {
-            Files.deleteIfExists(file);
+        backupsToDelete(listAutoBackups(directory)).forEach(BackupRestoreService::deleteIfExists);
+        long longAgo = System.currentTimeMillis() - UNFINISHED_FOR_GOOD.toMillis();
+        try (DirectoryStream<Path> unfinished = Files.newDirectoryStream(directory, UNFINISHED_AUTO_BACKUPS)) {
+            for (Path file : unfinished) {
+                if (file.toFile().lastModified() < longAgo) {
+                    deleteIfExists(file);
+                }
+            }
         }
     }
 
