@@ -871,6 +871,7 @@ A backup restored on another computer, user account or system keeps all the hist
 - An update is only downloaded from Isolated Tech's GitHub releases and only installed when its signature matches the release key built into the app. Your data is backed up first.
 - When Isolated Tech is in a folder only an administrator can change, such as `C:\Program Files`, the update window says so and **Update Now** asks Windows to allow the update. Choose **Yes**, and Isolated Tech closes, puts the new version in place and starts again, as you, not as administrator. Choose **No**, and nothing changes: Isolated Tech stays open and tells you why it couldn't update. The part that runs as administrator checks the signed download and its own script again before using them, so another program can't swap them in the meantime.
 - On Linux, when Isolated Tech can't change its folder, the update window says so and **Download** opens the release page instead.
+- If an update is cut short, for example by a power failure, and Isolated Tech no longer starts, the version you had is still in the `IsolatedTech.old` folder, next to the app's own folder. Copy everything in it back into the `IsolatedTech` folder (create that folder if it's gone) and start Isolated Tech again. Your data is kept elsewhere, so nothing is lost.
 - To stop the automatic check, clear **Check for new versions automatically** in **Options > Settings...**.
 
 If you go back to an older version, it won't open data a newer version has already saved; install the newest version again.
