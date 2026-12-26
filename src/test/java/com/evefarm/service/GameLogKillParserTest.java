@@ -70,6 +70,91 @@ class GameLogKillParserTest {
     }
 
     @Test
+    void theKillGoesToTheTargetYouHitNotToTheNpcShootingAtYou() {
+        GameLogKillParser.ParseResult parsed = GameLogKillParser.parse(List.of(
+                "[ 2026.10.02 21:00:00 ] (combat) <color=0xff00ffff><b>850</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Angel Warlord</b><font size=10><color=0x77ffffff> - Scourge Fury Cruise Missile - Hits",
+                "[ 2026.10.02 21:00:01 ] (combat) <color=0xffcc0000><b>44</b> <color=0x77ffffff><font size=10>from</font> <b><color=0xffffffff>Gist Seraphim</b><font size=10><color=0x77ffffff> - Hits",
+                "[ 2026.10.02 21:00:01 ] (combat) Gist Seraphim misses you completely",
+                bounty("21:00:02")));
+
+        assertEquals(List.of("Angel Warlord"), killedNames(parsed));
+        assertEquals(List.of("Angel Warlord 1", "Gist Seraphim 0"), killsByNpc(parsed.encounters().getFirst()));
+    }
+
+    @Test
+    void everyKillOfOneVolleyGoesToTheTargetYouHit() {
+        String hit = "[ 2026.10.02 21:00:00 ] (combat) 900 to Gistii Hunter - Large EMP Smartbomb II - Hits";
+
+        assertEquals(List.of("Gistii Hunter", "Gistii Hunter"), killedNames(GameLogKillParser.parse(List.of(hit, hit,
+                "[ 2026.10.02 21:00:00 ] (combat) 44 from Gist Seraphim - Hits",
+                bounty("21:00:00"), bounty("21:00:00")))));
+    }
+
+    @Test
+    void aKillOfYourFleetAfterYoursIsNotGivenToTheTargetYouAlreadyKilled() {
+        assertEquals(List.of("Estamel Tharchon", "Pithi Despoiler"), killedNames(GameLogKillParser.parse(List.of(
+                "[ 2026.10.02 21:00:00 ] (combat) 2400 to Estamel Tharchon - Scourge Javelin Heavy Assault Missile - Wrecks",
+                bounty("21:00:01"),
+                "[ 2026.10.02 21:00:05 ] (combat) 30 from Pithi Despoiler - Hits",
+                bounty("21:00:11")))));
+    }
+
+    @Test
+    void aTargetHitLongAgoOrBeforeAJumpDoesNotCount() {
+        String hit = "[ 2026.10.02 21:00:00 ] (combat) 850 to Angel Warlord - Scourge Fury Cruise Missile - Hits";
+
+        assertEquals(List.of("Gist Seraphim"), killedNames(GameLogKillParser.parse(List.of(hit,
+                "[ 2026.10.02 21:01:00 ] (combat) 44 from Gist Seraphim - Hits",
+                bounty("21:01:01")))));
+        assertEquals(List.of("Gist Seraphim"), killedNames(GameLogKillParser.parse(List.of(hit,
+                "[ 2026.10.02 21:00:15 ] (None) Jumping from TXW-EI to 3MOG-V",
+                "[ 2026.10.02 21:00:40 ] (combat) 44 from Gist Seraphim - Hits",
+                bounty("21:00:41")))));
+    }
+
+    @Test
+    void aFleetMateYouRepairIsNeitherAKillNorPartOfTheSpawn() {
+        GameLogKillParser.ParseResult parsed = GameLogKillParser.parse(List.of(
+                "[ 2026.10.02 21:00:00 ] (combat) 120 from Pithi Despoiler - Hits",
+                "[ 2026.10.02 21:00:40 ] (combat) <color=0xffccff66><b>64</b><color=0x77ffffff><font size=10> remote armor repaired to </font><b><color=0xffffffff>Nozeu</b><color=0x77ffffff><font size=10> - Small Remote Armor Repairer II</font>",
+                "[ 2026.10.02 21:01:20 ] (combat) 351 GJ remote capacitor transmitted to Nozeu - Large Remote Capacitor Transmitter II",
+                bounty("21:01:30")));
+
+        assertEquals(List.of("Pithi Despoiler"), killedNames(parsed));
+        assertEquals(1, parsed.encounters().size(), "the repairs still keep the fight going");
+        assertEquals(List.of("Pithi Despoiler 1"), killsByNpc(parsed.encounters().getFirst()));
+        assertEquals(List.of(), GameLogKillParser.parse(List.of(
+                "[ 2026.10.02 21:00:40 ] (combat) 64 remote shield boosted to Nozeu - Small Remote Shield Booster II",
+                bounty("21:00:41"))).encounters(), "without any NPC there's no fight to show");
+    }
+
+    @Test
+    void systemsWithSpacesInTheirNameAreRead() {
+        String hit = "[ 2026.10.02 21:00:00 ] (combat) 850 to Angel Warlord - Scourge Fury Cruise Missile - Hits";
+        List<ParsedKill> kills = GameLogKillParser.parse(List.of(
+                "[ 2026.10.02 20:59:00 ] (None) Jumping from Villore to Old Man Star", hit, bounty("21:00:00"),
+                "[ 2026.10.02 21:00:00 ] (None) Jumping from Old Man Star to Ladistier", hit, bounty("21:00:00"),
+                "[ 2026.10.02 21:00:00 ] (None) Undocking from New Caldari I (Matias) - Caldari Navy Assembly Plant to New Caldari solar system.",
+                hit, bounty("21:00:00"))).kills();
+
+        assertEquals(List.of("Old Man Star", "Ladistier", "New Caldari"),
+                kills.stream().map(ParsedKill::solarSystem).toList());
+    }
+
+    private static String bounty(String time) {
+        return "[ 2026.10.02 " + time + " ] (bounty) <font size=12><b><color=0xff00aa00>30,000 ISK</b>"
+                + "<color=0x77ffffff> added to next bounty payout";
+    }
+
+    private static List<String> killedNames(GameLogKillParser.ParseResult parsed) {
+        return parsed.kills().stream().map(ParsedKill::npcName).toList();
+    }
+
+    private static List<String> killsByNpc(ParsedEncounter fight) {
+        return fight.npcs().stream().map(npc -> npc.name() + " " + npc.kills()).toList();
+    }
+
+    @Test
     void undecoratedMissLineNamesTheTargetWithNoMarkupAtAll() {
         List<String> lines = List.of(
                 "[ 2026.09.22 05:20:10 ] (combat) Sansha's Demon misses you completely",

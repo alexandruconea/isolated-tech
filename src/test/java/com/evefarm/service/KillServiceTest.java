@@ -6,13 +6,17 @@ import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.EncounterDao;
 import com.evefarm.db.dao.KillDao;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.model.ParsedKill;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -67,6 +71,34 @@ class KillServiceTest {
         assertTrue(service.refreshKillsFromLogs());
         assertEquals(Map.of("Pithi Despoiler", 3L), kills.countKillsByNpcName());
         assertFalse(service.refreshKillsFromLogs(), "nothing new in the log");
+    }
+
+    @Test
+    void aKillAnOlderVersionSavedUnderAnotherNameIsCorrectedNotDoubled() throws IOException {
+        String log = "20261002_120000_" + PILOT + ".txt";
+        Files.writeString(gamelogs.resolve(log), KILL_LOG.replace("\n",
+                "\n[ 2026.10.02 21:00:02 ] (combat) 44 from Pithi Arrogator - Hits\n"));
+        KillDao kills = new KillDao(database);
+        kills.saveFromLog(PILOT, List.of(new ParsedKill(Instant.parse("2026-10-02T21:00:05Z"), "Pithi Arrogator",
+                "Guristas Pirates", null, 30_000.0)));
+        kills.saveProgress(log, Files.size(gamelogs.resolve(log)), GameLogKillParser.PARSER_VERSION - 1);
+
+        assertTrue(service(kills, new EncounterDao(database)).refreshKillsFromLogs());
+
+        assertEquals(Map.of("Pithi Despoiler", 1L), kills.countKillsByNpcName());
+    }
+
+    @Test
+    void aGamelogWithABrokenCharacterIsReadToo() throws IOException {
+        Path log = gamelogs.resolve("20261002_120000_" + PILOT + ".txt");
+        Files.write(log, "[ 2026.10.02 20:59:00 ] (notify) Jean-Fran\u00e7ois is busy\n"
+                .getBytes(StandardCharsets.ISO_8859_1));
+        Files.writeString(log, KILL_LOG, StandardOpenOption.APPEND);
+        KillDao kills = new KillDao(database);
+
+        assertTrue(service(kills, new EncounterDao(database)).refreshKillsFromLogs());
+
+        assertEquals(Map.of("Pithi Despoiler", 1L), kills.countKillsByNpcName());
     }
 
     @Test

@@ -32,18 +32,23 @@ public final class KillDao {
     }
 
     public void saveFromLog(long characterId, List<ParsedKill> kills) {
-        String sql = """
+        String deleteSql = "DELETE FROM character_kills WHERE character_id = ? AND killed_at = ?";
+        String insertSql = """
                 INSERT INTO character_kills(
                   character_id, killed_at, npc_name, occurrence, faction_label, solar_system, bounty)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(character_id, killed_at, npc_name, occurrence) DO UPDATE SET
-                  faction_label = excluded.faction_label,
-                  solar_system = excluded.solar_system,
-                  bounty = excluded.bounty
                 """;
         Map<KillKey, Integer> occurrences = new HashMap<>();
         database.transaction("Failed to save the kills of character " + characterId, connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            try (PreparedStatement ps = connection.prepareStatement(deleteSql)) {
+                for (Instant killedAt : kills.stream().map(ParsedKill::killedAt).distinct().toList()) {
+                    ps.setLong(1, characterId);
+                    ps.setString(2, killedAt.toString());
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
                 for (ParsedKill kill : kills) {
                     int occurrence = occurrences.merge(new KillKey(kill.killedAt(), kill.npcName()), 1,
                             Integer::sum);

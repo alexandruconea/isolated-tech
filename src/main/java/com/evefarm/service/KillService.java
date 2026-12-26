@@ -104,7 +104,7 @@ public final class KillService {
                 return false;
             }
 
-            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            List<String> lines = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).lines().toList();
             GameLogKillParser.ParseResult parsed = GameLogKillParser.parse(lines);
             killDao.saveFromLog(characterId.get(), parsed.kills().stream()
                     .map(kill -> kill.withFactionLabel(
