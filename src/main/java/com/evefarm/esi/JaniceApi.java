@@ -8,7 +8,6 @@ import com.evefarm.util.WebService;
 import com.fasterxml.jackson.core.type.TypeReference;
 
 import java.net.http.HttpRequest;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +21,7 @@ public final class JaniceApi {
     private static final TypeReference<List<JaniceItemDto>> ITEMS = new TypeReference<>() {
     };
 
-    private final WebService janice = new WebService("Janice", Duration.ofSeconds(20));
+    private final WebService janice = new WebService("Janice");
 
     public Map<Integer, JaniceItemDto> fetchPrices(List<Integer> typeIds, String apiKey) {
         Map<Integer, JaniceItemDto> result = new HashMap<>();

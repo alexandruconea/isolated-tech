@@ -90,7 +90,8 @@ public final class ItemIconService {
     private record Picture(EveImage image, int pixels) {
     }
 
-    private final WebService images = new WebService("EVE's image server", Duration.ofSeconds(15));
+    private final WebService images = new WebService("EVE's image server",
+            new Http.Limits(Duration.ofSeconds(15), Duration.ofMinutes(1), 8));
     private final Executor executor = newestFirst();
     private final Map<Picture, BufferedImage> pictures = new LinkedHashMap<>(256, 0.75f, true) {
         @Override

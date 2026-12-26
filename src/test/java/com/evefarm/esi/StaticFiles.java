@@ -23,7 +23,8 @@ public final class StaticFiles {
     }
 
     public StaticFiles has(String file, String csv) {
-        doReturn(new Http.Body(csv.getBytes(StandardCharsets.UTF_8), false)).when(api).fetchStaticData(file);
+        doReturn(new Http.Body(csv.getBytes(StandardCharsets.UTF_8), false, Http.Limits.USUAL)).when(api)
+                .fetchStaticData(file);
         return this;
     }
 

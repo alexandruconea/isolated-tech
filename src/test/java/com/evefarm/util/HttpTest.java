@@ -8,7 +8,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.ConnectException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -25,7 +27,9 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.zip.GZIPOutputStream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,8 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Timeout(20)
 class HttpTest {
 
-    private static final Duration SILENCE = Duration.ofMillis(600);
     private static final Duration PATIENCE = Duration.ofSeconds(15);
+    private static final int MEGABYTE = 1024 * 1024;
+    private static final Http.Limits USUAL = new Http.Limits(PATIENCE, PATIENCE, 1);
 
     private final CountDownLatch testOver = new CountDownLatch(1);
     private final ExecutorService serverThreads = Executors.newCachedThreadPool();
@@ -72,8 +77,23 @@ class HttpTest {
         exchange.getResponseBody().flush();
     }
 
-    private static HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
-        return Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofString(), SILENCE);
+    private static void answer(HttpExchange exchange, byte[] bytes) throws IOException {
+        exchange.sendResponseHeaders(200, bytes.length);
+        exchange.getResponseBody().write(bytes);
+        exchange.close();
+    }
+
+    private static byte[] packed(byte[] bytes) throws IOException {
+        ByteArrayOutputStream packed = new ByteArrayOutputStream();
+        try (GZIPOutputStream out = new GZIPOutputStream(packed)) {
+            out.write(bytes);
+        }
+        return packed.toByteArray();
+    }
+
+    private static HttpResponse<Http.Body> ask(HttpRequest request, Duration silence)
+            throws IOException, InterruptedException {
+        return Http.DIRECT.read(request, new Http.Limits(silence, PATIENCE, 1));
     }
 
     @Test
@@ -84,14 +104,17 @@ class HttpTest {
             stall();
         });
 
-        HttpTimeoutException error = assertThrows(HttpTimeoutException.class, () -> send(request));
+        HttpTimeoutException error = assertThrows(HttpTimeoutException.class,
+                () -> ask(request, Duration.ofMillis(600)));
 
-        assertTrue(error.getMessage().contains("127.0.0.1"), error.getMessage());
+        assertTrue(error.getMessage().startsWith("Nothing came from 127.0.0.1"), error.getMessage());
     }
 
     @Test
     void aServerThatNeverAnswersIsGivenUp() {
-        assertThrows(HttpTimeoutException.class, () -> send(serving(exchange -> stall())));
+        HttpRequest request = serving(exchange -> stall());
+
+        assertThrows(HttpTimeoutException.class, () -> ask(request, Duration.ofMillis(600)));
     }
 
     @Test
@@ -105,8 +128,62 @@ class HttpTest {
             exchange.close();
         });
 
-        assertEquals("0123456789", Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofString(),
-                Duration.ofMillis(1_200)).body(), "it takes 1.5 seconds, longer than the allowed silence");
+        assertEquals("0123456789", ask(request, Duration.ofMillis(1_200)).body().text(),
+                "it takes 1.5 seconds, longer than the allowed silence");
+    }
+
+    @Test
+    void aServerThatSendsALittleAtATimeIsGivenUpWhenTheTotalTimeIsOver() {
+        HttpRequest request = serving(exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            while (testOver.getCount() > 0) {
+                write(exchange, " ");
+                pause(100);
+            }
+        });
+
+        HttpTimeoutException error = assertThrows(HttpTimeoutException.class,
+                () -> Http.DIRECT.read(request, new Http.Limits(PATIENCE, Duration.ofSeconds(1), 1)));
+
+        assertEquals("The answer of 127.0.0.1 wasn't complete after 1 seconds", error.getMessage());
+    }
+
+    @Test
+    void anAnswerLargerThanAllowedIsRefused() {
+        HttpRequest request = serving(exchange -> answer(exchange, new byte[MEGABYTE + 1]));
+
+        IOException error = assertThrows(IOException.class, () -> Http.DIRECT.read(request, USUAL));
+
+        assertEquals("The answer of 127.0.0.1 is larger than 1 MB", error.getMessage());
+    }
+
+    @Test
+    void aSmallAnswerThatUnpacksToMoreThanAllowedIsRefused() throws Exception {
+        byte[] packed = packed(new byte[MEGABYTE + 1]);
+        HttpRequest request = serving(exchange -> {
+            exchange.getResponseHeaders().add("Content-Encoding", "gzip");
+            answer(exchange, packed);
+        });
+
+        Http.Body answer = Http.DIRECT.read(request, USUAL).body();
+
+        assertEquals("It would be larger than 1 MB",
+                assertThrows(UncheckedIOException.class, answer::text).getCause().getMessage());
+    }
+
+    @Test
+    void anAnswerAsLargeAsAllowedIsReadPackedOrNot() throws Exception {
+        byte[] largest = new byte[MEGABYTE];
+        byte[] packed = packed(largest);
+        server.createContext("/packed", exchange -> {
+            exchange.getResponseHeaders().add("Content-Encoding", "gzip");
+            answer(exchange, packed);
+        });
+        HttpRequest request = serving(exchange -> answer(exchange, largest));
+
+        assertArrayEquals(largest, Http.DIRECT.read(request, USUAL).body().bytes());
+        assertArrayEquals(largest, Http.DIRECT.read(HttpRequest.newBuilder(request.uri().resolve("/packed")).build(),
+                USUAL).body().bytes());
     }
 
     private static void pause(long millis) {
@@ -151,9 +228,8 @@ class HttpTest {
             closedPort = socket.getLocalPort();
         }
 
-        assertThrows(ConnectException.class, () -> Http.DIRECT.send(HttpRequest.newBuilder(
-                        URI.create("http://127.0.0.1:" + closedPort + "/")).build(),
-                HttpResponse.BodyHandlers.ofString(), PATIENCE));
+        assertThrows(ConnectException.class, () -> Http.DIRECT.read(HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + closedPort + "/")).build(), USUAL));
     }
 
     @Test
@@ -169,8 +245,7 @@ class HttpTest {
             exchange.close();
         });
 
-        assertEquals(302, Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofString(), PATIENCE).statusCode());
-        assertEquals("new", Http.FOLLOWING_REDIRECTS.send(request, HttpResponse.BodyHandlers.ofString(), PATIENCE)
-                .body());
+        assertEquals(302, Http.DIRECT.read(request, USUAL).statusCode());
+        assertEquals("new", Http.FOLLOWING_REDIRECTS.read(request, USUAL).body().text());
     }
 }

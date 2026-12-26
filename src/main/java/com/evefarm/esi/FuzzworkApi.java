@@ -28,8 +28,9 @@ public final class FuzzworkApi {
     private static final TypeReference<Map<Integer, FuzzworkAggregateDto>> AGGREGATES = new TypeReference<>() {
     };
 
-    private final WebService market = new WebService("Fuzzwork Market Data", Duration.ofSeconds(20));
-    private final WebService staticData = new WebService("Fuzzwork's copy of EVE's data", Duration.ofSeconds(60));
+    private final WebService market = new WebService("Fuzzwork Market Data");
+    private final WebService staticData = new WebService("Fuzzwork's copy of EVE's data",
+            new Http.Limits(Duration.ofSeconds(60), Duration.ofMinutes(15), 128));
 
     public Map<Integer, FuzzworkAggregateDto> fetchAggregates(List<Integer> typeIds) {
         return fetchAggregates(MarketPlace.JITA, typeIds);

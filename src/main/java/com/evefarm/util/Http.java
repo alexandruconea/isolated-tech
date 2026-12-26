@@ -36,14 +36,27 @@ public final class Http {
         void bytes(long soFar) throws IOException;
     }
 
-    public record Body(byte[] sent, boolean packed) {
+    public record Limits(Duration silence, Duration total, int megabytes) {
+
+        public static final Limits USUAL = new Limits(Duration.ofSeconds(20), Duration.ofMinutes(5), 32);
+
+        int bytes() {
+            return megabytes * 1024 * 1024;
+        }
+    }
+
+    public record Body(byte[] sent, boolean packed, Limits limits) {
 
         public byte[] bytes() {
             if (!packed || sent.length == 0) {
                 return sent;
             }
             try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(sent))) {
-                return in.readAllBytes();
+                byte[] unpacked = in.readNBytes(limits.bytes() + 1);
+                if (unpacked.length > limits.bytes()) {
+                    throw new IOException("It would be larger than " + limits.megabytes() + " MB");
+                }
+                return unpacked;
             } catch (IOException e) {
                 throw new UncheckedIOException("The answer can't be unpacked", e);
             }
@@ -72,23 +85,32 @@ public final class Http {
                 .header("Accept-Encoding", "gzip");
     }
 
-    public static HttpResponse.BodyHandler<Body> body() {
-        return answer -> {
-            boolean packed = answer.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase)
-                    .isPresent();
-            return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofByteArray(),
-                    bytes -> new Body(bytes, packed));
-        };
-    }
-
     public static boolean isGood(HttpResponse<?> response) {
         return response.statusCode() / 100 == 2;
     }
 
-    public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> body, Duration silence)
-            throws IOException, InterruptedException {
-        return send(request, body, silence, soFar -> {
+    public HttpResponse<Body> read(HttpRequest request, Limits limits) throws IOException, InterruptedException {
+        String host = request.uri().getHost();
+        long started = System.nanoTime();
+        return send(request, body(limits), limits.silence(), soFar -> {
+            if (soFar > limits.bytes()) {
+                throw new IOException("The answer of " + host + " is larger than " + limits.megabytes() + " MB");
+            }
+            if (System.nanoTime() - started >= limits.total().toNanos()) {
+                throw new HttpTimeoutException("The answer of " + host + " wasn't complete after "
+                        + limits.total().toSeconds() + " seconds");
+            }
         });
+    }
+
+    private static HttpResponse.BodyHandler<Body> body(Limits limits) {
+        return answer -> {
+            boolean packed = answer.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase)
+                    .isPresent();
+            return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.limiting(
+                    HttpResponse.BodySubscribers.ofByteArray(), limits.bytes()),
+                    bytes -> new Body(bytes, packed, limits));
+        };
     }
 
     public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> body, Duration silence,
@@ -115,6 +137,7 @@ public final class Http {
                 }
             }
         } catch (ExecutionException e) {
+            received.bytes(traffic.bytes());
             throw failure(e.getCause());
         } finally {
             exchange.cancel(true);

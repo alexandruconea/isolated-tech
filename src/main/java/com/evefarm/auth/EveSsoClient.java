@@ -20,7 +20,8 @@ public final class EveSsoClient {
     private static final int HTTP_BAD_REQUEST = 400;
     private static final String INVALID_GRANT = "invalid_grant";
 
-    private final WebService sso = new WebService("EVE SSO", Duration.ofSeconds(15));
+    private final WebService sso = new WebService("EVE SSO",
+            new Http.Limits(Duration.ofSeconds(15), Duration.ofMinutes(1), 1));
 
     public URI buildAuthorizeUrl(OAuthConfig config, String state, String codeChallenge, List<String> scopes) {
         String scope = String.join(" ", scopes);

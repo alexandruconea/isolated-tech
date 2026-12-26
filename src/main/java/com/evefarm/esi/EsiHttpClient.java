@@ -28,7 +28,6 @@ public final class EsiHttpClient {
 
     private static final Logger LOG = Logger.getLogger(EsiHttpClient.class.getName());
     private static final int PAGED_READ_ATTEMPTS = 3;
-    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(20);
     private static final Pattern NUMBERS = Pattern.compile("\\d+");
 
     public record Cached(String body, Duration age, Duration freshFor) {
@@ -42,13 +41,13 @@ public final class EsiHttpClient {
     private final WebService esi;
 
     public EsiHttpClient() {
-        this(EsiConfig.BASE_URL, new EsiLimits(), SILENCE_LIMIT);
+        this(EsiConfig.BASE_URL, new EsiLimits(), Http.Limits.USUAL);
     }
 
-    EsiHttpClient(String baseUrl, EsiLimits limits, Duration silenceLimit) {
+    EsiHttpClient(String baseUrl, EsiLimits limits, Http.Limits answerLimits) {
         this.baseUrl = baseUrl;
         this.limits = limits;
-        this.esi = new WebService("ESI", silenceLimit);
+        this.esi = new WebService("ESI", answerLimits);
     }
 
     public <T> T read(String json, Class<T> type, String what) {

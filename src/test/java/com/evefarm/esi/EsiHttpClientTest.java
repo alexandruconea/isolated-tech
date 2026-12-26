@@ -1,5 +1,6 @@
 package com.evefarm.esi;
 
+import com.evefarm.util.Http;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpServer;
@@ -71,16 +72,16 @@ class EsiHttpClientTest {
             }
         });
         server.start();
-        client = client(Duration.ofSeconds(20));
+        client = client(Http.Limits.USUAL);
     }
 
-    private EsiHttpClient client(Duration silenceLimit) {
+    private EsiHttpClient client(Http.Limits answerLimits) {
         Clock clock = mock(Clock.class);
         when(clock.instant()).thenAnswer(call -> now.get());
         return new EsiHttpClient("http://127.0.0.1:" + server.getAddress().getPort(), new EsiLimits(clock, wait -> {
             waits.add(wait);
             now.set(now.get().plus(wait));
-        }), silenceLimit);
+        }), answerLimits);
     }
 
     @AfterEach
@@ -104,7 +105,8 @@ class EsiHttpClientTest {
         });
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> client(Duration.ofMillis(800)).get("/markets/prices/", null, Map.of()));
+                () -> client(new Http.Limits(Duration.ofMillis(800), Duration.ofMinutes(1), 1))
+                        .get("/markets/prices/", null, Map.of()));
 
         assertInstanceOf(HttpTimeoutException.class, error.getCause());
     }
@@ -234,7 +236,7 @@ class EsiHttpClientTest {
         EsiHttpClient impatient = new EsiHttpClient("http://127.0.0.1:" + server.getAddress().getPort(),
                 new EsiLimits(Clock.systemUTC(), wait -> {
                     throw new InterruptedException();
-                }), Duration.ofSeconds(20));
+                }), Http.Limits.USUAL);
 
         assertThrows(IllegalStateException.class, () -> impatient.get("/markets/prices/", null, Map.of()));
 

@@ -4,22 +4,25 @@ import java.io.IOException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 
 public final class WebService {
 
     private final String name;
     private final Http http;
-    private final Duration silenceLimit;
+    private final Http.Limits limits;
 
-    public WebService(String name, Duration silenceLimit) {
-        this(name, Http.DIRECT, silenceLimit);
+    public WebService(String name) {
+        this(name, Http.Limits.USUAL);
     }
 
-    public WebService(String name, Http http, Duration silenceLimit) {
+    public WebService(String name, Http.Limits limits) {
+        this(name, Http.DIRECT, limits);
+    }
+
+    public WebService(String name, Http http, Http.Limits limits) {
         this.name = name;
         this.http = http;
-        this.silenceLimit = silenceLimit;
+        this.limits = limits;
     }
 
     public Http.Body get(String url) {
@@ -46,7 +49,7 @@ public final class WebService {
 
     public HttpResponse<Http.Body> ask(HttpRequest.Builder request) {
         try {
-            return http.send(request.build(), Http.body(), silenceLimit);
+            return http.read(request.build(), limits);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to reach " + name, e);
         } catch (InterruptedException e) {

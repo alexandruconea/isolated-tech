@@ -8,7 +8,6 @@ import com.evefarm.util.WebService;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -21,8 +20,7 @@ public final class UpdateService {
     private final SettingsDao settingsDao;
     private final String latestReleaseApi;
     private final AppLayout layout;
-    private final WebService gitHub =
-            new WebService("GitHub", Http.FOLLOWING_REDIRECTS, Duration.ofSeconds(20));
+    private final WebService gitHub = new WebService("GitHub", Http.FOLLOWING_REDIRECTS, Http.Limits.USUAL);
 
     public UpdateService(SettingsDao settingsDao) {
         this(settingsDao, LATEST_RELEASE_API, AppLayout.current().orElse(null));

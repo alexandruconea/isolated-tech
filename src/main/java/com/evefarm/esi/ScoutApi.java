@@ -6,7 +6,6 @@ import com.evefarm.util.Json;
 import com.evefarm.util.WebService;
 import com.fasterxml.jackson.databind.JsonNode;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -17,7 +16,7 @@ public final class ScoutApi {
 
     private static final String URL = "https://api.eve-scout.com/v2/public/signatures";
 
-    private final WebService scout = new WebService("EvE-Scout", Duration.ofSeconds(20));
+    private final WebService scout = new WebService("EvE-Scout");
 
     public List<Wormhole> wormholes() {
         return parse(scout.get(URL).text());
