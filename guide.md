@@ -66,7 +66,7 @@ Open **File > Characters...** to manage your characters.
 - **Remove** removes a character. Its login and its current assets, orders, contracts and jobs are removed. Its history (journal, transactions, Tracker, NPC kills and officers) is kept.
 - **Copy EVE Settings...** copies window positions and other in-game settings between characters. See [Copy EVE Settings](#copy-eve-settings).
 
-Each character shows their EVE portrait in this list and in the **Character**, **Owner** and **Wallet** columns of the tables. Isolated Tech downloads the portraits when it starts and when you add a character, and keeps them on your computer.
+Each character shows their EVE portrait in this list and in the **Character**, **Owner** and **Wallet** columns of the tables. Isolated Tech keeps the portraits on your computer and asks EVE for them again once a month, so a new portrait can take that long to show.
 
 If a character changes owner (it was sold or transferred to another account), Isolated Tech refuses to log it in again under the new owner. Remove it and add it again to keep tracking it. Its history so far is kept.
 
