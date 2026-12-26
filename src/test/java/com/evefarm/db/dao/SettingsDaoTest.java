@@ -2,6 +2,7 @@ package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
+import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,11 +14,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.logging.Handler;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -145,32 +141,11 @@ class SettingsDaoTest {
     }
 
     private void setInTheWindowWhileTheDiskIsFull(String key, String value) throws Exception {
-        CountDownLatch notSaved = new CountDownLatch(1);
-        Handler reported = new Handler() {
-            @Override
-            public void publish(LogRecord message) {
-                notSaved.countDown();
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-        Logger log = Logger.getLogger("com.evefarm.db.SavedTexts");
-        log.setUseParentHandlers(false);
-        log.addHandler(reported);
-        try {
+        try (LogLines log = new LogLines("com.evefarm.db.SavedTexts")) {
             execute(DISK_FULL);
             setInTheWindow(key, value);
-            assertTrue(notSaved.await(5, TimeUnit.SECONDS), "the failed save is in the log");
+            assertTrue(log.anyWithin(SOON), "the failed save is in the log");
             execute("DROP TRIGGER disk_full");
-        } finally {
-            log.removeHandler(reported);
-            log.setUseParentHandlers(true);
         }
     }
 

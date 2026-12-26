@@ -1,5 +1,6 @@
 package com.evefarm.db;
 
+import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -15,10 +16,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -353,31 +350,12 @@ class MigrationRunnerTest {
         try (Statement statement = database.connection().createStatement()) {
             statement.executeUpdate("UPDATE schema_version SET checksum = 'tampered' WHERE version = 1");
         }
-        List<LogRecord> records = new ArrayList<>();
-        Handler handler = new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                records.add(record);
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-        Logger logger = Logger.getLogger(MigrationRunner.class.getName());
-        logger.addHandler(handler);
-        try {
+        try (LogLines log = new LogLines(MigrationRunner.class.getName())) {
             assertDoesNotThrow(() -> MigrationRunner.run(database));
-        } finally {
-            logger.removeHandler(handler);
-        }
 
-        assertTrue(records.stream().anyMatch(record -> record.getLevel() == Level.SEVERE
-                && record.getMessage().contains("checksum mismatch")));
+            assertTrue(log.all().stream().anyMatch(line -> line.startsWith("SEVERE")
+                    && line.contains("checksum mismatch")), log.all().toString());
+        }
     }
 
     @Test
