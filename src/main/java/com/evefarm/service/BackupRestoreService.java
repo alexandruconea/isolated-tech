@@ -9,6 +9,7 @@ import com.evefarm.util.TokenCipher;
 import org.sqlite.SQLiteConfig;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -258,8 +259,8 @@ public final class BackupRestoreService {
     static String checkUpgradedCopy(Path file) {
         Path copy = null;
         try {
-            copy = Files.createTempFile("evefarm-restore-check-", ".db");
-            Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+            copy = Files.createTempFile(AppPaths.createAppDataDir(), "restore-check-", ".db");
+            copyContent(file, copy);
             Database restored = new Database(copy.toString());
             Database reference = new Database(":memory:");
             try {
@@ -278,6 +279,12 @@ public final class BackupRestoreService {
                 deleteIfExists(copy);
                 sideFiles(copy).forEach(BackupRestoreService::deleteIfExists);
             }
+        }
+    }
+
+    private static void copyContent(Path from, Path to) throws IOException {
+        try (OutputStream out = Files.newOutputStream(to)) {
+            Files.copy(from, out);
         }
     }
 
@@ -336,7 +343,7 @@ public final class BackupRestoreService {
         BackupLogins.Here here = BackupLogins.here(database);
         Path partial = pending.resolveSibling("." + pending.getFileName() + "." + UUID.randomUUID() + ".partial");
         try {
-            Files.copy(source, partial, StandardCopyOption.REPLACE_EXISTING);
+            copyContent(source, partial);
             List<String> toAddAgain;
             BackupGamelogs.Restored gamelogs;
             Database staged = new Database(partial.toString());

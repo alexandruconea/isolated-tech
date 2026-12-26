@@ -3,17 +3,21 @@ package com.evefarm.service;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.util.AppPaths;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -31,6 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 class BackupRestoreServiceTest {
 
@@ -124,6 +131,64 @@ class BackupRestoreServiceTest {
                 .validateBackupFile(file);
 
         assertTrue(error != null && error.contains("is missing"), error);
+    }
+
+    private static Path backupOf(String theme, Path directory) throws IOException {
+        Database database = databaseWithTheme(directory.resolve("evefarm.db"), theme);
+        try {
+            Path backup = directory.resolve("evefarm-backup.db");
+            new BackupRestoreService(database, new SettingsDao(database), () -> null).backupTo(backup);
+            return backup;
+        } finally {
+            database.close();
+        }
+    }
+
+    private static Path fileOf(Database database) throws SQLException {
+        try (Statement statement = database.connection().createStatement();
+             ResultSet rs = statement.executeQuery("PRAGMA database_list")) {
+            rs.next();
+            return Path.of(rs.getString("file"));
+        }
+    }
+
+    @Test
+    void theCopyMadeToCheckABackupIsPrivateAndDeletedAfterwards(@TempDir Path directory) throws Exception {
+        Path backup = backupOf("adwaita", directory);
+        List<Path> upgraded = new ArrayList<>();
+        try (MockedStatic<MigrationRunner> migrations = mockStatic(MigrationRunner.class, CALLS_REAL_METHODS)) {
+            migrations.when(() -> MigrationRunner.run(any())).thenAnswer(call -> {
+                Path file = fileOf(call.getArgument(0));
+                upgraded.add(file);
+                if (!file.toString().isEmpty() && file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+                    assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+                }
+                return call.callRealMethod();
+            });
+
+            assertNull(BackupRestoreService.checkUpgradedCopy(backup));
+        }
+
+        assertEquals(AppPaths.appDataDir().toRealPath(), upgraded.getFirst().getParent().toRealPath());
+        assertFalse(Files.exists(upgraded.getFirst()));
+    }
+
+    @Test
+    void aBackupMarkedReadOnlyCanBeRestored(@TempDir Path directory) throws Exception {
+        Path backup = backupOf("adwaita", directory);
+        Path pending = directory.resolve("pending-restore.db");
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        BackupRestoreService service = new BackupRestoreService(database, new SettingsDao(database), () -> null);
+        assertTrue(backup.toFile().setReadOnly());
+        try {
+            assertNull(service.validateBackupFile(backup));
+            service.stage(backup, pending, null);
+        } finally {
+            backup.toFile().setWritable(true);
+        }
+
+        assertEquals("adwaita", theme(pending));
     }
 
     @Test
