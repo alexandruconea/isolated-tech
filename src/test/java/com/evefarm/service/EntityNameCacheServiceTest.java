@@ -6,6 +6,7 @@ import com.evefarm.db.dao.EntityNameCacheDao;
 import com.evefarm.esi.EsiException;
 import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.UniverseNameDto;
+import com.evefarm.model.Party;
 import org.junit.jupiter.api.Test;
 
 import java.sql.PreparedStatement;
@@ -18,9 +19,14 @@ import java.util.Set;
 import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atMost;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -81,11 +87,31 @@ class EntityNameCacheServiceTest {
     }
 
     @Test
+    void theNamesOfOneAnswerAreSavedAndReadTogether() {
+        Database database = spy(new Database(":memory:"));
+        MigrationRunner.run(database);
+        List<Long> ids = LongStream.rangeClosed(1, 300).map(id -> 90_000_000 + id).boxed().toList();
+        UniverseApi universe = mock(UniverseApi.class);
+        when(universe.resolveNames(anyList())).thenReturn(ids.stream().skip(100)
+                .map(id -> new UniverseNameDto(id, "Pilot " + id, "character")).toList());
+        EntityNameCacheService names = new EntityNameCacheService(universe, new EntityNameCacheDao(database));
+        clearInvocations(database);
+
+        Map<Long, String> resolved = names.resolveEntityNames(ids);
+
+        assertEquals(300, resolved.size());
+        assertEquals("#90000100", resolved.get(90_000_100L));
+        assertEquals("Pilot 90000101", resolved.get(90_000_101L));
+        verify(database, times(2)).transactionResult(anyString(), any());
+        verify(database, atMost(10)).read(anyString(), any());
+    }
+
+    @Test
     void aCorporationEveRenamedGetsItsNewNameAfterAWeek() throws SQLException {
         Database database = new Database(":memory:");
         MigrationRunner.run(database);
         EntityNameCacheDao dao = new EntityNameCacheDao(database);
-        dao.upsert(SYNDICATE, "Intaki Syndicate", "corporation");
+        dao.saveAll(List.of(new Party(SYNDICATE, "Intaki Syndicate", "corporation")));
         UniverseApi universe = mock(UniverseApi.class);
         when(universe.resolveNames(List.of(SYNDICATE)))
                 .thenReturn(List.of(new UniverseNameDto(SYNDICATE, "State Syndicate", "corporation")));
@@ -105,7 +131,7 @@ class EntityNameCacheServiceTest {
         Database database = new Database(":memory:");
         MigrationRunner.run(database);
         EntityNameCacheDao dao = new EntityNameCacheDao(database);
-        dao.upsert(MALPAIS, "Malpais Legate", "character");
+        dao.saveAll(List.of(new Party(MALPAIS, "Malpais Legate", "character")));
         checkedDaysAgo(database, 8);
         UniverseApi universe = mock(UniverseApi.class);
         when(universe.resolveNames(List.of(MALPAIS))).thenThrow(new EsiException(503, "down"))

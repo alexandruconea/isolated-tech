@@ -304,7 +304,7 @@ public final class AppContext {
         this.assetService = new AssetService(authService, assetsApi, typeNameCacheService,
                 locationNameCacheService, priceService, assetDao);
         this.loyaltyPointService = new LoyaltyPointService(authService, loyaltyApi, entityNameCacheService,
-                entityNameCacheDao, loyaltyPointDao);
+                loyaltyPointDao);
         ItemTypeDao itemTypeDao = new ItemTypeDao(database);
         this.npcCatalogService = new NpcCatalogService(staticData, new NpcTypeDao(database), itemTypeDao,
                 settingsDao, killDao);

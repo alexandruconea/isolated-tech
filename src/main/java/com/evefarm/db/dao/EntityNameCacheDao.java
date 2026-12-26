@@ -1,10 +1,13 @@
 package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
+import com.evefarm.model.Party;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -21,6 +24,13 @@ public final class EntityNameCacheDao {
                 "the name of " + entityId, ps -> ps.setLong(1, entityId), rs -> rs.getString("name"));
     }
 
+    public Map<Long, String> findNames(Collection<Long> entityIds) {
+        Map<Long, String> names = new HashMap<>();
+        Queries.eachOf(database, "SELECT entity_id, name FROM entity_name_cache WHERE entity_id IN (%s)",
+                "the saved names", entityIds, rs -> names.put(rs.getLong("entity_id"), rs.getString("name")));
+        return names;
+    }
+
     public Set<Long> findExistingIds(Collection<Long> entityIds) {
         return findIdsCheckedSince(entityIds, Instant.EPOCH);
     }
@@ -33,15 +43,16 @@ public final class EntityNameCacheDao {
         return result;
     }
 
-    public void markChecked(long entityId) {
-        Queries.save(database, "UPDATE entity_name_cache SET cached_at = ? WHERE entity_id = ?",
-                "Failed to update entity_name_cache for " + entityId, ps -> {
-                    ps.setString(1, Instant.now().toString());
-                    ps.setLong(2, entityId);
-                });
+    public void markChecked(Collection<Long> entityIds) {
+        String now = Instant.now().toString();
+        database.transaction("Failed to update the saved names", connection -> Queries.saveAll(connection,
+                "UPDATE entity_name_cache SET cached_at = ? WHERE entity_id = ?", entityIds, (ps, id) -> {
+                    ps.setString(1, now);
+                    ps.setLong(2, id);
+                }));
     }
 
-    public void upsert(long entityId, String name, String category) {
+    public void saveAll(Collection<Party> entities) {
         String sql = """
                 INSERT INTO entity_name_cache(entity_id, name, category, cached_at)
                 VALUES (?, ?, ?, ?)
@@ -50,11 +61,13 @@ public final class EntityNameCacheDao {
                   category = excluded.category,
                   cached_at = excluded.cached_at
                 """;
-        Queries.save(database, sql, "Failed to upsert entity_name_cache for " + entityId, ps -> {
-            ps.setLong(1, entityId);
-            ps.setString(2, name);
-            ps.setString(3, category);
-            ps.setString(4, Instant.now().toString());
-        });
+        String now = Instant.now().toString();
+        database.transaction("Failed to save the names of characters and corporations",
+                connection -> Queries.saveAll(connection, sql, entities, (ps, entity) -> {
+                    ps.setLong(1, entity.id());
+                    ps.setString(2, entity.name());
+                    ps.setString(3, entity.category());
+                    ps.setString(4, now);
+                }));
     }
 }

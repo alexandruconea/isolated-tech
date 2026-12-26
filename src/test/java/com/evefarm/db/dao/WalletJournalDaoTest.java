@@ -71,7 +71,7 @@ class WalletJournalDaoTest {
 
     @Test
     void missionIncomeHasTheRewardsAndBountiesWithTheAgentsName() {
-        new EntityNameCacheDao(database).upsert(3014399L, "Yasonar Anoh", "character");
+        new EntityNameCacheDao(database).saveAll(List.of(new Party(3014399L, "Yasonar Anoh", "character")));
         dao.saveForCharacter(CHARACTER_ID, List.of(
                 new JournalEntry(1, "2026-10-28T20:55:10Z", "agent_mission_reward", 1_940_400, 0,
                         "Mission reward from agent Yasonar Anoh to Malpais Legate", "", 3014399, (int) CHARACTER_ID,
@@ -94,7 +94,7 @@ class WalletJournalDaoTest {
 
     @Test
     void journalRowsKnowWhoTheTwoPartiesAre() {
-        new EntityNameCacheDao(database).upsert(3014399L, "Yasonar Anoh", "character");
+        new EntityNameCacheDao(database).saveAll(List.of(new Party(3014399L, "Yasonar Anoh", "character")));
         dao.saveForCharacter(CHARACTER_ID, List.of(
                 new JournalEntry(1, "2026-10-28T20:55:10Z", "agent_mission_reward", 1_940_400, 0, "", "", 3014399,
                         (int) CHARACTER_ID, 0, null)));
@@ -108,7 +108,7 @@ class WalletJournalDaoTest {
 
     @Test
     void missionAgentsComeWithTheirCorporationAndFaction() {
-        new EntityNameCacheDao(database).upsert(3014399L, "Yasonar Anoh", "character");
+        new EntityNameCacheDao(database).saveAll(List.of(new Party(3014399L, "Yasonar Anoh", "character")));
         new AgentDao(database).replaceAll(List.of(new AgentRow(3014399L, "Yasonar Anoh", 1000035L, "Caldari Navy",
                 500001L, "Caldari State", "Security", "BasicAgent", 4, false, null, null, null, null, null, null,
                 null, null, null)));

@@ -7,6 +7,7 @@ import com.evefarm.esi.EsiHttpClient;
 import com.evefarm.esi.LoyaltyApi;
 import com.evefarm.model.LpTargets;
 import com.evefarm.model.NpcCorporationRow;
+import com.evefarm.model.Party;
 import com.evefarm.ui.LpTargetsDialog.Row;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,8 +51,8 @@ class LpTargetsTest {
                      (api, call) -> when(api.listNpcCorporationIds()).thenReturn(List.of(CALDARI_NAVY, SISTERS)))) {
             context = new AppContext(database);
         }
-        context.entityNameCacheDao.upsert(CALDARI_NAVY, "Caldari Navy", "corporation");
-        context.entityNameCacheDao.upsert(SISTERS, "Sisters of EVE", "corporation");
+        context.entityNameCacheDao.saveAll(List.of(new Party(CALDARI_NAVY, "Caldari Navy", "corporation"),
+                new Party(SISTERS, "Sisters of EVE", "corporation")));
     }
 
     private static <T extends Component> List<T> all(Container parent, Class<T> type) {

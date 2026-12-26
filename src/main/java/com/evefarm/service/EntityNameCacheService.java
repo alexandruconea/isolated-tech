@@ -4,16 +4,16 @@ import com.evefarm.db.dao.EntityNameCacheDao;
 import com.evefarm.esi.IdLookup;
 import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.UniverseNameDto;
+import com.evefarm.model.Party;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.LongConsumer;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -39,11 +39,15 @@ public final class EntityNameCacheService {
         }
         Set<Long> outdated = entityNameCacheDao.findExistingIds(toLookUp);
         lookUp(toLookUp.stream().filter(id -> !outdated.contains(id)).toList(),
-                id -> entityNameCacheDao.upsert(id, "#" + id, "unknown"));
+                ids -> entityNameCacheDao.saveAll(ids.stream().map(EntityNameCacheService::unknown).toList()));
         lookUp(toLookUp.stream().filter(outdated::contains).toList(), entityNameCacheDao::markChecked);
     }
 
-    private void lookUp(List<Long> ids, LongConsumer whenNotNamed) {
+    private static Party unknown(long id) {
+        return new Party(id, "#" + id, "unknown");
+    }
+
+    private void lookUp(List<Long> ids, Consumer<Set<Long>> whenNotNamed) {
         if (ids.isEmpty()) {
             return;
         }
@@ -51,11 +55,10 @@ public final class EntityNameCacheService {
             IdLookup.Answer<UniverseNameDto> answer = IdLookup.skippingInvalidIds(ids, universeApi::resolveNames);
             Set<Long> notNamed = new LinkedHashSet<>(ids);
             notNamed.removeAll(answer.notAsked());
-            for (UniverseNameDto dto : answer.found()) {
-                entityNameCacheDao.upsert(dto.id(), dto.name(), dto.category());
-                notNamed.remove(dto.id());
-            }
-            notNamed.forEach(whenNotNamed::accept);
+            answer.found().forEach(entity -> notNamed.remove(entity.id()));
+            entityNameCacheDao.saveAll(answer.found().stream()
+                    .map(entity -> new Party(entity.id(), entity.name(), entity.category())).toList());
+            whenNotNamed.accept(notNamed);
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Failed to resolve entity names", e);
         }
@@ -63,11 +66,6 @@ public final class EntityNameCacheService {
 
     public Map<Long, String> resolveEntityNames(Collection<Long> entityIds) {
         resolveEntities(entityIds);
-        Map<Long, String> result = new LinkedHashMap<>();
-        entityIds.stream()
-                .filter(id -> id > 0)
-                .distinct()
-                .forEach(id -> entityNameCacheDao.findName(id).ifPresent(name -> result.put(id, name)));
-        return result;
+        return entityNameCacheDao.findNames(entityIds);
     }
 }

@@ -1,7 +1,6 @@
 package com.evefarm.service;
 
 import com.evefarm.auth.AuthService;
-import com.evefarm.db.dao.EntityNameCacheDao;
 import com.evefarm.db.dao.LoyaltyPointDao;
 import com.evefarm.esi.LoyaltyApi;
 import com.evefarm.esi.dto.LoyaltyPointDto;
@@ -30,23 +29,20 @@ public final class LoyaltyPointService {
     private final AuthService authService;
     private final LoyaltyApi loyaltyApi;
     private final EntityNameCacheService entityNameCacheService;
-    private final EntityNameCacheDao entityNameCacheDao;
     private final LoyaltyPointDao loyaltyPointDao;
     private final Clock clock;
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
 
     public LoyaltyPointService(AuthService authService, LoyaltyApi loyaltyApi,
-                                EntityNameCacheService entityNameCacheService, EntityNameCacheDao entityNameCacheDao,
-                                LoyaltyPointDao loyaltyPointDao) {
-        this(authService, loyaltyApi, entityNameCacheService, entityNameCacheDao, loyaltyPointDao, Clock.systemUTC());
+                                EntityNameCacheService entityNameCacheService, LoyaltyPointDao loyaltyPointDao) {
+        this(authService, loyaltyApi, entityNameCacheService, loyaltyPointDao, Clock.systemUTC());
     }
 
     LoyaltyPointService(AuthService authService, LoyaltyApi loyaltyApi, EntityNameCacheService entityNameCacheService,
-                        EntityNameCacheDao entityNameCacheDao, LoyaltyPointDao loyaltyPointDao, Clock clock) {
+                        LoyaltyPointDao loyaltyPointDao, Clock clock) {
         this.authService = authService;
         this.loyaltyApi = loyaltyApi;
         this.entityNameCacheService = entityNameCacheService;
-        this.entityNameCacheDao = entityNameCacheDao;
         this.loyaltyPointDao = loyaltyPointDao;
         this.clock = clock;
     }
@@ -112,9 +108,9 @@ public final class LoyaltyPointService {
 
     public List<NpcCorporationRow> listAllNpcCorporations() {
         List<Long> corporationIds = loyaltyApi.listNpcCorporationIds();
-        entityNameCacheService.resolveEntities(new HashSet<>(corporationIds));
+        Map<Long, String> names = entityNameCacheService.resolveEntityNames(corporationIds);
         return corporationIds.stream()
-                .map(id -> new NpcCorporationRow(id, entityNameCacheDao.findName(id).orElse("Corporation #" + id)))
+                .map(id -> new NpcCorporationRow(id, names.getOrDefault(id, "Corporation #" + id)))
                 .sorted(Comparator.comparing(NpcCorporationRow::corporationName))
                 .toList();
     }

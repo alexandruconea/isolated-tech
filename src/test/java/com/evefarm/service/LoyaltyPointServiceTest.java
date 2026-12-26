@@ -4,7 +4,6 @@ import com.evefarm.auth.AuthService;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.CharacterDao;
-import com.evefarm.db.dao.EntityNameCacheDao;
 import com.evefarm.db.dao.LoyaltyPointDao;
 import com.evefarm.esi.LoyaltyApi;
 import com.evefarm.esi.dto.LoyaltyPointDto;
@@ -49,8 +48,8 @@ class LoyaltyPointServiceTest {
     }
 
     private LoyaltyPointService serviceAt(Instant now) {
-        return new LoyaltyPointService(auth, loyalty, mock(EntityNameCacheService.class),
-                mock(EntityNameCacheDao.class), points, Clock.fixed(now, ZoneOffset.UTC));
+        return new LoyaltyPointService(auth, loyalty, mock(EntityNameCacheService.class), points,
+                Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private void eveAnswers(long loyaltyPoints, Duration age, Duration freshFor) {
