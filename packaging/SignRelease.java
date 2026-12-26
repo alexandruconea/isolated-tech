@@ -12,7 +12,8 @@ public class SignRelease {
         }
         String privateKey = System.getenv("RELEASE_SIGNING_KEY");
         if (privateKey == null || privateKey.isBlank()) {
-            System.err.println("RELEASE_SIGNING_KEY is not set - add it as a repository secret on GitHub.");
+            System.err.println("RELEASE_SIGNING_KEY is not set - add it as a secret of the \"release\" environment "
+                    + "on GitHub.");
             System.exit(1);
         }
         Path zip = Path.of(args[0]);

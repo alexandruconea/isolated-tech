@@ -24,7 +24,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
 
       - name: Check the tag matches the version in pom.xml
         shell: pwsh
@@ -109,20 +108,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "zip failed" }
           Copy-Item target/bom.json "dist/IsolatedTech-$env:VERSION-sbom.cdx.json"
 
-      - name: Sign the zip
-        shell: pwsh
-        env:
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: java -cp target/classes packaging/SignRelease.java "dist/IsolatedTech-$env:VERSION-win64.zip" $env:VERSION
-
       - name: Keep the Windows files for the release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: windows-release
           path: |
             dist/IsolatedTech-${{ env.VERSION }}-win64.zip
-            dist/IsolatedTech-${{ env.VERSION }}-win64.zip.sig
-            dist/IsolatedTech-${{ env.VERSION }}-win64.zip.sha256
             dist/IsolatedTech-${{ env.VERSION }}-sbom.cdx.json
           if-no-files-found: error
 
@@ -141,7 +132,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
 
       - name: Check the tag matches the version in pom.xml
         run: |
@@ -178,23 +168,63 @@ jobs:
       - name: Check the packaged app
         run: sh packaging/linux/check-package.sh "dist/IsolatedTech-$VERSION-linux-x64.tar.gz"
 
-      - name: Sign the archive
-        env:
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: java -cp target/classes packaging/SignRelease.java "dist/IsolatedTech-$VERSION-linux-x64.tar.gz" "$VERSION"
-
       - name: Keep the Linux files for the release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: linux-release
+          path: dist/IsolatedTech-${{ env.VERSION }}-linux-x64.tar.gz
+          if-no-files-found: error
+
+  sign:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Collect the packed apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "${{ github.run_id }}" --name windows-release --dir dist
+          gh run download "${{ github.run_id }}" --name linux-release --dir dist
+          ls -l dist
+
+      - name: Compile the signing tool
+        run: javac -d signer src/main/java/com/evefarm/update/ReleaseSignature.java packaging/SignRelease.java
+
+      - name: Sign the packed apps
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          version="${TAG#v}"
+          java -cp signer SignRelease "dist/IsolatedTech-$version-win64.zip" "$version"
+          java -cp signer SignRelease "dist/IsolatedTech-$version-linux-x64.tar.gz" "$version"
+
+      - name: Keep the signatures for the release
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: signatures
           path: |
-            dist/IsolatedTech-${{ env.VERSION }}-linux-x64.tar.gz
-            dist/IsolatedTech-${{ env.VERSION }}-linux-x64.tar.gz.sig
-            dist/IsolatedTech-${{ env.VERSION }}-linux-x64.tar.gz.sha256
+            dist/*.sig
+            dist/*.sha256
           if-no-files-found: error
 
   publish:
-    needs: [windows, linux]
+    needs: sign
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -208,7 +238,10 @@ jobs:
         run: |
           gh run download "${{ github.run_id }}" --name windows-release --dir dist
           gh run download "${{ github.run_id }}" --name linux-release --dir dist
+          gh run download "${{ github.run_id }}" --name signatures --dir dist
           ls -l dist
+          cd dist
+          sha256sum --check --strict *.sha256
 
       - name: Create a draft release
         run: |
