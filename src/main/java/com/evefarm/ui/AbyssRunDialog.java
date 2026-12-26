@@ -69,6 +69,7 @@ final class AbyssRunDialog extends JDialog {
     private static final Logger LOG = Logger.getLogger(AbyssRunDialog.class.getName());
     private static final DateTimeFormatter STARTED_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final int SHIP_SUGGESTIONS = 10;
+    private static final String SAVED_WHEN_READY = "The run is saved as soon as its loot and prices are ready...";
 
     private static final List<ColumnDef<AbyssalLoot>> LOOT_COLUMNS = List.of(
             new ColumnDef<>("item", "Item", EveEntity.class,
@@ -109,6 +110,7 @@ final class AbyssRunDialog extends JDialog {
     private final JTable lootTable = new JTable(lootModel);
     private final JLabel lootStatus = UiColors.mutedLabel(" ");
     private final JLabel profitLabel = new JLabel(" ");
+    private final JButton saveButton = Dialogs.save(this::save);
     private final Timer lootDebounce;
     private final AtomicInteger lootGeneration = new AtomicInteger();
     private final AtomicInteger filamentGeneration = new AtomicInteger();
@@ -120,6 +122,10 @@ final class AbyssRunDialog extends JDialog {
     private String loadedAfter = "";
     private List<String> ships = List.of();
     private boolean filling;
+    private boolean cargoChanged;
+    private boolean loadingLoot;
+    private boolean pricingFilament;
+    private boolean saveWhenReady;
 
     AbyssRunDialog(Window owner, AppContext appContext, AbyssalRun run, Runnable onSaved) {
         super(owner, run == null ? "Add Abyss Run" : "Abyss Run - " + describe(run), ModalityType.MODELESS);
@@ -227,18 +233,20 @@ final class AbyssRunDialog extends JDialog {
         content.add(Rows.of(0, form), BorderLayout.NORTH);
         content.add(middle, BorderLayout.CENTER);
         Dialogs.fill(this, content, Titles.bold(profitLabel),
-                Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
+                Dialogs.confirming(this, saveButton, Dialogs.cancel(this)));
 
-        DocumentListener cargoChanged = onChange(() -> {
+        DocumentListener cargoTyped = onChange(() -> {
             if (!filling) {
+                cargoChanged = true;
                 lootDebounce.restart();
             }
         });
-        beforeArea.getDocument().addDocumentListener(cargoChanged);
-        afterArea.getDocument().addDocumentListener(cargoChanged);
+        beforeArea.getDocument().addDocumentListener(cargoTyped);
+        afterArea.getDocument().addDocumentListener(cargoTyped);
         DocumentListener valuesChanged = onChange(this::updateProfit);
         lootField.getDocument().addDocumentListener(valuesChanged);
         filamentField.getDocument().addDocumentListener(valuesChanged);
+        filamentField.getDocument().addDocumentListener(onChange(this::dropFilamentLookup));
         tierCombo.addActionListener(e -> lookUpFilamentCost());
         weatherCombo.addActionListener(e -> lookUpFilamentCost());
         fleetCombo.addActionListener(e -> lookUpFilamentCost());
@@ -400,7 +408,7 @@ final class AbyssRunDialog extends JDialog {
         filamentField.setText(original.filamentCost() == null ? "" : IskFormatter.formatPlain(original.filamentCost()));
         lootField.setText(IskFormatter.formatPlain(original.lootValue()));
         notesField.setText(original.notes() == null ? "" : original.notes());
-        filamentGeneration.incrementAndGet();
+        dropFilamentLookup();
         appContext.abyssalRunDao.findCargo(original.id()).ifPresent(cargo -> {
             filling = true;
             beforeArea.setText(cargo.before() == null ? "" : cargo.before());
@@ -416,11 +424,18 @@ final class AbyssRunDialog extends JDialog {
 
     private void loadSavedLoot() {
         long runId = original.id();
+        loadingLoot = true;
         BackgroundLoader.load(() -> appContext.abyssalRunDao.listLoot(runId), saved -> {
             if (lootGeneration.get() == 0) {
+                loadingLoot = false;
                 showLoot(saved, List.of(), 0, false);
+                saveIfAsked();
             }
         }, "the loot of Abyssal run " + runId, failure -> {
+            if (lootGeneration.get() == 0) {
+                stopSaving("Couldn't read the saved loot - see the log. Open the run again to change it.");
+                saveButton.setEnabled(false);
+            }
         });
     }
 
@@ -453,25 +468,66 @@ final class AbyssRunDialog extends JDialog {
         AbyssTier tier = (AbyssTier) tierCombo.getSelectedItem();
         AbyssWeather weather = (AbyssWeather) weatherCombo.getSelectedItem();
         AbyssFleet fleet = (AbyssFleet) fleetCombo.getSelectedItem();
+        pricingFilament = true;
         BackgroundLoader.load(filamentGeneration, () -> appContext.abyssLootService.filamentCost(tier, weather, fleet),
-                cost -> filamentField.setText(cost == null ? "" : IskFormatter.formatPlain(cost)),
-                "the filament price");
+                cost -> {
+                    pricingFilament = false;
+                    filamentField.setText(cost == null ? "" : IskFormatter.formatPlain(cost));
+                    saveIfAsked();
+                }, "the filament price", failure -> {
+                    pricingFilament = false;
+                    stopSaving("Couldn't look up the filament price - see the log.");
+                });
+    }
+
+    private void dropFilamentLookup() {
+        filamentGeneration.incrementAndGet();
+        pricingFilament = false;
     }
 
     private void calculateLoot() {
         String before = beforeArea.getText();
         String after = afterArea.getText();
+        cargoChanged = false;
         if (after.isBlank()) {
             lootStatus.setText("Paste the cargo after the run to count the loot.");
+            saveIfAsked();
             return;
         }
-        lootStatus.setText("Pricing the loot...");
+        loadingLoot = true;
+        lootStatus.setText(saveWhenReady ? SAVED_WHEN_READY : "Pricing the loot...");
         BackgroundLoader.load(lootGeneration, () -> appContext.abyssLootService.calculate(before, after), result -> {
+            loadingLoot = false;
             List<AbyssalLoot> kept = result.items().stream()
                     .filter(item -> !removedHere.contains(item.typeId())).toList();
             leftOut = result.ignored().size() + result.items().size() - kept.size();
             showLoot(kept, result.unknownNames(), leftOut, true);
-        }, "the Abyssal loot", failure -> lootStatus.setText("Couldn't calculate the loot - see the log."));
+            saveIfAsked();
+        }, "the Abyssal loot", failure -> {
+            loadingLoot = false;
+            stopSaving("Couldn't calculate the loot - see the log.");
+        });
+    }
+
+    private boolean ready() {
+        return !cargoChanged && !loadingLoot && !pricingFilament;
+    }
+
+    private void saveIfAsked() {
+        if (!ready()) {
+            return;
+        }
+        saveButton.setEnabled(true);
+        if (saveWhenReady && isDisplayable()) {
+            saveWhenReady = false;
+            save();
+        }
+    }
+
+    private void stopSaving(String why) {
+        saveWhenReady = false;
+        saveButton.setEnabled(true);
+        lootStatus.setText(why);
     }
 
     private void showLoot(List<AbyssalLoot> items, List<String> unknown, int ignoredCount, boolean updateValue) {
@@ -514,6 +570,12 @@ final class AbyssRunDialog extends JDialog {
     }
 
     private void save() {
+        if (!ready()) {
+            saveWhenReady = true;
+            saveButton.setEnabled(false);
+            lootStatus.setText(SAVED_WHEN_READY);
+            return;
+        }
         CharacterChoice character = (CharacterChoice) characterCombo.getSelectedItem();
         if (character == null) {
             error("Add a character first.");

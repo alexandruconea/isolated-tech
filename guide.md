@@ -366,7 +366,7 @@ Isolated Tech counts loot from what you copy in EVE. In EVE, open your cargo hol
 
 - Before the run, copy your cargo. Isolated Tech takes it as the **cargo before** the next run. **Paste Cargo Before** uses what is on the clipboard if you copied it earlier.
 - After the run, copy your cargo again. Isolated Tech takes it as the **cargo after**, and the difference is the loot. It is priced and saved with the run.
-- **Open the run window after each run** opens the run so you can check the loot.
+- **Open the run window after each run** opens the run so you can check the loot. If you click **Save** while the loot is still being counted, the run is saved as soon as it's ready.
 - In the run window, right-click an item that isn't loot (your own ammo, for example) and choose **Always Ignore**. **Ignored Items...** lists those items, and **Stop Ignoring** brings one back.
 
 While tracking, Isolated Tech reads the clipboard every second, but only a list of EVE items is used. Anything else is ignored and never saved.
