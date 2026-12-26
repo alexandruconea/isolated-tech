@@ -1,11 +1,15 @@
 package com.evefarm.auth;
 
+import com.evefarm.db.Database;
+import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.TokenDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TokenRecord;
+import com.evefarm.util.TokenCipher;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.mockito.MockedStatic;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,11 +24,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -220,8 +228,11 @@ class AuthServiceTest {
         when(sso.refreshAccessToken(any(), eq("refresh"))).thenReturn(new TokenResponse("access", "refresh", 1199));
         when(tokens.saveRefreshedLogin(42L, "refresh")).thenReturn(true);
         service.getValidAccessToken(42L);
+        when(characters.remove(42L)).thenReturn(Optional.of("sealed refresh"));
 
-        service.removeCharacter(42L);
+        try (MockedStatic<TokenCipher> ignored = sealing()) {
+            service.removeCharacter(42L);
+        }
 
         InOrder order = inOrder(characters, sso);
         order.verify(characters).remove(42L);
@@ -236,19 +247,54 @@ class AuthServiceTest {
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
         AuthService service = new AuthService(characters, tokens, sso, mock(JwtValidator.class), Runnable::run);
-        when(tokens.find(1L)).thenReturn(Optional.of(TokenRecord.active("refresh")));
-        when(tokens.find(2L)).thenReturn(Optional.of(TokenRecord.rejected()));
-        when(tokens.find(3L)).thenThrow(new IllegalStateException("The key was made on another computer"));
+        when(characters.remove(1L)).thenReturn(Optional.of("sealed refresh"));
+        when(characters.remove(2L)).thenReturn(Optional.empty());
+        when(characters.remove(3L)).thenReturn(Optional.of("sealed on another computer"));
         doThrow(new IllegalStateException("EVE SSO request failed: HTTP 401")).when(sso)
                 .revokeRefreshToken(any(), any());
 
-        service.removeCharacter(1L);
-        service.removeCharacter(2L);
-        service.removeCharacter(3L);
+        try (MockedStatic<TokenCipher> cipher = sealing()) {
+            cipher.when(() -> TokenCipher.decrypt("sealed on another computer"))
+                    .thenThrow(new IllegalStateException("The key was made on another computer"));
+            service.removeCharacter(1L);
+            service.removeCharacter(2L);
+            service.removeCharacter(3L);
+        }
 
         verify(characters).remove(1L);
         verify(characters).remove(2L);
         verify(characters).remove(3L);
         verify(sso, times(1)).revokeRefreshToken(any(), any());
+    }
+
+    @Test
+    void aLoginRefreshedJustBeforeItsCharacterIsRemovedIsTheOneThatEnds() {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        CharacterDao characters = spy(new CharacterDao(database));
+        TokenDao tokens = new TokenDao(database);
+        EveSsoClient sso = mock(EveSsoClient.class);
+        AuthService service = new AuthService(characters, tokens, sso, mock(JwtValidator.class), Runnable::run);
+        characters.upsert(42L, "Malpais Legate", List.of(), null);
+        try (MockedStatic<TokenCipher> ignored = sealing()) {
+            tokens.saveLogin(42L, "old");
+            doAnswer(removal -> {
+                tokens.saveRefreshedLogin(42L, "new");
+                return removal.callRealMethod();
+            }).when(characters).remove(42L);
+
+            service.removeCharacter(42L);
+        }
+
+        verify(sso).revokeRefreshToken(OAuthConfig.DEFAULT, "new");
+        assertFalse(tokens.hasTokens());
+    }
+
+    private static MockedStatic<TokenCipher> sealing() {
+        MockedStatic<TokenCipher> cipher = mockStatic(TokenCipher.class);
+        cipher.when(() -> TokenCipher.encrypt(anyString())).thenAnswer(call -> "sealed " + call.getArgument(0));
+        cipher.when(() -> TokenCipher.decrypt(anyString()))
+                .thenAnswer(call -> call.<String>getArgument(0).substring("sealed ".length()));
+        return cipher;
     }
 }

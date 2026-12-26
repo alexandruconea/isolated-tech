@@ -132,7 +132,7 @@ public final class AuthService {
             remember(characterId, refreshed);
             if (!tokenDao.saveRefreshedLogin(characterId, refreshToken)) {
                 accessTokens.remove(characterId);
-                endAtEve(refreshToken);
+                background.execute(() -> revoke(refreshToken));
                 throw new NoLoginException(characterId);
             }
             return refreshed.accessToken();
@@ -140,31 +140,29 @@ public final class AuthService {
     }
 
     public void removeCharacter(long characterId) {
-        Optional<String> refreshToken = refreshToken(characterId);
-        characterDao.remove(characterId);
+        Optional<String> sealedLogin = characterDao.remove(characterId);
         accessTokens.remove(characterId);
-        refreshToken.ifPresent(this::endAtEve);
+        sealedLogin.ifPresent(login -> background.execute(
+                () -> open(characterId, login).ifPresent(this::revoke)));
     }
 
-    private Optional<String> refreshToken(long characterId) {
+    private static Optional<String> open(long characterId, String sealedLogin) {
         try {
-            return tokenDao.find(characterId).filter(login -> !login.loginRejected()).map(TokenRecord::refreshToken);
+            return Optional.of(TokenCipher.decrypt(sealedLogin));
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "The login of character " + characterId + " can't be read, so it can't be ended", e);
             return Optional.empty();
         }
     }
 
-    private void endAtEve(String refreshToken) {
-        background.execute(() -> {
-            try {
-                ssoClient.revokeRefreshToken(OAuthConfig.DEFAULT, refreshToken);
-                LOG.info("Asked EVE to end the login of a removed character");
-            } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "EVE didn't end the login of a removed character; it can be ended at "
-                        + OAuthConfig.AUTHORIZED_APPS_URL, e);
-            }
-        });
+    private void revoke(String refreshToken) {
+        try {
+            ssoClient.revokeRefreshToken(OAuthConfig.DEFAULT, refreshToken);
+            LOG.info("Asked EVE to end the login of a removed character");
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "EVE didn't end the login of a removed character; it can be ended at "
+                    + OAuthConfig.AUTHORIZED_APPS_URL, e);
+        }
     }
 
     private void remember(long characterId, TokenResponse response) {

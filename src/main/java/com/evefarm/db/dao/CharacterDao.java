@@ -49,8 +49,14 @@ public final class CharacterDao {
             "character_skill", "character_attributes", "order_competition", "character_blueprint",
             "location_refusal", "planet_colony", "character_clones", "character_clone");
 
-    public void remove(long characterId) {
-        database.transaction("Failed to remove character " + characterId, connection -> {
+    public Optional<String> remove(long characterId) {
+        return database.transactionResult("Failed to remove character " + characterId, connection -> {
+            Optional<String> sealedLogin = Queries.first(database,
+                    "SELECT refresh_token FROM tokens WHERE character_id = ? AND status <> ?",
+                    "the login of character " + characterId, ps -> {
+                        ps.setLong(1, characterId);
+                        ps.setString(2, TokenDao.LOGIN_REJECTED);
+                    }, rs -> rs.getString("refresh_token"));
             try (PreparedStatement ps = connection.prepareStatement(
                     "UPDATE characters SET removed_at = ? WHERE character_id = ?")) {
                 ps.setString(1, Instant.now().toString());
@@ -69,6 +75,7 @@ public final class CharacterDao {
                 ps.setLong(1, characterId);
                 ps.executeUpdate();
             }
+            return sealedLogin;
         });
     }
 
