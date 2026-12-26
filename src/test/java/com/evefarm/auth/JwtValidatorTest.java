@@ -171,6 +171,20 @@ class JwtValidatorTest {
         assertTrue(error.getMessage().contains("date and time"), error.getMessage());
     }
 
+    @Test
+    void rejectsATokenThatNeverExpires() {
+        String empty = token("rsa-key", "https://login.eveonline.com", Instant.now())
+                .withExpiresAt((Instant) null).sign(rsa());
+        String missing = JWT.create().withKeyId("rsa-key").withIssuer("https://login.eveonline.com")
+                .withAudience(CLIENT_ID, "EVE Online").withSubject("CHARACTER:EVE:" + CHARACTER_ID).sign(rsa());
+
+        for (String token : List.of(empty, missing)) {
+            IllegalStateException error = assertThrows(IllegalStateException.class,
+                    () -> validator.validate(token, CLIENT_ID));
+            assertTrue(error.getMessage().contains("when it expires"), error.getMessage());
+        }
+    }
+
     private static JWTCreator.Builder token(String keyId, String issuer, Instant issuedAt) {
         return JWT.create()
                 .withKeyId(keyId)

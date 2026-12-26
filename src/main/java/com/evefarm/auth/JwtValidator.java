@@ -58,6 +58,9 @@ public final class JwtValidator {
                     .ignoreIssuedAt()
                     .build()
                     .verify(accessTokenJwt);
+            if (decoded.getExpiresAtAsInstant() == null) {
+                throw new IllegalStateException("JWT doesn't say when it expires");
+            }
 
             List<String> audience = decoded.getAudience() == null ? List.of() : decoded.getAudience();
             if (!audience.contains(expectedClientId) || !audience.contains(AUDIENCE_LITERAL)) {
