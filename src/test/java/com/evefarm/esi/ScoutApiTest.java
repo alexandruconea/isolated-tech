@@ -5,7 +5,6 @@ import com.evefarm.model.Wormhole.Size;
 import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 
