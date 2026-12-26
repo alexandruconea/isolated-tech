@@ -3,6 +3,7 @@ package com.evefarm.esi;
 import com.evefarm.util.Http;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -30,8 +32,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 
@@ -48,7 +56,8 @@ class EsiHttpClientTest {
     private record Reply(int status, Map<String, String> headers, String body) {
     }
 
-    private record Seen(String method, String path, String query, String compatibilityDate, String authorization) {
+    private record Seen(String method, String path, String query, String compatibilityDate, String authorization,
+                        String knownTag) {
     }
 
     private static final Reply NO_SUCH_PAGE = new Reply(404, Map.of(), "{\"error\":\"Requested page does not exist!\"}");
@@ -61,24 +70,40 @@ class EsiHttpClientTest {
     private HttpServer server;
     private EsiHttpClient client;
     private final CountDownLatch testOver = new CountDownLatch(1);
+    private final ExecutorService serverThreads = Executors.newCachedThreadPool();
 
     @BeforeEach
     void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.setExecutor(serverThreads);
         server.createContext("/", exchange -> {
             seen.add(new Seen(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
                     exchange.getRequestURI().getQuery(), exchange.getRequestHeaders().getFirst("X-Compatibility-Date"),
-                    exchange.getRequestHeaders().getFirst("Authorization")));
-            Reply reply = pages.getOrDefault(exchange.getRequestURI().getQuery(), replies).removeFirst();
-            reply.headers().forEach((name, value) -> exchange.getResponseHeaders().add(name, value));
-            byte[] bytes = reply.body().getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(reply.status(), bytes.length == 0 ? -1 : bytes.length);
-            try (OutputStream out = exchange.getResponseBody()) {
-                out.write(bytes);
-            }
+                    exchange.getRequestHeaders().getFirst("Authorization"),
+                    exchange.getRequestHeaders().getFirst("If-None-Match")));
+            send(exchange, pages.getOrDefault(exchange.getRequestURI().getQuery(), replies).removeFirst());
         });
         server.start();
         client = client(Http.Limits.USUAL);
+    }
+
+    private static void send(HttpExchange exchange, Reply reply) throws IOException {
+        reply.headers().forEach((name, value) -> exchange.getResponseHeaders().add(name, value));
+        byte[] bytes = reply.body().getBytes(StandardCharsets.UTF_8);
+        exchange.sendResponseHeaders(reply.status(), bytes.length == 0 ? -1 : bytes.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(bytes);
+        }
+    }
+
+    private static Reply tagged(String tag, String body) {
+        return new Reply(200, Map.of("ETag", tag, "Last-Modified", "Sat, 26 Dec 2026 18:00:00 GMT",
+                "Expires", "Sat, 26 Dec 2026 19:00:00 GMT"), body);
+    }
+
+    private static Reply unchanged(String tag) {
+        return new Reply(304, Map.of("ETag", tag, "Last-Modified", "Sat, 26 Dec 2026 19:00:00 GMT",
+                "Expires", "Sat, 26 Dec 2026 20:00:00 GMT"), "");
     }
 
     private void onPage(int number, Reply... answers) {
@@ -103,6 +128,7 @@ class EsiHttpClientTest {
     void stopServer() {
         testOver.countDown();
         server.stop(0);
+        serverThreads.shutdownNow();
     }
 
     @Test
@@ -133,8 +159,62 @@ class EsiHttpClientTest {
         String body = client.get("/status/", "token", Map.of("type_id", "34"));
 
         assertEquals("{\"players\":1}", body);
-        assertEquals(new Seen("GET", "/status/", "type_id=34", EsiConfig.COMPATIBILITY_DATE, "Bearer token"),
+        assertEquals(new Seen("GET", "/status/", "type_id=34", EsiConfig.COMPATIBILITY_DATE, "Bearer token", null),
                 seen.getFirst());
+    }
+
+    @Test
+    void anAnswerThatHasNotChangedIsNotSentAgain() {
+        replies.addAll(List.of(tagged("\"a\"", "[1]"), unchanged("\"a\""), tagged("\"b\"", "[2]"),
+                unchanged("\"b\"")));
+
+        List<String> read = Stream.generate(() -> client.get("/characters/1/orders/", "token", Map.of())).limit(4)
+                .toList();
+
+        assertEquals(List.of("[1]", "[1]", "[2]", "[2]"), read);
+        assertEquals(Arrays.asList(null, "\"a\"", "\"a\"", "\"b\""), seen.stream().map(Seen::knownTag).toList());
+    }
+
+    @Test
+    void answersWithTheSameTagAreNotMixedUp() {
+        replies.addAll(List.of(tagged("\"a\"", "[34]"), tagged("\"a\"", "[35]"), unchanged("\"a\""),
+                unchanged("\"a\"")));
+
+        List<String> read = Stream.of("34", "35", "34", "35")
+                .map(type -> client.get("/markets/10000002/orders/", null, Map.of("type_id", type))).toList();
+
+        assertEquals(List.of("[34]", "[35]", "[34]", "[35]"), read);
+    }
+
+    @Test
+    void whatEveRefreshesOnceADayIsAlwaysReadInFull() {
+        Reply daily = new Reply(200, Map.of("ETag", "W/\"a\"", "Last-Modified", "Sat, 26 Dec 2026 11:03:11 GMT",
+                "Expires", "Sun, 27 Dec 2026 11:05:00 GMT"), "[1]");
+        replies.addAll(List.of(daily, daily));
+
+        client.get("/markets/10000002/history/", null, Map.of("type_id", "34"));
+        client.get("/markets/10000002/history/", null, Map.of("type_id", "34"));
+
+        assertEquals(Arrays.asList(null, null), seen.stream().map(Seen::knownTag).toList());
+    }
+
+    @Test
+    void whoeverMayNoLongerReadSomethingDoesNotGetWhatWasKept() {
+        replies.add(tagged("\"a\"", "[1]"));
+        replies.add(new Reply(403, Map.of(), "{\"error\":\"Character does not have required role(s)\"}"));
+        client.get("/corporations/1/orders/", "director", Map.of());
+
+        EsiException error = assertThrows(EsiException.class,
+                () -> client.get("/corporations/1/orders/", "member", Map.of()));
+
+        assertEquals(403, error.statusCode());
+    }
+
+    @Test
+    void anUnchangedAnswerNobodyAskedAboutIsAFailure() {
+        replies.add(unchanged("\"a\""));
+
+        assertThrows(EsiException.class, () -> client.get("/characters/1/orders/", "token", Map.of()));
     }
 
     @Test
@@ -157,7 +237,33 @@ class EsiHttpClientTest {
         onPage(3, page("[3]", 3, "10:00:00"));
 
         assertEquals(List.of("[1]", "[2]", "[3]"), client.getAllPages("/markets/10000002/orders/", null, Map.of()));
-        assertEquals(List.of("page=1", "page=2", "page=3"), seen.stream().map(Seen::query).toList());
+        assertEquals("page=1", seen.getFirst().query(), "the first page says how many there are");
+        assertEquals(List.of("page=1", "page=2", "page=3"), seen.stream().map(Seen::query).sorted().toList());
+    }
+
+    @Test
+    @Timeout(20)
+    void pagesAreReadFiveAtATimeAndStayInOrder() {
+        CyclicBarrier fiveTogether = new CyclicBarrier(5);
+        AtomicInteger inside = new AtomicInteger();
+        AtomicInteger most = new AtomicInteger();
+        server.createContext("/characters/1/assets/", exchange -> {
+            String page = exchange.getRequestURI().getQuery().replace("page=", "");
+            if (!page.equals("1")) {
+                most.accumulateAndGet(inside.incrementAndGet(), Math::max);
+                try {
+                    fiveTogether.await(5, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IOException("the pages aren't read five at a time", e);
+                }
+                inside.decrementAndGet();
+            }
+            send(exchange, page("[" + page + "]", 11, "10:00:00"));
+        });
+
+        assertEquals(IntStream.rangeClosed(1, 11).mapToObj(page -> "[" + page + "]").toList(),
+                client.getAllPages("/characters/1/assets/", "token", Map.of()));
+        assertEquals(5, most.get());
     }
 
     @Test
@@ -414,17 +520,24 @@ class EsiHttpClientTest {
         assertEquals(Duration.ZERO, EsiHttpClient.cached("[]", served, served, served.minusSeconds(5)).freshFor());
     }
 
-    @Test
-    void cacheHeadersAreReadAsEveSendsThem() {
-        Instant now = Instant.now();
-        replies.add(new Reply(200, Map.of(
-                "Last-Modified", DateTimeFormatter.RFC_1123_DATE_TIME.format(now.minus(Duration.ofMinutes(10))
-                        .atZone(ZoneOffset.UTC)),
-                "Expires", DateTimeFormatter.RFC_1123_DATE_TIME.format(now.plus(Duration.ofMinutes(50))
-                        .atZone(ZoneOffset.UTC))), "[{\"corporation_id\":1000043,\"loyalty_points\":500}]"));
+    private static String httpDate(Instant at) {
+        return DateTimeFormatter.RFC_1123_DATE_TIME.format(at.atZone(ZoneOffset.UTC));
+    }
 
+    @Test
+    void anAnswerIsAsOldAsEveSaysEvenWhenItHasNotChanged() {
+        Instant now = Instant.now();
+        replies.add(new Reply(200, Map.of("ETag", "\"a\"", "Last-Modified", httpDate(now.minus(Duration.ofMinutes(40))),
+                "Expires", httpDate(now.plus(Duration.ofMinutes(20)))),
+                "[{\"corporation_id\":1000043,\"loyalty_points\":500}]"));
+        replies.add(new Reply(304, Map.of("ETag", "\"a\"", "Last-Modified", httpDate(now.minus(Duration.ofMinutes(10))),
+                "Expires", httpDate(now.plus(Duration.ofMinutes(50)))), ""));
+
+        EsiHttpClient.Cached first = client.getCached("/characters/42/loyalty/points/", "token", Map.of());
         EsiHttpClient.Cached cached = client.getCached("/characters/42/loyalty/points/", "token", Map.of());
 
+        assertEquals(Duration.ofHours(1), first.age().plus(first.freshFor()));
+        assertTrue(first.age().compareTo(Duration.ofMinutes(39)) > 0, first.age().toString());
         assertEquals("[{\"corporation_id\":1000043,\"loyalty_points\":500}]", cached.body());
         assertTrue(Math.abs(cached.age().minus(Duration.ofMinutes(10)).toSeconds()) <= 5, cached.age().toString());
         assertTrue(Math.abs(cached.freshFor().minus(Duration.ofMinutes(50)).toSeconds()) <= 5,

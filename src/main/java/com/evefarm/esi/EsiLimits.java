@@ -1,7 +1,6 @@
 package com.evefarm.esi;
 
-import com.evefarm.util.Http;
-
+import java.net.http.HttpHeaders;
 import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
@@ -22,6 +21,7 @@ final class EsiLimits {
     private static final int LONGEST_DELAY_MILLIS = 1_000;
     private static final int SECONDS_AFTER_NO_ANSWER = 2;
     private static final int ATTEMPTS = 3;
+    private static final int FIRST_ERROR = 400;
     private static final int TOO_MANY_REQUESTS = 429;
     private static final String EVERYTHING = "";
 
@@ -65,12 +65,12 @@ final class EsiLimits {
     }
 
     void heard(HttpResponse<?> response) {
-        if (Http.isGood(response)) {
+        if (response.statusCode() < FIRST_ERROR) {
             answering = true;
         }
-        int errorsLeft = number(response, "X-Esi-Error-Limit-Remain").orElse(FEW_ERRORS_LEFT);
+        int errorsLeft = number(response.headers(), "X-Esi-Error-Limit-Remain").orElse(FEW_ERRORS_LEFT);
         if (errorsLeft < FEW_ERRORS_LEFT) {
-            number(response, "X-Esi-Error-Limit-Reset").filter(seconds -> seconds > 0).ifPresent(seconds ->
+            number(response.headers(), "X-Esi-Error-Limit-Reset").filter(seconds -> seconds > 0).ifPresent(seconds ->
                     close(EVERYTHING, seconds, "ESI accepts only " + errorsLeft + " more errors"));
         }
     }
@@ -78,7 +78,7 @@ final class EsiLimits {
     boolean mayAskAgain(HttpResponse<?> response, String route, boolean repeatable, int attempt) {
         return switch (response.statusCode()) {
             case 420 -> {
-                close(EVERYTHING, Math.max(1, number(response, "X-Esi-Error-Limit-Reset").orElse(1)),
+                close(EVERYTHING, Math.max(1, number(response.headers(), "X-Esi-Error-Limit-Reset").orElse(1)),
                         "ESI's error limit is reached (420)");
                 yield attempt < ATTEMPTS;
             }
@@ -88,7 +88,7 @@ final class EsiLimits {
                 yield attempt < ATTEMPTS;
             }
             case 502, 503, 504 -> {
-                int seconds = number(response, "Retry-After").orElse(SECONDS_AFTER_NO_ANSWER * attempt);
+                int seconds = number(response.headers(), "Retry-After").orElse(SECONDS_AFTER_NO_ANSWER * attempt);
                 boolean again = repeatable && answering && attempt < ATTEMPTS && seconds <= LONGEST_WAIT_SECONDS;
                 if (again) {
                     rest(Duration.ofSeconds(seconds));
@@ -126,8 +126,8 @@ final class EsiLimits {
                 .map(seconds -> Math.clamp(seconds, 1, LONGEST_PAUSE_SECONDS)).orElse(DEFAULT_PAUSE_SECONDS);
     }
 
-    static Optional<Integer> number(HttpResponse<?> response, String header) {
-        return response.headers().firstValue(header).flatMap(EsiLimits::number);
+    static Optional<Integer> number(HttpHeaders headers, String header) {
+        return headers.firstValue(header).flatMap(EsiLimits::number);
     }
 
     private static Optional<Integer> number(String text) {
