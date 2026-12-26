@@ -5,7 +5,6 @@ import com.evefarm.model.StarSystem;
 import com.evefarm.service.ChatLogs;
 import com.evefarm.service.IntelService;
 import com.evefarm.util.DateUtil;
-import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -188,9 +187,8 @@ final class StarMapIntelPane extends JPanel {
     }
 
     static String toolTip(IntelService.Report report) {
-        return "<html>" + Text.escapeHtml(report.channel()) + "  ·  " + DateUtil.formatEveHour(report.at())
-                + " EVE<br>" + Text.escapeHtml(report.sender()) + ": " + Text.escapeHtml(report.text())
-                + "</html>";
+        return report.channel() + "  ·  " + DateUtil.formatEveHour(report.at()) + " EVE\n" + report.sender() + ": "
+                + report.text();
     }
 
     private OptionalInt jumps(IntelService.Report report) {

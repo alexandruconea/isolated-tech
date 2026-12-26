@@ -32,7 +32,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -152,6 +155,31 @@ class PlanetaryPanelTest {
 
         assertTrue(texts().contains("Extractor stopped 1d ago"), texts()::toString);
         assertTrue(texts().stream().anyMatch(text -> text.startsWith("In 4d (")), texts()::toString);
+    }
+
+    private static String extractor(int hours) {
+        return """
+                {"pin_id": %d, "type_id": 2848, "install_time": "%s", "expiry_time": "%s", "extractor_details":
+                 {"cycle_time": 3600, "product_type_id": 2268, "qty_per_cycle": 1000, "head_radius": 0.02,
+                  "heads": [{"head_id": 0, "latitude": 1.0, "longitude": 2.0}]}}""".formatted(hours,
+                NOW.minus(1, ChronoUnit.DAYS), NOW.plus(hours, ChronoUnit.HOURS));
+    }
+
+    @Test
+    void theToolTipsOfAColonyAreOrdinaryText() throws Exception {
+        String layout = "{\"pins\": [" + IntStream.rangeClosed(1, 5).mapToObj(PlanetaryPanelTest::extractor)
+                .collect(Collectors.joining(",")) + "], \"routes\": [], \"links\": []}";
+        colonies.replaceForCharacter(PILOT, List.of(new PlanetColonyDao.Entry(1, 30_002_537L, "barren", "Uedama III",
+                4, NOW.minus(1, ChronoUnit.HOURS).toString(), layout)));
+
+        open();
+        until(() -> planets().size() == 1);
+
+        List<String> toolTips = all(panel, JLabel.class).stream().map(JLabel::getToolTipText).filter(Objects::nonNull)
+                .toList();
+        assertTrue(toolTips.contains("Extractor stops in 4h\nExtractor stops in 5h"), toolTips::toString);
+        assertTrue(toolTips.stream().anyMatch(tip -> tip.startsWith("EVE works a colony out only when you view it")),
+                toolTips::toString);
     }
 
     @Test

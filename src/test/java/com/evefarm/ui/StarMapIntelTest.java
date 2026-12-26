@@ -83,10 +83,11 @@ class StarMapIntelTest {
     }
 
     @Test
-    void theToolTipDoesNotReadTheMessageAsHtml() {
+    void theToolTipIsTheMessageAsItWasWritten() {
         String toolTip = StarMapIntelPane.toolTip(report(Duration.ZERO, "<b>Jita</b>", false, false, JITA));
 
-        assertTrue(toolTip.contains("&lt;b&gt;Jita&lt;/b&gt;"));
+        assertTrue(toolTip.startsWith("TEST.Intel  ·  "), toolTip);
+        assertTrue(toolTip.endsWith(" EVE\nScout: <b>Jita</b>"), toolTip);
     }
 
     @Test

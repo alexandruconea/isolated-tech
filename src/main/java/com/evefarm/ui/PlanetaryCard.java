@@ -129,9 +129,9 @@ final class PlanetaryCard {
         ordered.stream().limit(STATUS_LINES).forEach(problem -> lines.stack(problemLine(problem), BAR_GAP));
         if (ordered.size() > STATUS_LINES) {
             JLabel more = muted(new JLabel("and " + (ordered.size() - STATUS_LINES) + " more"));
-            more.setToolTipText("<html>" + ordered.stream().skip(STATUS_LINES)
-                    .map(problem -> Text.escapeHtml(PlanetReport.describe(problem, catalog, at)))
-                    .collect(Collectors.joining("<br>")) + "</html>");
+            more.setToolTipText(ordered.stream().skip(STATUS_LINES)
+                    .map(problem -> PlanetReport.describe(problem, catalog, at))
+                    .collect(Collectors.joining("\n")));
             lines.stack(more, BAR_GAP);
         }
         return lines;
@@ -234,9 +234,9 @@ final class PlanetaryCard {
                 : " · viewed " + DateUtil.span(Duration.between(colony.lastUpdate(), now)) + " ago";
         JLabel seen = muted(clipped(colony.characterName() + viewed));
         if (colony.lastUpdate() != null) {
-            seen.setToolTipText("<html>EVE works a colony out only when you view it in the game. This is what it "
-                    + "was on " + DateUtil.format(colony.lastUpdate())
-                    + ";<br>Isolated Tech calculates what has happened since.</html>");
+            seen.setToolTipText("EVE works a colony out only when you view it in the game. This is what it was on "
+                    + DateUtil.format(colony.lastUpdate())
+                    + ";\nIsolated Tech calculates what has happened since.");
         }
         double worth = snapshot.storages().stream()
                 .mapToDouble(storage -> value(storage.contents(), prices))
