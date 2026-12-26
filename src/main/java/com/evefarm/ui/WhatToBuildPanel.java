@@ -45,6 +45,8 @@ final class WhatToBuildPanel extends TabPanel {
     private static final String KEY = "whatToBuild";
     private static final String ALL_CATEGORIES = "All categories";
     private static final int SOLD_PER_DAY_READS = 200;
+    private static final String CHARACTERS_CHANGED =
+            "Your characters changed - click Rank Again to rank with the new ones.";
     private static final String[] SCOPES = {"Yours and your corporations'", "All in EVE"};
 
     private final AppContext appContext;
@@ -63,13 +65,14 @@ final class WhatToBuildPanel extends TabPanel {
     private final AtomicInteger generation = new AtomicInteger();
     private final AtomicInteger soldGeneration = new AtomicInteger();
     private final DataTablePanelSupport<Ranked> support;
-    private final Map<Boolean, List<Ranked>> computed = new HashMap<>();
+    private final Map<Boolean, List<Ranked>> computed = new ConcurrentHashMap<>();
     private final Map<Boolean, String> summaries = new HashMap<>();
     private final Map<Integer, Double> soldPerDay = new ConcurrentHashMap<>();
     private volatile boolean everything;
     private volatile Set<TechLevel> techLevels = EnumSet.allOf(TechLevel.class);
     private volatile String category;
     private boolean ranking;
+    private boolean charactersChanged;
     private boolean filling;
 
     WhatToBuildPanel(AppContext appContext, Supplier<IndustryService.Settings> calculatorSettings,
@@ -179,10 +182,11 @@ final class WhatToBuildPanel extends TabPanel {
 
     @Override
     void refreshCharacterFilter() {
+        charactersChanged = true;
         if (!computed.isEmpty() && !ranking) {
-            computed.clear();
-            status.setText("Your characters changed - click Rank Again to rank with the new ones.");
+            status.setText(CHARACTERS_CHANGED);
         }
+        computed.clear();
     }
 
     private void scopeChanged() {
@@ -244,6 +248,7 @@ final class WhatToBuildPanel extends TabPanel {
         IndustryService.Settings settings = calculatorSettings.get();
         boolean scope = everything;
         ranking = true;
+        charactersChanged = false;
         rankButton.setEnabled(false);
         scopeCombo.setEnabled(false);
         progress.setValue(0);
@@ -259,11 +264,15 @@ final class WhatToBuildPanel extends TabPanel {
                             progress.setString(done + " of " + total);
                         })),
                 rows -> {
+                    finish();
+                    if (charactersChanged) {
+                        status.setText(CHARACTERS_CHANGED);
+                        return;
+                    }
                     computed.put(scope, rows);
                     summaries.put(scope, summary(rows.size(), scope, settings,
                             characterName(settings.characterId())));
                     fillCategories();
-                    finish();
                     showRanking();
                 }, "the blueprint ranking", failure -> {
                     finish();
