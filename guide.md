@@ -855,7 +855,7 @@ Before replacing anything, Isolated Tech makes a backup of the target files and 
 - Isolated Tech backs up your data automatically once a day. It keeps the last 7 days and one backup per month for a year, in `%USERPROFILE%\.evefarm\backups` (`~/.evefarm/backups` on Linux).
 - **Options > Settings... > Extra backup copy folder** copies every automatic backup to a second folder too.
 - **Options > Backup Data...** saves a backup wherever you like.
-- **Options > Restore Data...** restores a backup. Isolated Tech checks the file first, then puts it in place the next time it starts. Your current data is saved beside it before it's replaced, so you can go back.
+- **Options > Restore Data...** restores a backup. Isolated Tech checks the file first, then puts it in place the next time it starts. Your current data is saved beside it before it's replaced, so you can go back. If the backup can't be put in place or can't be opened, Isolated Tech keeps the data you had and tells you.
 - Before installing an app update, Isolated Tech also backs up your data. It keeps the backups of the last 3 updates.
 - Every backup also keeps EVE's Gamelogs from the folder set in **Options > Settings... > Gamelogs folder**, compressed. They are the history of your fights and officers, and Isolated Tech reads them again when it learns to read more from them. **Restore Data...** puts them back in the Gamelogs folder of the computer you restore to, creating it if EVE hasn't run there yet, and says how many it put back. A Gamelog that is already there is kept when it holds more than the one in the backup.
 

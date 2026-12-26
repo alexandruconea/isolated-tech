@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 
@@ -117,6 +118,90 @@ class BackupRestoreServiceTest {
         assertEquals("previous", Files.readString(live));
         assertEquals("previous wal", Files.readString(directory.resolve("evefarm.db-wal")));
         assertFalse(Files.exists(directory.resolve("evefarm.db-shm")));
+    }
+
+    @Test
+    void thePreviousDatabaseIsNotPutBackBesideAJournalThatCannotBeRemoved(@TempDir Path directory) throws Exception {
+        Path previous = Files.writeString(directory.resolve("evefarm-before-restore.db"), "previous");
+        Path live = Files.writeString(directory.resolve("evefarm.db"), "broken restore");
+        Files.createDirectories(directory.resolve("evefarm.db-wal").resolve("in-the-way"));
+
+        assertThrows(IOException.class, () -> BackupRestoreService.putBack(previous, live));
+
+        assertEquals("broken restore", Files.readString(live));
+    }
+
+    @Test
+    void aRestoreKeepsACompleteCopyOfTheDataItReplaces(@TempDir Path directory) throws Exception {
+        Path live = directory.resolve("evefarm.db");
+        Path pending = directory.resolve("pending-restore.db");
+        Path stopped = Files.createDirectories(directory.resolve("stopped")).resolve("evefarm.db");
+        Database unfinished = databaseWithTheme(stopped, "before");
+        Files.copy(stopped, live);
+        Files.copy(stopped.resolveSibling("evefarm.db-wal"), directory.resolve("evefarm.db-wal"));
+        unfinished.close();
+        databaseWithTheme(pending, "restored").close();
+
+        BackupRestoreService.Restore restore = BackupRestoreService.applyRestore(pending, live);
+
+        assertFalse(restore.failed());
+        assertFalse(Files.exists(pending));
+        assertFalse(Files.exists(directory.resolve("evefarm.db-wal")), "the journal of the replaced data is gone");
+        assertEquals("restored", theme(live));
+        assertEquals("before", theme(restore.previous().orElseThrow()));
+    }
+
+    @Test
+    void aBackupIsNotPutBesideAJournalThatCannotBeRemoved(@TempDir Path directory) throws Exception {
+        Path live = Files.writeString(directory.resolve("evefarm.db"), "before");
+        Path pending = Files.writeString(directory.resolve("pending-restore.db"), "restored");
+        Files.createDirectories(directory.resolve("evefarm.db-wal").resolve("in-the-way"));
+
+        BackupRestoreService.Restore restore = BackupRestoreService.applyRestore(pending, live);
+
+        assertEquals("before", Files.readString(live));
+        assertEquals(new BackupRestoreService.Restore(Optional.empty(), true), restore);
+        assertFalse(Files.exists(pending), "a backup that can't be put in place isn't tried again at every start");
+    }
+
+    @Test
+    void aRestoreThatStopsHalfwayPutsTheJournalOfTheDataBack(@TempDir Path directory) throws Exception {
+        Path live = Files.writeString(directory.resolve("evefarm.db"), "before");
+        Path pending = Files.writeString(directory.resolve("pending-restore.db"), "restored");
+        Files.writeString(directory.resolve("evefarm.db-wal"), "the last changes");
+        Files.createDirectories(directory.resolve("evefarm.db-shm").resolve("in-the-way"));
+
+        assertTrue(BackupRestoreService.applyRestore(pending, live).failed());
+
+        assertEquals("before", Files.readString(live));
+        assertEquals("the last changes", Files.readString(directory.resolve("evefarm.db-wal")));
+    }
+
+    @Test
+    void withoutABackupWaitingTheDataIsLeftAlone(@TempDir Path directory) throws Exception {
+        Path live = Files.writeString(directory.resolve("evefarm.db"), "before");
+        Files.writeString(directory.resolve("evefarm.db-wal"), "the last changes");
+
+        assertEquals(new BackupRestoreService.Restore(Optional.empty(), false),
+                BackupRestoreService.applyRestore(directory.resolve("pending-restore.db"), live));
+
+        assertEquals(Set.of("evefarm.db", "evefarm.db-wal"), Set.of(directory.toFile().list()));
+    }
+
+    private static Database databaseWithTheme(Path file, String theme) {
+        Database database = new Database(file.toString());
+        MigrationRunner.run(database);
+        new SettingsDao(database).set(SettingsDao.LAF_THEME, theme);
+        return database;
+    }
+
+    private static String theme(Path file) {
+        Database database = new Database(file.toString());
+        try {
+            return new SettingsDao(database).getOrDefault(SettingsDao.LAF_THEME, "");
+        } finally {
+            database.close();
+        }
     }
 
     @Test

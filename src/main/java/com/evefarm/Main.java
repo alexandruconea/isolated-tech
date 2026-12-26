@@ -31,7 +31,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -102,25 +101,35 @@ public final class Main {
         }
     }
 
+    private static Optional<String> restoreProblem(boolean failed, boolean undone) {
+        if (failed) {
+            return Optional.of("The backup couldn't be put in place, so Isolated Tech kept the data you had.\n"
+                    + "You can try again with Options > Restore Data.");
+        }
+        return undone
+                ? Optional.of("The backup you restored couldn't be opened, so Isolated Tech put your previous data back.")
+                : Optional.empty();
+    }
+
     private static void startApp(SingleInstance instance) throws IOException {
-        Optional<Path> databaseBeforeRestore = BackupRestoreService.applyPendingRestoreIfAny();
+        BackupRestoreService.Restore restore = BackupRestoreService.applyPendingRestoreIfAny();
 
         OpenedData data;
         boolean restoreUndone = false;
         try {
             data = openData();
         } catch (RuntimeException e) {
-            if (databaseBeforeRestore.isEmpty()) {
+            if (restore.previous().isEmpty()) {
                 throw e;
             }
             LOG.log(Level.SEVERE, "The restored database couldn't be opened", e);
-            BackupRestoreService.undoRestore(databaseBeforeRestore.get());
+            BackupRestoreService.undoRestore(restore.previous().get());
             data = openData();
             restoreUndone = true;
         }
         Database database = data.database();
         AppContext appContext = data.appContext();
-        boolean showRestoreUndone = restoreUndone;
+        Optional<String> restoreProblem = restoreProblem(restore.failed(), restoreUndone);
 
         installLookAndFeel(appContext.settingsDao.getOrDefault(SettingsDao.LAF_THEME, SettingsDao.DEFAULT_LAF_THEME));
         if (appContext.tokenDao.hasTokens()) {
@@ -137,12 +146,9 @@ public final class Main {
             warnIfTokensUnprotected();
             MainFrame frame = new MainFrame(appContext);
             frame.setVisible(true);
-            if (showRestoreUndone) {
-                JOptionPane.showMessageDialog(frame,
-                        "The backup you restored couldn't be opened, so Isolated Tech put your previous data back.\n\n"
-                                + "Details are in the log folder:\n" + AppPaths.appDataDir().resolve("logs"),
-                        "Restore Data", JOptionPane.WARNING_MESSAGE);
-            }
+            restoreProblem.ifPresent(problem -> JOptionPane.showMessageDialog(frame,
+                    problem + "\n\nDetails are in the log folder:\n" + AppPaths.appDataDir().resolve("logs"),
+                    "Restore Data", JOptionPane.WARNING_MESSAGE));
             if (instance != null) {
                 instance.onShowRequested(() -> SwingUtilities.invokeLater(frame::bringToFront));
             }
