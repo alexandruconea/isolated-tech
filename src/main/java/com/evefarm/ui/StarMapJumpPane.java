@@ -28,8 +28,6 @@ import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -115,8 +113,7 @@ final class StarMapJumpPane extends JPanel {
         fromField.addActionListener(e -> typed());
         toField.addActionListener(e -> typed());
         throughField.addActionListener(e -> stopTyped());
-        copyButton.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(asText()), null));
+        copyButton.addActionListener(e -> ClipboardText.copy(this, asText()));
     }
 
     private void buildUi() {

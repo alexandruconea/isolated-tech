@@ -42,7 +42,6 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -708,9 +707,9 @@ public final class SkillsPanel extends TabPanel {
     }
 
     private void exportText() {
-        String text = SkillPlanText.export(entries, catalog);
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
-        flashHint("Copied " + entries.size() + " skill level(s) as text, one per line.");
+        if (ClipboardText.copy(this, SkillPlanText.export(entries, catalog))) {
+            flashHint("Copied " + entries.size() + " skill level(s) as text, one per line.");
+        }
     }
 
     private void flashHint(String text) {

@@ -53,8 +53,6 @@ import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Insets;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -1080,8 +1078,7 @@ public final class StarMapPanel extends TabPanel {
         item(menu, "Jump Through Here", () -> newJumps(() -> jumps.goThrough(clicked)))
                 .setEnabled(jumps.canGoThrough(clicked));
         menu.addSeparator();
-        item(menu, "Copy Name", () -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(clicked.name()), null));
+        item(menu, "Copy Name", () -> ClipboardText.copy(this, clicked.name()));
         item(menu, "Open on zKillboard", () -> openZkillboard(system));
         item(menu, "Open on Dotlan", () -> openDotlan(system));
         return menu;

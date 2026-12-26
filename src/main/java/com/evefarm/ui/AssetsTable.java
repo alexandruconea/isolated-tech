@@ -13,8 +13,6 @@ import javax.swing.JPopupMenu;
 import javax.swing.table.TableCellRenderer;
 import java.awt.Component;
 import java.awt.Graphics;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -66,8 +64,7 @@ final class AssetsTable extends CardTable {
         int row = rowAtPoint(e.getPoint());
         if (e.isPopupTrigger() && isHead(row)) {
             JMenuItem copy = new JMenuItem("Copy Location");
-            copy.addActionListener(a -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(place(row).name()), null));
+            copy.addActionListener(a -> ClipboardText.copy(this, place(row).name()));
             JPopupMenu menu = new JPopupMenu();
             menu.add(copy);
             menu.show(this, e.getX(), e.getY());

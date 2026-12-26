@@ -89,7 +89,7 @@ final class RefiningNeedsTab extends JPanel {
         });
         JButton copy = new JButton("Copy for Multibuy", Icons.CLIPBOARD);
         copy.setToolTipText("Copy the list, to paste it into Multibuy in EVE");
-        copy.addActionListener(e -> PasteBox.copy(model.rows().stream()
+        copy.addActionListener(e -> ClipboardText.copy(this, model.rows().stream()
                 .map(purchase -> purchase.name() + "\t" + purchase.units()).collect(Collectors.joining("\n"))));
 
         JPanel buying = RefiningParts.titled("Buy", table, note, buyMaterials, copy);

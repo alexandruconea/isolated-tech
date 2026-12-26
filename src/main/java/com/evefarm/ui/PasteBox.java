@@ -14,8 +14,8 @@ import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Insets;
 import java.awt.Toolkit;
+import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
-import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.IOException;
 import java.util.List;
@@ -63,7 +63,7 @@ final class PasteBox extends JPanel {
 
         JButton paste = new JButton("Paste", Icons.CLIPBOARD);
         paste.setToolTipText("Replace the list with what you copied, from an inventory window in EVE or from anywhere");
-        paste.addActionListener(e -> paste());
+        paste.addActionListener(e -> paste(Toolkit.getDefaultToolkit().getSystemClipboard()));
         JButton clear = new JButton("Clear", Icons.CLEAR);
         clear.setToolTipText("Empty the list");
         clear.addActionListener(e -> area.setText(""));
@@ -108,20 +108,22 @@ final class PasteBox extends JPanel {
                 : " and " + (names.size() - UNKNOWN_SHOWN) + " more");
     }
 
-    static void copy(String text) {
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
-    }
-
-    private void paste() {
+    void paste(Clipboard clipboard) {
         try {
-            if (Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor) instanceof String text) {
+            if (clipboard.getData(DataFlavor.stringFlavor) instanceof String text) {
                 setText(text);
             }
         } catch (UnsupportedFlavorException e) {
-            unknown.setText("What you copied isn't text.");
-            unknown.setVisible(true);
+            warn("What you copied isn't text.");
         } catch (IOException | IllegalStateException e) {
             LOG.log(Level.WARNING, "Couldn't read the clipboard", e);
+            warn("Couldn't read what you copied. Try again.");
         }
+    }
+
+    private void warn(String problem) {
+        unknown.setText(problem);
+        unknown.setToolTipText(null);
+        unknown.setVisible(true);
     }
 }

@@ -107,7 +107,7 @@ final class RefiningPileTab extends JPanel {
         });
         JButton copy = new JButton("Copy", Icons.CLIPBOARD);
         copy.setToolTipText("Copy the materials and their amounts");
-        copy.addActionListener(e -> PasteBox.copy(materialsModel.rows().stream()
+        copy.addActionListener(e -> ClipboardText.copy(this, materialsModel.rows().stream()
                 .map(row -> row.name() + "\t" + row.amount()).collect(Collectors.joining("\n"))));
 
         JPanel materials = RefiningParts.titled("You get", materialsTable, volume, onlyWorthIt, copy);

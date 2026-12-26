@@ -16,8 +16,6 @@ import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -247,9 +245,8 @@ final class StarMapStations extends JPanel {
         return new TileLine(icons.liveImage(image, ItemIconService.RENDER_SIZE), name, detail);
     }
 
-    private static JMenuItem copy(String name) {
-        return item("Copy Name", () -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(name), null));
+    private JMenuItem copy(String name) {
+        return item("Copy Name", () -> ClipboardText.copy(this, name));
     }
 
     private static JMenuItem item(String text, Runnable action) {

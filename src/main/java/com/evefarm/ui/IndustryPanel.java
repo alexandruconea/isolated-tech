@@ -55,8 +55,6 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.LayoutManager;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.time.Instant;
@@ -847,8 +845,9 @@ public final class IndustryPanel extends TabPanel {
             hint("Nothing left to buy - your stock covers the whole shopping list.");
             return;
         }
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text.toString()), null);
-        hint("Copied " + items(copied) + " of the shopping list - paste them into Multibuy in EVE.");
+        if (ClipboardText.copy(this, text.toString())) {
+            hint("Copied " + items(copied) + " of the shopping list - paste them into Multibuy in EVE.");
+        }
     }
 
     private static String items(long count) {
