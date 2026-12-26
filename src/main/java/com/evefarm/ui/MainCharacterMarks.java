@@ -39,10 +39,6 @@ final class MainCharacterMarks {
                 .findFirst().orElse(null);
     }
 
-    static void fill(JComboBox<String> combo, List<EveCharacter> characters, String keepSelected) {
-        fill(combo, List.of(), characters, keepSelected);
-    }
-
     static void fill(JComboBox<String> combo, List<String> before, List<EveCharacter> characters,
                      String keepSelected) {
         DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();

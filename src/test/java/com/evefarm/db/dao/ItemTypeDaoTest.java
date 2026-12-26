@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -50,6 +51,12 @@ class ItemTypeDaoTest {
         assertEquals(Set.of("large shield booster ii", "estamel's modified 350mm railgun"), found.keySet());
         assertEquals(1, found.get("large shield booster ii").typeId());
         assertEquals(Map.of(), dao.findByNames(List.of()));
+    }
+
+    @Test
+    void everythingIsListed() {
+        assertEquals(Set.of(1, 2, 3, 4), dao.listAll().stream().map(ItemType::typeId).collect(Collectors.toSet()));
+        assertEquals(3, dao.listAll().stream().filter(ItemType::officer).count());
     }
 
     @Test

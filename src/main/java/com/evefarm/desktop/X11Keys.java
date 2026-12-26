@@ -1,5 +1,6 @@
 package com.evefarm.desktop;
 
+import com.evefarm.util.Threads;
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
@@ -58,9 +59,7 @@ final class X11Keys implements GlobalKeys {
 
     static GlobalKeys listen(List<KeyStroke> keys, Consumer<KeyStroke> pressed, Consumer<KeyStroke> refused) {
         X11Keys listening = new X11Keys(keys, pressed, refused);
-        Thread thread = new Thread(listening::run, "global-keys");
-        thread.setDaemon(true);
-        thread.start();
+        Threads.start("global-keys", listening::run);
         return listening;
     }
 

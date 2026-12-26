@@ -64,6 +64,7 @@ final class StarMapView extends JComponent {
     }
 
     static final int PORTRAIT = 26;
+    private static final double HOSTILE_RING = 7;
     static final double CLOSE_UP = 52;
     private static final int FRAME_MILLIS = 8;
     private static final double LONGEST_STEP_MILLIS = 40;
@@ -95,6 +96,7 @@ final class StarMapView extends JComponent {
     private Shortcuts shortcuts = Shortcuts.NONE;
     private BitSet inRange;
     private Map<Integer, List<Pilot>> pilots = Map.of();
+    private Map<Integer, Double> hostiles = Map.of();
     private int selected = -1;
     private int hovered = -1;
     private boolean emptyClicked;
@@ -193,6 +195,7 @@ final class StarMapView extends JComponent {
             shortcuts = Shortcuts.NONE;
             inRange = null;
             pilots = Map.of();
+            hostiles = Map.of();
             camera.world(map.width(), map.height());
         }
         look = newLook;
@@ -240,6 +243,13 @@ final class StarMapView extends JComponent {
     void showPilots(Map<Integer, List<Pilot>> newPilots) {
         pilots = newPilots;
         refresh();
+    }
+
+    void showHostiles(Map<Integer, Double> newHostiles) {
+        if (!newHostiles.equals(hostiles)) {
+            hostiles = newHostiles;
+            repaint();
+        }
     }
 
     StarMapCamera.Spot destination() {
@@ -373,6 +383,7 @@ final class StarMapView extends JComponent {
             }
             paintPicture(g);
             FlatUIUtils.setRenderingHints(g);
+            hostiles.forEach((system, strength) -> paintHostile(g, system, strength));
             ring(g, selected, StarMapPainter.SELECTED_RING, look.colors().foreground());
             ring(g, hovered, 3, look.colors().accent());
             pilots.forEach((system, here) -> paintPilots(g, system, here));
@@ -462,6 +473,17 @@ final class StarMapView extends JComponent {
         g.setColor(color);
         g.setStroke(new BasicStroke(2));
         g.draw(new Ellipse2D.Double(x(system) - radius, y(system) - radius, 2 * radius, 2 * radius));
+    }
+
+    private void paintHostile(Graphics2D g, int system, double strength) {
+        double radius = radius(system) + HOSTILE_RING;
+        Ellipse2D circle = new Ellipse2D.Double(x(system) - radius, y(system) - radius, 2 * radius, 2 * radius);
+        Color danger = look.colors().danger();
+        g.setColor(UiColors.withAlpha(danger, (int) (70 * strength)));
+        g.fill(circle);
+        g.setColor(UiColors.withAlpha(danger, (int) (90 + 165 * strength)));
+        g.setStroke(new BasicStroke(2.5f));
+        g.draw(circle);
     }
 
     private void paintPilots(Graphics2D g, int system, List<Pilot> here) {

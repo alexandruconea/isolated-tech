@@ -189,6 +189,7 @@ public final class AbyssPanel extends TabPanel {
 
     @Override
     public void onShown() {
+        voicePanel.reload();
         support.reload();
     }
 

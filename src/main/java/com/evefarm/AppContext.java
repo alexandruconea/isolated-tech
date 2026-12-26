@@ -7,9 +7,14 @@ import com.evefarm.db.dao.AcceleratorDao;
 import com.evefarm.db.dao.AgentDao;
 import com.evefarm.db.dao.AssetDao;
 import com.evefarm.db.dao.BlueprintDao;
+import com.evefarm.db.dao.CharacterCloneDao;
 import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.CharacterSkillDao;
 import com.evefarm.db.dao.ContractDao;
+import com.evefarm.db.dao.CorporationDao;
+import com.evefarm.db.dao.CorporationIndustryDao;
+import com.evefarm.db.dao.CorporationMarketDao;
+import com.evefarm.db.dao.CorporationSnapshotDao;
 import com.evefarm.db.dao.DailyVolumeDao;
 import com.evefarm.db.dao.EncounterDao;
 import com.evefarm.db.dao.EntityNameCacheDao;
@@ -23,13 +28,17 @@ import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.db.dao.LoyaltyPointDao;
 import com.evefarm.db.dao.LpPurchaseDao;
 import com.evefarm.db.dao.MarketOrderDao;
+import com.evefarm.db.dao.MarketQuoteDao;
 import com.evefarm.db.dao.MiningLedgerDao;
 import com.evefarm.db.dao.NotificationDao;
 import com.evefarm.db.dao.NpcTypeDao;
 import com.evefarm.db.dao.OfficerDao;
 import com.evefarm.db.dao.OrderCompetitionDao;
 import com.evefarm.db.dao.OreDao;
+import com.evefarm.db.dao.PlanetCatalogDao;
+import com.evefarm.db.dao.PlanetColonyDao;
 import com.evefarm.db.dao.PriceCacheDao;
+import com.evefarm.db.dao.PriceHistoryDao;
 import com.evefarm.db.dao.SavedFilterDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.SkillCatalogDao;
@@ -49,6 +58,7 @@ import com.evefarm.esi.AssetsApi;
 import com.evefarm.esi.AutopilotApi;
 import com.evefarm.esi.ClonesApi;
 import com.evefarm.esi.ContractsApi;
+import com.evefarm.esi.CorporationApi;
 import com.evefarm.esi.EsiHttpClient;
 import com.evefarm.esi.FuzzworkApi;
 import com.evefarm.esi.IndustryApi;
@@ -57,17 +67,20 @@ import com.evefarm.esi.JaniceApi;
 import com.evefarm.esi.LocationApi;
 import com.evefarm.esi.LoyaltyApi;
 import com.evefarm.esi.MarketsApi;
+import com.evefarm.esi.PlanetsApi;
 import com.evefarm.esi.ScoutApi;
 import com.evefarm.esi.SkillCatalogApi;
 import com.evefarm.esi.SkillsApi;
 import com.evefarm.esi.StandingsApi;
 import com.evefarm.esi.StarMapApi;
+import com.evefarm.esi.StaticData;
 import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.WalletApi;
 import com.evefarm.service.AbyssLootService;
 import com.evefarm.service.AbyssTrackerService;
 import com.evefarm.service.AgentImportService;
 import com.evefarm.service.AggroWatchService;
+import com.evefarm.service.AlertService;
 import com.evefarm.service.AssetService;
 import com.evefarm.service.AutopilotService;
 import com.evefarm.service.BackupRestoreService;
@@ -76,15 +89,23 @@ import com.evefarm.service.BlueprintService;
 import com.evefarm.service.BuildRankingService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterService;
+import com.evefarm.service.CloneService;
 import com.evefarm.service.ContractService;
+import com.evefarm.service.CorporationService;
+import com.evefarm.service.CorporationTracker;
 import com.evefarm.service.EntityNameCacheService;
 import com.evefarm.service.EveSettingsService;
+import com.evefarm.service.ForecastSettings;
+import com.evefarm.service.GasReactionService;
+import com.evefarm.service.IncomeSources;
 import com.evefarm.service.IndustryCatalogService;
 import com.evefarm.service.IndustryJobService;
 import com.evefarm.service.IndustryMarketService;
 import com.evefarm.service.IndustryService;
+import com.evefarm.service.IntelService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.JournalService;
+import com.evefarm.service.JumpCounter;
 import com.evefarm.service.JumpService;
 import com.evefarm.service.KillService;
 import com.evefarm.service.KillsReportService;
@@ -93,8 +114,11 @@ import com.evefarm.service.LoyaltyPointService;
 import com.evefarm.service.LpOfferDepthService;
 import com.evefarm.service.LpOfferPricingService;
 import com.evefarm.service.LpPurchaseService;
+import com.evefarm.service.LpTargetSettings;
 import com.evefarm.service.MarketHistoryService;
 import com.evefarm.service.MarketOrderService;
+import com.evefarm.service.MarketPriceService;
+import com.evefarm.service.MarketQuoteService;
 import com.evefarm.service.MarketWatchService;
 import com.evefarm.service.MiningService;
 import com.evefarm.service.NotificationService;
@@ -102,7 +126,13 @@ import com.evefarm.service.NpcCatalogService;
 import com.evefarm.service.OfficerService;
 import com.evefarm.service.OreCatalogService;
 import com.evefarm.service.PlaceNameService;
+import com.evefarm.service.PlanetCatalogService;
+import com.evefarm.service.PlanetPlanService;
+import com.evefarm.service.PlanetaryService;
+import com.evefarm.service.PriceHistoryService;
+import com.evefarm.service.PriceListService;
 import com.evefarm.service.PriceService;
+import com.evefarm.service.RefiningService;
 import com.evefarm.service.SchedulerService;
 import com.evefarm.service.SellingFeesService;
 import com.evefarm.service.SkillCatalogService;
@@ -111,15 +141,6 @@ import com.evefarm.service.StandingService;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapService;
 import com.evefarm.service.TrackerCombinationService;
-import com.evefarm.service.CorporationService;
-import com.evefarm.service.CorporationTracker;
-import com.evefarm.esi.CorporationApi;
-import com.evefarm.db.dao.CorporationDao;
-import com.evefarm.db.dao.CorporationIndustryDao;
-import com.evefarm.db.dao.CorporationMarketDao;
-import com.evefarm.db.dao.CorporationSnapshotDao;
-import com.evefarm.service.IncomeSources;
-import com.evefarm.service.ForecastSettings;
 import com.evefarm.service.TrackerSnapshotService;
 import com.evefarm.service.TradeHubService;
 import com.evefarm.service.TransactionService;
@@ -173,9 +194,18 @@ public final class AppContext {
     public final ContractService contractService;
     public final IndustryJobService industryJobService;
     public final BlueprintService blueprintService;
+    public final OreCatalogService oreCatalogService;
     public final MiningService miningService;
+    public final MarketPriceService marketPriceService;
+    public final PriceHistoryService priceHistoryService;
+    public final PriceListService priceListService;
+    public final RefiningService refiningService;
+    public final GasReactionService gasReactionService;
+    public final PlanetaryService planetaryService;
+    public final PlanetPlanService planetPlanService;
     public final StandingService standingService;
     public final SkillCatalogService skillCatalogService;
+    public final CloneService cloneService;
     public final SkillService skillService;
     public final SellingFeesService sellingFeesService;
     public final IndustryCatalogService industryCatalogService;
@@ -192,11 +222,14 @@ public final class AppContext {
     public final AbyssTrackerService abyssTrackerService;
     public final AggroWatchService aggroWatchService;
     public final VoiceService voiceService;
+    public final IntelService intelService;
+    public final AlertService alertService;
     public final LpOfferPricingService lpOfferPricingService;
     public final LpOfferDepthService lpOfferDepthService;
     public final MarketHistoryService marketHistoryService;
     public final TradeHubService tradeHubService;
     public final LpPurchaseService lpPurchaseService;
+    public final LpTargetSettings lpTargetSettings;
     public final ItemIconService itemIconService;
     public final StarMapService starMapService;
     public final StarMapLiveService starMapLiveService;
@@ -218,6 +251,7 @@ public final class AppContext {
 
     public AppContext(Database database) {
         this.settingsDao = new SettingsDao(database);
+        this.lpTargetSettings = new LpTargetSettings(settingsDao);
         this.characterDao = new CharacterDao(database);
         this.tokenDao = new TokenDao(database);
         TypeCacheDao typeCacheDao = new TypeCacheDao(database);
@@ -256,6 +290,7 @@ public final class AppContext {
         UniverseApi universeApi = new UniverseApi(esiHttpClient);
         LoyaltyApi loyaltyApi = new LoyaltyApi(esiHttpClient);
         FuzzworkApi fuzzworkApi = new FuzzworkApi();
+        StaticData staticData = new StaticData(fuzzworkApi);
         JaniceApi janiceApi = new JaniceApi();
         LocationApi locationApi = new LocationApi(esiHttpClient);
 
@@ -271,29 +306,33 @@ public final class AppContext {
         this.loyaltyPointService = new LoyaltyPointService(authService, loyaltyApi, entityNameCacheService,
                 entityNameCacheDao, loyaltyPointDao);
         ItemTypeDao itemTypeDao = new ItemTypeDao(database);
-        this.npcCatalogService = new NpcCatalogService(fuzzworkApi, new NpcTypeDao(database), itemTypeDao,
+        this.npcCatalogService = new NpcCatalogService(staticData, new NpcTypeDao(database), itemTypeDao,
                 settingsDao, killDao);
         this.killService = new KillService(settingsDao, characterDao, killDao, encounterDao, npcCatalogService);
         this.beltKillMilestoneService = new BeltKillMilestoneService(killDao, settingsDao, npcCatalogService);
         this.officerService = new OfficerService(encounterDao, officerDao, walletJournalDao, itemTypeDao,
                 npcCatalogService, priceService, universeApi);
         this.killsReportService = new KillsReportService();
-        this.agentImportService = new AgentImportService(fuzzworkApi, agentDao, settingsDao);
+        this.agentImportService = new AgentImportService(staticData, agentDao, settingsDao);
         this.abyssLootService = new AbyssLootService(itemTypeDao, priceService, abyssalRunDao);
         this.abyssTrackerService = new AbyssTrackerService(authService, locationApi, typeNameCacheService,
                 abyssLootService, abyssalRunDao);
         this.aggroWatchService = new AggroWatchService(killService, characterDao);
         this.voiceService = new VoiceService();
         this.marketHistoryService = new MarketHistoryService(marketsApi, new DailyVolumeDao(database));
-        this.tradeHubService = new TradeHubService(marketsApi, marketHistoryService, universeApi);
+        this.starMapService = new StarMapService(staticData, new StarMapDao(database), settingsDao);
+        JumpCounter jumpCounter = new JumpCounter(starMapService::savedOrDownloaded);
+        this.tradeHubService = new TradeHubService(marketsApi, marketHistoryService, jumpCounter);
         SkillCatalogApi skillCatalogApi = new SkillCatalogApi(esiHttpClient);
-        this.industryCatalogService = new IndustryCatalogService(fuzzworkApi, skillCatalogApi,
+        this.industryCatalogService = new IndustryCatalogService(staticData, skillCatalogApi,
                 new IndustryCatalogDao(database), settingsDao);
         this.lpOfferPricingService = new LpOfferPricingService(loyaltyApi, fuzzworkApi, industryCatalogService,
                 typeNameCacheService, priceService, marketHistoryService);
-        this.lpOfferDepthService = new LpOfferDepthService(marketsApi, universeApi);
+        this.lpOfferDepthService = new LpOfferDepthService(marketsApi, jumpCounter);
         this.itemIconService = new ItemIconService(AppPaths.iconCacheDir());
-        this.starMapService = new StarMapService(fuzzworkApi, new StarMapDao(database), settingsDao);
+        this.intelService = new IntelService(killService, characterDao, settingsDao, starMapService,
+                industryCatalogService, abyssalRunDao);
+        this.alertService = new AlertService(aggroWatchService, settingsDao, voiceService, intelService);
         this.starMapLiveService = new StarMapLiveService(new StarMapApi(esiHttpClient), entityNameCacheService);
         this.wormholeService = new WormholeService(new ScoutApi());
         CharacterSkillDao characterSkillDao = new CharacterSkillDao(database);
@@ -303,7 +342,7 @@ public final class AppContext {
         this.autopilotService = new AutopilotService(authService, characterDao, new AutopilotApi(esiHttpClient));
         this.trackerSnapshotService = new TrackerSnapshotService(authService, walletApi, clonesApi, marketsApi,
                 contractsApi, industryApi, skillsApi, loyaltyPointService, priceService, assetDao,
-                snapshotDao, skillPointFilterDao, settingsDao, industryCatalogService);
+                snapshotDao, skillPointFilterDao, settingsDao, lpTargetSettings, industryCatalogService);
         this.journalService = new JournalService(authService, walletApi, entityNameCacheService, walletJournalDao);
         this.marketWatchService = new MarketWatchService(authService, marketsApi, new OrderCompetitionDao(database),
                 marketOrderDao);
@@ -317,26 +356,37 @@ public final class AppContext {
                 locationNameCacheService, industryJobDao);
         this.blueprintService = new BlueprintService(authService, characterDao, industryApi, typeNameCacheService,
                 new BlueprintDao(database));
+        this.oreCatalogService = new OreCatalogService(staticData, new OreDao(database), settingsDao);
         this.miningService = new MiningService(authService, characterDao, industryApi, typeNameCacheService,
-                locationNameCacheService, new MiningLedgerDao(database),
-                new OreCatalogService(fuzzworkApi, new OreDao(database), settingsDao), priceService);
+                locationNameCacheService, new MiningLedgerDao(database), oreCatalogService, priceService);
+        this.priceHistoryService = new PriceHistoryService(marketsApi, new PriceHistoryDao(database));
+        this.marketPriceService = new MarketPriceService(
+                new MarketQuoteService(fuzzworkApi, new MarketQuoteDao(database)), priceHistoryService);
+        CharacterCloneDao characterCloneDao = new CharacterCloneDao(database);
+        this.refiningService = new RefiningService(settingsDao, characterService, characterSkillDao,
+                characterCloneDao);
         this.standingService = new StandingService(authService, characterDao, new StandingsApi(esiHttpClient),
                 entityNameCacheService, new StandingDao(database));
         AcceleratorDao acceleratorDao = new AcceleratorDao(database);
         this.skillCatalogService = new SkillCatalogService(skillCatalogApi,
                 new SkillCatalogDao(database), new ImplantBonusDao(database), acceleratorDao, settingsDao);
+        this.cloneService = new CloneService(clonesApi, characterCloneDao, characterSkillDao,
+                skillCatalogService, skillCatalogApi, locationNameCacheService, locationCacheDao,
+                typeNameCacheService, priceService);
         this.skillService = new SkillService(authService, characterDao, skillsApi, clonesApi, skillCatalogService,
-                characterSkillDao, new SkillPlanDao(database), acceleratorDao);
+                characterSkillDao, new SkillPlanDao(database), acceleratorDao, cloneService);
         this.sellingFeesService = new SellingFeesService(characterService, skillService, standingService);
-        this.industryService = new IndustryService(industryCatalogService,
-                new IndustryMarketService(new IndustryIndexApi(esiHttpClient), marketsApi), priceService, skillService,
-                assetService, sellingFeesService);
+        IndustryMarketService industryMarketService =
+                new IndustryMarketService(new IndustryIndexApi(esiHttpClient), marketsApi);
+        this.industryService = new IndustryService(industryCatalogService, industryMarketService, priceService,
+                skillService, assetService, sellingFeesService);
+        this.gasReactionService = new GasReactionService(industryCatalogService, industryMarketService, settingsDao);
         this.valueSummaryService = new ValueSummaryService(snapshotDao, assetDao, characterService,
-                walletJournalDao, loyaltyPointDao, npcCatalogService, settingsDao, Clock.systemDefaultZone());
+                walletJournalDao, loyaltyPointDao, npcCatalogService, lpTargetSettings, Clock.systemDefaultZone());
         IncomeSources incomeSources = new IncomeSources(walletJournalDao, walletTransactionDao, industryJobDao,
                 industryCatalogService, priceService, miningService, loyaltyPointService, abyssalRunDao,
                 new LpPurchaseDao(database),
-                npcCatalogService, settingsDao, Clock.systemDefaultZone());
+                npcCatalogService, settingsDao, lpTargetSettings, Clock.systemDefaultZone());
         CorporationDao corporationDao = new CorporationDao(database);
         CorporationMarketDao corporationMarketDao = new CorporationMarketDao(database, Clock.systemUTC());
         CorporationIndustryDao corporationIndustryDao = new CorporationIndustryDao(database);
@@ -351,11 +401,19 @@ public final class AppContext {
         this.updateInstaller = new UpdateInstaller(backupRestoreService);
         this.lpPurchaseService = new LpPurchaseService(new LpPurchaseDao(database), walletJournalDao,
                 walletTransactionDao, marketOrderDao, assetDao, priceService, marketHistoryService,
-                sellingFeesService, settingsDao, lpOfferPricingService, loyaltyPointService, characterService,
+                sellingFeesService, lpTargetSettings, lpOfferPricingService, loyaltyPointService, characterService,
                 typeNameCacheService);
+        PlanetCatalogService planetCatalogService =
+                new PlanetCatalogService(staticData, new PlanetCatalogDao(database), settingsDao);
+        this.priceListService = new PriceListService(settingsDao, itemTypeDao, typeNameCacheService,
+                npcCatalogService, oreCatalogService, planetCatalogService);
+        this.planetaryService = new PlanetaryService(authService, characterDao, new PlanetsApi(esiHttpClient),
+                new PlanetColonyDao(database), planetCatalogService, locationNameCacheService, priceService);
+        this.planetPlanService = new PlanetPlanService(settingsDao, characterService, characterSkillDao,
+                planetaryService, planetCatalogService, starMapService);
         this.notificationService = new NotificationService(authService, characterService, industryJobService,
                 marketWatchService, skillsApi, contractsApi, typeNameCacheService, new NotificationDao(database),
-                settingsDao, lpPurchaseService);
+                settingsDao, lpPurchaseService, planetaryService);
         this.corporationService = new CorporationService(authService, new CorporationApi(esiHttpClient),
                 corporationDao, corporationMarketDao,
                 corporationIndustryDao, assetService, transactionService, entityNameCacheService,

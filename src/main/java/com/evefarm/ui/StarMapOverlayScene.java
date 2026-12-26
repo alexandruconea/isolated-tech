@@ -21,7 +21,7 @@ import java.util.Set;
 
 record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, Map<Integer, Integer> jumps,
                            Map<Integer, Point2D> places, List<Integer> way, Map<Integer, Integer> lost,
-                           Set<Integer> avoided, Crew crew, List<Line> lines, String message) {
+                           Set<Integer> avoided, Crew crew, List<Line> lines, String message, Set<Integer> hostiles) {
 
     record Crew(long me, Map<Integer, List<Long>> others) {
 
@@ -38,6 +38,7 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
         }
     }
 
+    private static final int MOST_WARNINGS = 3;
     static final Color INK = Color.WHITE;
     static final Color QUIET = new Color(0xC3CFD4);
     static final Color ACCENT = new Color(0x7FD0E0);
@@ -51,7 +52,27 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
 
     private static StarMapOverlayScene withoutMap(List<Line> lines, String message) {
         return new StarMapOverlayScene(null, null, -1, Map.of(), Map.of(), List.of(), Map.of(), Set.of(),
-                Crew.NOBODY, lines, message);
+                Crew.NOBODY, lines, message, Set.of());
+    }
+
+    StarMapOverlayScene warning(Set<Integer> reported, int range, boolean listed) {
+        if (reported.isEmpty()) {
+            return this;
+        }
+        List<Line> warned = new ArrayList<>(lines);
+        if (listed) {
+            around(map(), here, range).entrySet().stream()
+                    .filter(system -> reported.contains(system.getKey()))
+                    .limit(MOST_WARNINGS)
+                    .forEach(system -> warned.add(Line.of(hostileIn(map().system(system.getKey()).name(),
+                            system.getValue()), DANGER)));
+        }
+        return new StarMapOverlayScene(closeUp, look, here, jumps, places, way, lost, avoided, crew, warned, message,
+                reported);
+    }
+
+    private static String hostileIn(String system, int away) {
+        return away == 0 ? "Hostile reported here" : "Hostile in " + system + ", " + jumps(away) + " away";
     }
 
     StarMap map() {
@@ -64,7 +85,7 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
 
     StarMapOverlayScene withoutLines() {
         return new StarMapOverlayScene(closeUp, look, here, jumps, places, way, lost, avoided, crew, List.of(),
-                message);
+                message, hostiles);
     }
 
     static StarMapOverlayScene of(StarMapCloseUp closeUp, StarMapLook look, int here, List<Integer> way,
@@ -85,7 +106,7 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
                 closeUp.places(here, jumps.keySet(), shownWay), shownWay, lost,
                 settings.shows(Part.AVOIDED) ? avoided : Set.of(),
                 settings.shows(Part.OTHERS) ? crew : new Crew(crew.me(), Map.of()),
-                lines(map, here, way, shortcuts, live, settings), null);
+                lines(map, here, way, shortcuts, live, settings), null, Set.of());
     }
 
     static Map<Integer, Integer> around(StarMap map, int here, int most) {
@@ -182,6 +203,7 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
         before.places().forEach((system, place) -> moving.merge(system, moved(place, shift), (now, then) ->
                 new Point2D.Double(now.getX() + (then.getX() - now.getX()) * rest,
                         now.getY() + (then.getY() - now.getY()) * rest)));
-        return new StarMapOverlayScene(closeUp, look, here, both, moving, way, lost, avoided, crew, lines, message);
+        return new StarMapOverlayScene(closeUp, look, here, both, moving, way, lost, avoided, crew, lines, message,
+                hostiles);
     }
 }

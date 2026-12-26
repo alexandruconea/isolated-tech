@@ -47,6 +47,7 @@ public final class NotificationService {
     private final IndustryJobService industryJobService;
     private final MarketWatchService marketWatchService;
     private final LpPurchaseService lpPurchaseService;
+    private final PlanetaryService planetaryService;
     private final SkillsApi skillsApi;
     private final ContractsApi contractsApi;
     private final TypeNameCacheService typeNameCacheService;
@@ -59,21 +60,24 @@ public final class NotificationService {
                                IndustryJobService industryJobService, MarketWatchService marketWatchService,
                                SkillsApi skillsApi, ContractsApi contractsApi,
                                TypeNameCacheService typeNameCacheService, NotificationDao notificationDao,
-                               SettingsDao settingsDao, LpPurchaseService lpPurchaseService) {
+                               SettingsDao settingsDao, LpPurchaseService lpPurchaseService,
+                               PlanetaryService planetaryService) {
         this(authService, characterService, industryJobService, marketWatchService, skillsApi, contractsApi,
-                typeNameCacheService, notificationDao, settingsDao, lpPurchaseService, Clock.systemUTC());
+                typeNameCacheService, notificationDao, settingsDao, lpPurchaseService, planetaryService,
+                Clock.systemUTC());
     }
 
     NotificationService(AuthService authService, CharacterService characterService,
                         IndustryJobService industryJobService, MarketWatchService marketWatchService,
                         SkillsApi skillsApi, ContractsApi contractsApi, TypeNameCacheService typeNameCacheService,
                         NotificationDao notificationDao, SettingsDao settingsDao, LpPurchaseService lpPurchaseService,
-                        Clock clock) {
+                        PlanetaryService planetaryService, Clock clock) {
         this.authService = authService;
         this.characterService = characterService;
         this.industryJobService = industryJobService;
         this.marketWatchService = marketWatchService;
         this.lpPurchaseService = lpPurchaseService;
+        this.planetaryService = planetaryService;
         this.skillsApi = skillsApi;
         this.contractsApi = contractsApi;
         this.typeNameCacheService = typeNameCacheService;
@@ -108,6 +112,9 @@ public final class NotificationService {
         if (enabled(SettingsDao.NOTIFY_LP_TARGET)) {
             send("LP Store purchase back at its target price", "LP Store purchases back at their target price",
                     lpTargetLines());
+        }
+        if (enabled(SettingsDao.NOTIFY_PLANETARY)) {
+            send("Planetary colony needs attention", "planetary warnings", planetaryLines(characters));
         }
     }
 
@@ -202,6 +209,23 @@ public final class NotificationService {
         return (character == null ? "" : character + ": ") + lot.purchase().typeName() + " sells at "
                 + IskFormatter.format(lot.sellNow()) + ", target " + IskFormatter.format(lot.targetPrice())
                 + String.format(Locale.US, " (%,d left)", lot.remaining());
+    }
+
+    private List<String> planetaryLines(List<EveCharacter> characters) {
+        List<String> lines = new ArrayList<>();
+        for (EveCharacter character : characters) {
+            if (character.scopes() == null || !character.scopes().contains(OAuthConfig.PLANETS_SCOPE)) {
+                continue;
+            }
+            try {
+                planetaryService.refreshColoniesForCharacter(character.characterId());
+                lines.addAll(remember("planetary", character.characterId(),
+                        planetaryService.alerts(character.characterId(), clock.instant())));
+            } catch (RuntimeException e) {
+                failed("planetary colonies", character, e);
+            }
+        }
+        return lines;
     }
 
     private List<String> skillQueues(List<EveCharacter> characters) {

@@ -29,10 +29,6 @@ final class Glow {
     private float level;
     private float wanted;
 
-    Glow(JComponent on) {
-        this(on, on::repaint);
-    }
-
     Glow(JComponent on, Runnable changed) {
         this.on = on;
         this.changed = changed;

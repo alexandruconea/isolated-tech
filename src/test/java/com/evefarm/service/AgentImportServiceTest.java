@@ -4,7 +4,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.AgentDao;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.esi.FuzzworkApi;
+import com.evefarm.esi.StaticFiles;
 import com.evefarm.model.AgentRow;
 import com.evefarm.service.AgentImportService.RawAgent;
 import com.evefarm.service.AgentImportService.RawCorporation;
@@ -19,8 +19,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class AgentImportServiceTest {
 
@@ -62,8 +60,7 @@ class AgentImportServiceTest {
 
     @Test
     void theStationsOfTheAgentsAreNamedTheWayEveNamesThem() {
-        FuzzworkApi api = mock(FuzzworkApi.class);
-        Map.of("agtAgents.csv", """
+        StaticFiles files = StaticFiles.of(Map.of("agtAgents.csv", """
                 agentID,divisionID,corporationID,locationID,level,agentTypeID,isLocator
                 3008416,22,1000002,60000004,1,2,0
                 """, "agtAgentTypes.csv", "agentTypeID,agentType\n2,BasicAgent\n",
@@ -78,13 +75,12 @@ class AgentImportServiceTest {
                 30002780,Muvolailen,0.7,20000407,10000033
                 """, "mapConstellations.csv", "constellationID,constellationName\n20000407,Aokinen\n",
                 "mapRegions.csv", "regionID,regionName\n10000033,The Citadel\n",
-                "invUniqueNames.csv", "itemID,itemName\n3008416,Kaarira Vaerta\n")
-                .forEach((file, content) -> when(api.fetchStaticDataCsv(file)).thenReturn(content));
+                "invUniqueNames.csv", "itemID,itemName\n3008416,Kaarira Vaerta\n"));
         Database database = new Database(":memory:");
         MigrationRunner.run(database);
         AgentDao agents = new AgentDao(database);
         AtomicInteger heard = new AtomicInteger();
-        AgentImportService service = new AgentImportService(api, agents, new SettingsDao(database));
+        AgentImportService service = new AgentImportService(files.open(), agents, new SettingsDao(database));
         service.addImportListener(heard::incrementAndGet);
 
         assertEquals(1, service.importAgents());

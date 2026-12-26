@@ -19,6 +19,14 @@ public final class UiColors {
         return themed("Actions.Red", new Color(0xDB5860));
     }
 
+    static Color warning() {
+        return themed("Actions.Yellow", new Color(0xE0A800));
+    }
+
+    static Color success() {
+        return themed("Actions.Green", new Color(0x59A869));
+    }
+
     static Color separator() {
         return themed("Separator.foreground", Color.LIGHT_GRAY);
     }

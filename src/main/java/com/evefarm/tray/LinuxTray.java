@@ -1,5 +1,7 @@
 package com.evefarm.tray;
 
+import com.evefarm.util.Threads;
+
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -38,9 +40,7 @@ public final class LinuxTray implements AutoCloseable {
 
     static LinuxTray show(Optional<Path> bus, TrayItem item, BiConsumer<LinuxTray, Event> listener) {
         LinuxTray tray = new LinuxTray(item, listener);
-        Thread thread = new Thread(() -> bus.ifPresent(tray::stayOn), "tray-icon");
-        thread.setDaemon(true);
-        thread.start();
+        Threads.start("tray-icon", () -> bus.ifPresent(tray::stayOn));
         return tray;
     }
 

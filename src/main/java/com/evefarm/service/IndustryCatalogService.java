@@ -2,8 +2,8 @@ package com.evefarm.service;
 
 import com.evefarm.db.dao.IndustryCatalogDao;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.esi.FuzzworkApi;
 import com.evefarm.esi.SkillCatalogApi;
+import com.evefarm.esi.StaticData;
 import com.evefarm.esi.dto.TypeDetailsDto;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.model.Decryptor;
@@ -16,9 +16,9 @@ import com.evefarm.model.SkillRequirement;
 import com.evefarm.model.SolarSystem;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.util.CsvTable;
+import com.evefarm.util.Parallel;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -31,15 +31,20 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class IndustryCatalogService {
 
     private static final Logger LOG = Logger.getLogger(IndustryCatalogService.class.getName());
-    private static final Duration MAX_AGE = Duration.ofDays(30);
-    static final Duration RETRY_AFTER = Duration.ofHours(1);
     static final String CATALOG_FORMAT = "3";
+    static final String ACTIVITIES = "industryActivity.csv";
+    static final String MATERIALS = "industryActivityMaterials.csv";
+    static final String PRODUCTS = "industryActivityProducts.csv";
+    static final String PROBABILITIES = "industryActivityProbabilities.csv";
+    static final String SKILLS = "industryActivitySkills.csv";
+    static final String CATEGORIES = "invCategories.csv";
+    static final String META_GROUPS = "invMetaGroups.csv";
+    private static final int PARALLEL_REQUESTS = 4;
     private static final int DECRYPTOR_GROUP_ID = 1304;
     private static final int PROBABILITY_MULTIPLIER = 1112;
     private static final int ME_MODIFIER = 1113;
@@ -48,38 +53,32 @@ public final class IndustryCatalogService {
     private static final int FIRST_ABYSSAL_REGION = 12_000_000;
     private static final int JOB_REACTION = 9;
 
-    private final FuzzworkApi fuzzworkApi;
+    private final StaticData staticData;
     private final SkillCatalogApi skillCatalogApi;
     private final IndustryCatalogDao industryCatalogDao;
     private final SettingsDao settingsDao;
-    private final Clock clock;
-    private volatile Instant downloadFailedAt;
+    private final CatalogRefresh refresh;
     private volatile List<BlueprintChoice> choices;
     private volatile List<SolarSystem> solarSystems;
     private volatile Map<Integer, ItemKind> kinds;
 
-    public IndustryCatalogService(FuzzworkApi fuzzworkApi, SkillCatalogApi skillCatalogApi,
+    public IndustryCatalogService(StaticData staticData, SkillCatalogApi skillCatalogApi,
                                   IndustryCatalogDao industryCatalogDao, SettingsDao settingsDao) {
-        this(fuzzworkApi, skillCatalogApi, industryCatalogDao, settingsDao, Clock.systemUTC());
+        this(staticData, skillCatalogApi, industryCatalogDao, settingsDao, Clock.systemUTC());
     }
 
-    IndustryCatalogService(FuzzworkApi fuzzworkApi, SkillCatalogApi skillCatalogApi,
+    IndustryCatalogService(StaticData staticData, SkillCatalogApi skillCatalogApi,
                            IndustryCatalogDao industryCatalogDao, SettingsDao settingsDao, Clock clock) {
-        this.fuzzworkApi = fuzzworkApi;
+        this.staticData = staticData;
         this.skillCatalogApi = skillCatalogApi;
         this.industryCatalogDao = industryCatalogDao;
         this.settingsDao = settingsDao;
-        this.clock = clock;
+        this.refresh = new CatalogRefresh(settingsDao, SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT,
+                "the industry data", clock);
     }
 
     public boolean isStale() {
-        if (!isUsable()) {
-            return true;
-        }
-        Instant failed = downloadFailedAt;
-        Instant now = clock.instant();
-        return lastImportedAt().map(at -> at.plus(MAX_AGE).isBefore(now)).orElse(true)
-                && (failed == null || !failed.plus(RETRY_AFTER).isAfter(now));
+        return refresh.isDue(isUsable());
     }
 
     private boolean isUsable() {
@@ -87,47 +86,29 @@ public final class IndustryCatalogService {
                 && CATALOG_FORMAT.equals(settingsDao.getOrDefault(SettingsDao.INDUSTRY_CATALOG_FORMAT, ""));
     }
 
-    public synchronized void refreshIfStale() {
-        if (!isStale()) {
-            return;
-        }
-        boolean usable = isUsable();
-        try {
-            download();
-            downloadFailedAt = null;
-        } catch (RuntimeException e) {
-            if (!usable) {
-                throw e;
-            }
-            downloadFailedAt = clock.instant();
-            LOG.log(Level.WARNING, "Couldn't download the industry data - using the one downloaded before", e);
-        }
+    public void refreshIfStale() {
+        refresh.ifDue(this::isUsable, this::download);
     }
 
     public Optional<Instant> oldDataFrom() {
-        return downloadFailedAt == null ? Optional.empty() : lastImportedAt();
+        return refresh.oldDataFrom();
     }
 
     private void download() {
-        IndustryCatalog catalog = parse(
-                fuzzworkApi.fetchStaticDataCsv("industryActivity.csv"),
-                fuzzworkApi.fetchStaticDataCsv("industryActivityMaterials.csv"),
-                fuzzworkApi.fetchStaticDataCsv("industryActivityProducts.csv"),
-                fuzzworkApi.fetchStaticDataCsv("industryActivityProbabilities.csv"),
-                fuzzworkApi.fetchStaticDataCsv("industryActivitySkills.csv"),
-                fuzzworkApi.fetchStaticDataCsv("invTypes.csv"),
-                fuzzworkApi.fetchStaticDataCsv("invGroups.csv"),
-                fuzzworkApi.fetchStaticDataCsv("invCategories.csv"),
-                fuzzworkApi.fetchStaticDataCsv("invMetaTypes.csv"),
-                fuzzworkApi.fetchStaticDataCsv("invMetaGroups.csv"));
-        List<SolarSystem> systems = parseSolarSystems(fuzzworkApi.fetchStaticDataCsv("mapSolarSystems.csv"),
-                fuzzworkApi.fetchStaticDataCsv("mapRegions.csv"));
+        Map<String, String> files = staticData.files(ACTIVITIES, MATERIALS, PRODUCTS, PROBABILITIES, SKILLS,
+                StaticData.TYPES, StaticData.GROUPS, CATEGORIES, StaticData.META_TYPES, META_GROUPS,
+                StaticData.SYSTEMS, StaticData.REGIONS);
+        IndustryCatalog catalog = parse(files.get(ACTIVITIES), files.get(MATERIALS), files.get(PRODUCTS),
+                files.get(PROBABILITIES), files.get(SKILLS), files.get(StaticData.TYPES),
+                files.get(StaticData.GROUPS), files.get(CATEGORIES), files.get(StaticData.META_TYPES),
+                files.get(META_GROUPS));
+        List<SolarSystem> systems = parseSolarSystems(files.get(StaticData.SYSTEMS),
+                files.get(StaticData.REGIONS));
         if (catalog.activities().isEmpty() || systems.isEmpty()) {
             throw new IllegalStateException("No blueprints or systems found in the static data - has its format "
                     + "changed?");
         }
         industryCatalogDao.replaceAll(catalog, downloadDecryptors(), systems);
-        settingsDao.set(SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT, clock.instant().toString());
         settingsDao.set(SettingsDao.INDUSTRY_CATALOG_FORMAT, CATALOG_FORMAT);
         choices = null;
         solarSystems = null;
@@ -172,6 +153,10 @@ public final class IndustryCatalogService {
         return industryCatalogDao.producedBy(typeId);
     }
 
+    public List<IndustryActivity> reactionsUsing(Collection<Integer> materialIds) {
+        return industryCatalogDao.reactionsUsing(materialIds);
+    }
+
     public Map<Integer, String> names(Collection<Integer> typeIds) {
         return industryCatalogDao.names(typeIds);
     }
@@ -207,21 +192,10 @@ public final class IndustryCatalogService {
         return matchingSystems(solarSystems(), text, limit);
     }
 
-    private Optional<Instant> lastImportedAt() {
-        try {
-            return settingsDao.get(SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT).map(Instant::parse);
-        } catch (Exception e) {
-            return Optional.empty();
-        }
-    }
-
     private List<Decryptor> downloadDecryptors() {
         List<Integer> types = skillCatalogApi.getGroup(DECRYPTOR_GROUP_ID).types();
-        List<Decryptor> decryptors = new ArrayList<>();
-        for (int typeId : types == null ? List.<Integer>of() : types) {
-            toDecryptor(skillCatalogApi.getType(typeId)).ifPresent(decryptors::add);
-        }
-        return decryptors;
+        return Parallel.map(types == null ? List.<Integer>of() : types, PARALLEL_REQUESTS, skillCatalogApi::getType)
+                .stream().flatMap(type -> toDecryptor(type).stream()).toList();
     }
 
     static Optional<Decryptor> toDecryptor(TypeDetailsDto type) {

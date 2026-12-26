@@ -6,33 +6,26 @@ import com.evefarm.esi.dto.UniverseCategoryDto;
 import com.evefarm.esi.dto.UniverseGroupDto;
 import com.evefarm.esi.dto.UniverseTypeDto;
 import com.evefarm.model.TypeInfo;
+import com.evefarm.util.Parallel;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class TypeNameCacheService {
 
     private static final Logger LOG = Logger.getLogger(TypeNameCacheService.class.getName());
-    private static final int CONCURRENCY = 10;
+    private static final int PARALLEL_REQUESTS = 10;
 
     private final UniverseApi universeApi;
     private final TypeCacheDao typeCacheDao;
     private final Map<Integer, UniverseGroupDto> groupCache = new ConcurrentHashMap<>();
     private final Map<Integer, UniverseCategoryDto> categoryCache = new ConcurrentHashMap<>();
-    private final ExecutorService executor = Executors.newFixedThreadPool(CONCURRENCY, r -> {
-        Thread t = new Thread(r, "type-resolve");
-        t.setDaemon(true);
-        return t;
-    });
 
     public TypeNameCacheService(UniverseApi universeApi, TypeCacheDao typeCacheDao) {
         this.universeApi = universeApi;
@@ -53,13 +46,7 @@ public final class TypeNameCacheService {
                 .distinct()
                 .filter(id -> !cached.contains(id))
                 .toList();
-        if (missing.isEmpty()) {
-            return;
-        }
-        List<CompletableFuture<Void>> futures = missing.stream()
-                .map(id -> CompletableFuture.runAsync(() -> fetchAndCache(id), executor))
-                .toList();
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0])).join();
+        Parallel.each(missing, PARALLEL_REQUESTS, this::fetchAndCache);
     }
 
     private Optional<TypeInfo> fetchAndCache(int typeId) {

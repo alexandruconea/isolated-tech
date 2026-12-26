@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class CsvParsingTest {
 
     private static List<String> line(String text) {
-        return CsvParsing.parseRecords(text).getFirst();
+        return CsvParsing.parseRecords(text, ',').getFirst();
     }
 
     @Test
@@ -20,12 +20,12 @@ class CsvParsingTest {
                 List.of("id", "description"),
                 List.of("1", "first line\r\nsecond, with comma"),
                 List.of("2", "say \"hi\"")
-        ), CsvParsing.parseRecords(csv));
+        ), CsvParsing.parseRecords(csv, ','));
     }
 
     @Test
     void parseRecordsSkipsBlankLinesAndHandlesAMissingFinalNewline() {
-        assertEquals(List.of(List.of("a", "b"), List.of("1", "")), CsvParsing.parseRecords("a,b\n\n1,"));
+        assertEquals(List.of(List.of("a", "b"), List.of("1", "")), CsvParsing.parseRecords("a,b\n\n1,", ','));
     }
 
     @Test

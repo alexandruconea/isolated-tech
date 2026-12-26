@@ -1,10 +1,12 @@
 package com.evefarm.ui;
 
 import com.evefarm.service.ItemIconService;
+import com.evefarm.ui.column.Change;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
+import com.evefarm.ui.column.Signed;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.BorderFactory;
@@ -78,17 +80,20 @@ public final class TableStyler {
             public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
                                                              boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
+                String doubt = value instanceof Isk isk ? isk.doubt() : null;
+                setToolTipText(doubt);
                 if (!isSelected) {
                     setBackground(rowBackground(t, row));
-                    setForeground(value instanceof Isk isk && isk.isGain() ? gainColor()
-                            : value instanceof Isk isk && isk.isLoss() ? lossColor() : t.getForeground());
+                    setForeground(doubt != null ? UiColors.muted()
+                            : value instanceof Signed signed ? colorOf(signed, t.getForeground())
+                            : t.getForeground());
                 }
                 return this;
             }
         };
         numberRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
         numberRenderer.putClientProperty("html.disable", Boolean.TRUE);
-        for (Class<?> type : List.of(Long.class, Integer.class, Double.class, Count.class, Isk.class)) {
+        for (Class<?> type : List.of(Long.class, Integer.class, Double.class, Count.class, Isk.class, Change.class)) {
             table.setDefaultRenderer(type, numberRenderer);
         }
 
@@ -104,6 +109,9 @@ public final class TableStyler {
         };
         iconRenderer.setHorizontalAlignment(SwingConstants.CENTER);
         table.setDefaultRenderer(Icon.class, iconRenderer);
+        if (!(table.getDefaultRenderer(Boolean.class) instanceof TickRenderer)) {
+            table.setDefaultRenderer(Boolean.class, new TickRenderer(table.getDefaultRenderer(Boolean.class)));
+        }
         keepIconColumnsFixed(table);
         PointedRow.install(table);
     }
@@ -196,6 +204,25 @@ public final class TableStyler {
         }
     }
 
+    private record TickRenderer(TableCellRenderer base) implements TableCellRenderer {
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            boolean canChange = table.isCellEditable(row, column);
+            if (!canChange && !Boolean.TRUE.equals(value)) {
+                return table.getDefaultRenderer(Object.class).getTableCellRendererComponent(table, "", isSelected,
+                        hasFocus, row, column);
+            }
+            Component box = base.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            box.setEnabled(canChange);
+            if (!isSelected) {
+                box.setBackground(rowBackground(table, row));
+            }
+            return box;
+        }
+    }
+
     static boolean looksLikeNumber(Object value) {
         return value instanceof String text && NUMBER_TEXT.matcher(text).matches();
     }
@@ -206,6 +233,10 @@ public final class TableStyler {
         }
         Class<?> type = table.getModel().getColumnClass(table.convertColumnIndexToModel(column));
         return type == Isk.class ? Isk.withUnit(label.toString()) : label;
+    }
+
+    static Color colorOf(Signed value, Color otherwise) {
+        return value.isGain() ? gainColor() : value.isLoss() ? lossColor() : otherwise;
     }
 
     static Color gainColor() {

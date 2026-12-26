@@ -3,14 +3,11 @@ package com.evefarm.update;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.Http;
+import com.evefarm.util.Json;
+import com.evefarm.util.WebService;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -20,12 +17,12 @@ public final class UpdateService {
     public static final String LATEST_RELEASE_API =
             "https://api.github.com/repos/" + AppInfo.REPOSITORY + "/releases/latest";
     private static final Pattern VERSION_FORMAT = Pattern.compile("\\d{1,5}(\\.\\d{1,5}){0,3}");
-    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(20);
 
     private final SettingsDao settingsDao;
     private final String latestReleaseApi;
     private final AppLayout layout;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final WebService gitHub =
+            new WebService("GitHub", Http.FOLLOWING_REDIRECTS, Duration.ofSeconds(20));
 
     public UpdateService(SettingsDao settingsDao) {
         this(settingsDao, LATEST_RELEASE_API, AppLayout.current().orElse(null));
@@ -37,28 +34,15 @@ public final class UpdateService {
         this.layout = layout;
     }
 
-    public Optional<ReleaseInfo> findNewerRelease(String currentVersion) throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(latestReleaseApi))
+    public Optional<ReleaseInfo> findNewerRelease(String currentVersion) {
+        HttpResponse<Http.Body> response = gitHub.ask(Http.request(latestReleaseApi)
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
-                .header("User-Agent", AppInfo.userAgent())
-                .GET()
-                .build();
-        HttpResponse<String> response;
-        try {
-            response = Http.FOLLOWING_REDIRECTS.send(request,
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), SILENCE_LIMIT);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while checking for updates", e);
-        }
+                .GET());
         if (response.statusCode() == 404) {
             return Optional.empty();
         }
-        if (response.statusCode() / 100 != 2) {
-            throw new IOException("GitHub answered HTTP " + response.statusCode() + " when checking for updates");
-        }
-        return parseRelease(objectMapper.readTree(response.body()), layout)
+        return parseRelease(Json.tree(gitHub.good(response).text(), "the latest release"), layout)
                 .filter(release -> AppInfo.compareVersions(release.version(), currentVersion) > 0);
     }
 

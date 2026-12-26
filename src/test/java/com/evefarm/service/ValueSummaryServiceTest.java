@@ -12,6 +12,7 @@ import com.evefarm.db.dao.WalletJournalDao;
 import com.evefarm.model.AssetEntry;
 import com.evefarm.model.JournalEntry;
 import com.evefarm.model.LoyaltyPointEntry;
+import com.evefarm.model.LpTargets;
 import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.model.TypeInfo;
 import com.evefarm.model.ValueSummary;
@@ -42,6 +43,7 @@ class ValueSummaryServiceTest {
     private static final int TRITANIUM = 34;
     private static final int AGENT = 3014399;
     private static final long GURISTAS = 1000127L;
+    private static final long CALDARI_NAVY = 1000035L;
     private static final ZoneId BUCHAREST = ZoneId.of("Europe/Bucharest");
     private static final Instant NOW = Instant.parse("2026-11-17T18:00:00Z");
 
@@ -50,6 +52,7 @@ class ValueSummaryServiceTest {
     private WalletJournalDao journal;
     private LoyaltyPointDao loyaltyPoints;
     private SettingsDao settings;
+    private LpTargetSettings targets;
 
     @BeforeEach
     void setUp() {
@@ -78,7 +81,8 @@ class ValueSummaryServiceTest {
         snapshots = new SnapshotDao(database);
         CharacterService service = mock(CharacterService.class);
         when(service.listCharacters()).thenReturn(characters.listAll());
-        values = new ValueSummaryService(snapshots, assets, service, journal, loyaltyPoints, npcs, settings,
+        targets = new LpTargetSettings(settings);
+        values = new ValueSummaryService(snapshots, assets, service, journal, loyaltyPoints, npcs, targets,
                 Clock.fixed(NOW, BUCHAREST));
     }
 
@@ -98,9 +102,12 @@ class ValueSummaryServiceTest {
     }
 
     private void readLp(long characterId, String at, long points) {
+        readLp(characterId, at, List.of(new LoyaltyPointEntry(GURISTAS, points)));
+    }
+
+    private void readLp(long characterId, String at, List<LoyaltyPointEntry> points) {
         Instant dataFrom = Instant.parse(at);
-        loyaltyPoints.replaceForCharacter(characterId, List.of(new LoyaltyPointEntry(GURISTAS, points)), dataFrom,
-                dataFrom.plus(Duration.ofHours(1)));
+        loyaltyPoints.replaceForCharacter(characterId, points, dataFrom, dataFrom.plus(Duration.ofHours(1)));
     }
 
     private static AssetEntry asset(long itemId, int typeId, long quantity, double unitPrice) {
@@ -173,7 +180,7 @@ class ValueSummaryServiceTest {
 
         assertEquals(3_500_000.0, malpais.isk(), "yesterday's reward and a ratting bounty far from a turn-in don't count");
         assertEquals(4_500L, malpais.lp());
-        assertEquals(SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP, malpais.targetIskPerLp());
+        assertEquals(SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP, malpais.lpWorth().iskPerLp());
         assertEquals(3_500_000.0 + 4_500 * SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP, malpais.total());
         assertEquals(4_500_000.0, everyone.isk());
         assertEquals(4_500L, everyone.lp());
@@ -200,6 +207,21 @@ class ValueSummaryServiceTest {
 
         assertEquals(2_000L, today.lp());
         assertEquals(0.0, today.total(), "without a target the LP has no ISK value");
-        assertEquals(new Today(0, 0, 0), values.summarizeCharacter(SABINA).today());
+        assertEquals(new Today(0, 0, new LpTargets.Worth(0, 0.0)), values.summarizeCharacter(SABINA).today());
+    }
+
+    @Test
+    void theLpOfEachCorporationCountsAtItsOwnTarget() {
+        readLp(MALPAIS, "2026-11-16T20:00:00Z", List.of(new LoyaltyPointEntry(GURISTAS, 10_000),
+                new LoyaltyPointEntry(CALDARI_NAVY, 500)));
+        readLp(MALPAIS, "2026-11-17T09:00:00Z", List.of(new LoyaltyPointEntry(GURISTAS, 12_000),
+                new LoyaltyPointEntry(CALDARI_NAVY, 1_500)));
+        targets.set(GURISTAS, 800);
+
+        Today today = values.summarizeCharacter(MALPAIS).today();
+
+        assertEquals(3_000L, today.lp());
+        assertEquals(2_000 * 800.0 + 1_000 * SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP, today.total());
+        assertNull(today.lpWorth().iskPerLp(), "no single target stands for all of it");
     }
 }

@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.LpGain;
+import com.evefarm.model.LpTargets;
 import com.evefarm.service.LpProduction;
 import org.junit.jupiter.api.Test;
 
@@ -18,6 +19,10 @@ class LpProductionPanelTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 10, 12);
 
+    private static LpTargets targets(double iskPerLp) {
+        return new LpTargets(iskPerLp, Map.of());
+    }
+
     private static LpGain earned(LocalDate day, long points) {
         return new LpGain(2124165849L, "Malpais Legate", 1_000_044, "Corporate Police Force", points,
                 day.atTime(12, 0).toInstant(ZoneOffset.UTC), null);
@@ -30,12 +35,28 @@ class LpProductionPanelTest {
                 earned(TODAY.minusDays(40), 1_000)), ZoneOffset.UTC);
 
         assertEquals("Last 7 days: 15,000 LP  ·  Last 30 days: 35,000 LP, about 28M ISK at 800 ISK/LP  ·  "
-                + "Best day: Oct 5, 20,000 LP", LpProductionPanel.summary(days, TODAY, 800));
+                + "Best day: Oct 5, 20,000 LP", LpProductionPanel.summary(days, TODAY, targets(800)));
+        assertEquals("Last 7 days: 15,000 LP  ·  Last 30 days: 35,000 LP  ·  Best day: Oct 5, 20,000 LP",
+                LpProductionPanel.summary(days, TODAY, targets(0)));
+    }
+
+    @Test
+    void theSummaryValuesTheLpOfEachCorporationAtItsTarget() {
+        Map<LocalDate, LpProduction.Day> days = LpProduction.byDay(List.of(earned(TODAY, 10_000),
+                new LpGain(2124165849L, "Malpais Legate", 1_000_035, "Caldari Navy", 5_000,
+                        TODAY.atTime(13, 0).toInstant(ZoneOffset.UTC), null)), ZoneOffset.UTC);
+
+        assertEquals("Last 7 days: 15,000 LP  ·  Last 30 days: 15,000 LP, about 14M ISK at your ISK/LP targets  ·  "
+                + "Best day: Oct 12, 15,000 LP", LpProductionPanel.summary(days, TODAY,
+                new LpTargets(800, Map.of(1_000_035L, 1_200.0))));
+        assertEquals("Last 7 days: 15,000 LP  ·  Last 30 days: 15,000 LP, about 12M ISK at 800 ISK/LP  ·  "
+                + "Best day: Oct 12, 15,000 LP", LpProductionPanel.summary(days, TODAY,
+                new LpTargets(500, Map.of(1_000_035L, 800.0, 1_000_044L, 800.0))), "the same target for both");
     }
 
     @Test
     void withoutLpTheSummarySaysWhenItIsRead() {
-        assertTrue(LpProductionPanel.summary(Map.of(), TODAY, 800).contains("once an hour"));
+        assertTrue(LpProductionPanel.summary(Map.of(), TODAY, targets(800)).contains("once an hour"));
     }
 
     @Test

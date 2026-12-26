@@ -1,11 +1,16 @@
 package com.evefarm.util;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -16,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.GZIPInputStream;
 
 public final class Http {
 
@@ -30,6 +36,24 @@ public final class Http {
         void bytes(long soFar) throws IOException;
     }
 
+    public record Body(byte[] sent, boolean packed) {
+
+        public byte[] bytes() {
+            if (!packed || sent.length == 0) {
+                return sent;
+            }
+            try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(sent))) {
+                return in.readAllBytes();
+            } catch (IOException e) {
+                throw new UncheckedIOException("The answer can't be unpacked", e);
+            }
+        }
+
+        public String text() {
+            return new String(bytes(), StandardCharsets.UTF_8);
+        }
+    }
+
     private final HttpClient.Redirect redirect;
     private final AtomicReference<HttpClient> client;
 
@@ -40,6 +64,25 @@ public final class Http {
 
     private static HttpClient newClient(HttpClient.Redirect redirect) {
         return HttpClient.newBuilder().connectTimeout(CONNECT_LIMIT).followRedirects(redirect).build();
+    }
+
+    public static HttpRequest.Builder request(String url) {
+        return HttpRequest.newBuilder(URI.create(url))
+                .header("User-Agent", AppInfo.userAgent())
+                .header("Accept-Encoding", "gzip");
+    }
+
+    public static HttpResponse.BodyHandler<Body> body() {
+        return answer -> {
+            boolean packed = answer.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase)
+                    .isPresent();
+            return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofByteArray(),
+                    bytes -> new Body(bytes, packed));
+        };
+    }
+
+    public static boolean isGood(HttpResponse<?> response) {
+        return response.statusCode() / 100 == 2;
     }
 
     public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> body, Duration silence)

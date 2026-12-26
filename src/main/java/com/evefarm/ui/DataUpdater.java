@@ -4,6 +4,7 @@ import com.evefarm.AppContext;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.UpdateCategories;
+import com.evefarm.util.Threads;
 
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -24,7 +25,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -52,11 +52,7 @@ final class DataUpdater {
 
     private final AppContext appContext;
     private final List<Category> categories;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "evefarm-update");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ExecutorService executor = Threads.single("evefarm-update");
     private final Set<String> pending = new LinkedHashSet<>();
     private final Map<String, Instant> lastRefreshed = new HashMap<>();
     private final List<Runnable> listeners = new ArrayList<>();
@@ -98,6 +94,8 @@ final class DataUpdater {
                                 appContext.killService::refreshKillsFromLogs)),
                 new Category(UpdateCategories.MINING, "Mining Ledger", Duration.ofMinutes(10), true,
                         perCharacter(appContext.miningService::refreshLedgerForCharacter)),
+                new Category(UpdateCategories.PLANETARY, "Planetary Colonies", Duration.ofMinutes(10), true,
+                        perCharacter(appContext.planetaryService::refreshColoniesForCharacter)),
                 new Category(UpdateCategories.STANDINGS, "Standings", Duration.ofHours(1), true,
                         perCharacter(appContext.standingService::refreshStandingsForCharacter)),
                 new Category(UpdateCategories.SKILLS, "Skills", Duration.ofMinutes(5), true,
@@ -335,7 +333,7 @@ final class DataUpdater {
         while (deepest.getCause() != null && deepest.getCause() != deepest) {
             deepest = deepest.getCause();
         }
-        if (deepest instanceof EsiException esi && esi.statusCode() >= 502 && esi.statusCode() <= 504) {
+        if (deepest instanceof EsiException esi && esi.isServerDown()) {
             return "EVE's servers didn't answer (HTTP " + esi.statusCode() + "). Around 11:00 EVE time that's the "
                     + "daily downtime - try again in a few minutes.";
         }

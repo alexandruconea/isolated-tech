@@ -6,6 +6,7 @@ import com.evefarm.db.dao.SettingsDao;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -246,6 +248,19 @@ class BackupRestoreServiceTest {
         assertFalse(BackupGamelogs.restore(logs, "C:evil.txt", 0, 1, new byte[0]));
         assertFalse(BackupGamelogs.restore(logs, "settings.ini", 0, 1, new byte[0]));
         assertEquals(Set.of(), Set.of(directory.resolve("Gamelogs").toFile().list()));
+    }
+
+    @Test
+    void aGamelogThatUnpacksToMoreThanItsSizeIsNotRestored(@TempDir Path directory) throws Exception {
+        Path logs = Files.createDirectories(directory.resolve("Gamelogs"));
+        ByteArrayOutputStream packed = new ByteArrayOutputStream();
+        try (GZIPOutputStream zip = new GZIPOutputStream(packed)) {
+            zip.write(new byte[200_000]);
+        }
+
+        assertThrows(IOException.class,
+                () -> BackupGamelogs.restore(logs, "20261126_201500_1.txt", 0, 10, packed.toByteArray()));
+        assertEquals(Set.of(), Set.of(logs.toFile().list()));
     }
 
     @Test

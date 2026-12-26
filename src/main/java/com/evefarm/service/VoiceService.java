@@ -2,6 +2,7 @@ package com.evefarm.service;
 
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Platform;
+import com.evefarm.util.Threads;
 
 import java.io.File;
 import java.io.IOException;
@@ -13,7 +14,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -158,11 +158,7 @@ public final class VoiceService {
         }
         List<String> command = speakerCommand(program.get(), volume, text);
         if (speaking == null) {
-            speaking = Executors.newSingleThreadExecutor(runnable -> {
-                Thread thread = new Thread(runnable, "voice");
-                thread.setDaemon(true);
-                return thread;
-            });
+            speaking = Threads.single("voice");
         }
         try {
             speaking.execute(() -> speak(command));

@@ -1,7 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.SkillInfo;
-import com.evefarm.service.SkillPlanText;
+import com.evefarm.util.RomanNumerals;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
@@ -292,10 +292,10 @@ final class SkillList extends JList<SkillList.Line> {
             } else {
                 int have = trained.applyAsInt(line.skill());
                 int goal = planned.applyAsInt(line.skill());
-                detail.setText(have > 0 ? SkillPlanText.roman(have) : "");
+                detail.setText(have > 0 ? RomanNumerals.of(have) : "");
                 detail.setFont(bold);
                 detail.setForeground(list.getForeground());
-                level.setText(goal > have ? "→ " + SkillPlanText.roman(goal) : "");
+                level.setText(goal > have ? "→ " + RomanNumerals.of(goal) : "");
                 level.setForeground(Icons.accent());
                 level.setIcon(null);
                 level.setVisible(goal > have);

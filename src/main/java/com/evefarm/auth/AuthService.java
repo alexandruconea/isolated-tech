@@ -5,14 +5,19 @@ import com.evefarm.db.dao.TokenDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TokenRecord;
 import com.evefarm.util.Browser;
+import com.evefarm.util.Threads;
 import com.evefarm.util.TokenCipher;
 
+import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
@@ -25,6 +30,7 @@ public final class AuthService {
     private final TokenDao tokenDao;
     private final EveSsoClient ssoClient;
     private final JwtValidator jwtValidator;
+    private final Executor background;
     private final Map<Long, Object> refreshLocks = new ConcurrentHashMap<>();
     private final Map<Long, AccessToken> accessTokens = new ConcurrentHashMap<>();
 
@@ -40,18 +46,20 @@ public final class AuthService {
     }
 
     public AuthService(CharacterDao characterDao, TokenDao tokenDao) {
-        this(characterDao, tokenDao, new EveSsoClient(), new JwtValidator());
+        this(characterDao, tokenDao, new EveSsoClient(), new JwtValidator(),
+                work -> Threads.start("end-login", work));
     }
 
     AuthService(CharacterDao characterDao, TokenDao tokenDao, EveSsoClient ssoClient,
-                JwtValidator jwtValidator) {
+                JwtValidator jwtValidator, Executor background) {
         this.characterDao = characterDao;
         this.tokenDao = tokenDao;
         this.ssoClient = ssoClient;
         this.jwtValidator = jwtValidator;
+        this.background = background;
     }
 
-    public CharacterIdentity startLoginFlow(boolean corporation) throws Exception {
+    public CharacterIdentity startLoginFlow(boolean corporation) throws IOException {
         TokenCipher.checkAvailable();
         List<String> scopes = corporation
                 ? Stream.concat(OAuthConfig.SCOPES.stream(), OAuthConfig.CORPORATION_SCOPES.stream()).toList()
@@ -122,6 +130,7 @@ public final class AuthService {
             String refreshToken = refreshed.refreshToken() == null || refreshed.refreshToken().isBlank()
                     ? record.refreshToken() : refreshed.refreshToken();
             if (!tokenDao.saveRefreshedLogin(characterId, refreshToken)) {
+                endAtEve(refreshToken);
                 throw new NoLoginException(characterId);
             }
             remember(characterId, refreshed);
@@ -129,8 +138,32 @@ public final class AuthService {
         }
     }
 
-    public void forget(long characterId) {
+    public void removeCharacter(long characterId) {
+        Optional<String> refreshToken = refreshToken(characterId);
+        characterDao.remove(characterId);
         accessTokens.remove(characterId);
+        refreshToken.ifPresent(this::endAtEve);
+    }
+
+    private Optional<String> refreshToken(long characterId) {
+        try {
+            return tokenDao.find(characterId).filter(login -> !login.loginRejected()).map(TokenRecord::refreshToken);
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "The login of character " + characterId + " can't be read, so it can't be ended", e);
+            return Optional.empty();
+        }
+    }
+
+    private void endAtEve(String refreshToken) {
+        background.execute(() -> {
+            try {
+                ssoClient.revokeRefreshToken(OAuthConfig.DEFAULT, refreshToken);
+                LOG.info("Asked EVE to end the login of a removed character");
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, "EVE didn't end the login of a removed character; it can be ended at "
+                        + OAuthConfig.AUTHORIZED_APPS_URL, e);
+            }
+        });
     }
 
     private void remember(long characterId, TokenResponse response) {

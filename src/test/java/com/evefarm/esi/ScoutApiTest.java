@@ -22,7 +22,7 @@ class ScoutApiTest {
     }
 
     @Test
-    void onlyWormholesWithBothEndsKnownAreRead() throws IOException {
+    void onlyWormholesWithBothEndsKnownAreRead() {
         List<Wormhole> found = ScoutApi.parse("[" + String.join(",", hole("wormhole", true, "xlarge"),
                 hole("wormhole", false, "large"), hole("combat", true, "large"), hole("wormhole", true, "new"))
                 + "]");
@@ -34,6 +34,6 @@ class ScoutApiTest {
 
     @Test
     void anAnswerThatIsNotAListIsAFailure() {
-        assertThrows(IOException.class, () -> ScoutApi.parse("{\"error\":\"closed\"}"));
+        assertThrows(IllegalStateException.class, () -> ScoutApi.parse("{\"error\":\"closed\"}"));
     }
 }

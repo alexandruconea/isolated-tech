@@ -55,9 +55,7 @@ public final class SingleInstance implements AutoCloseable {
         ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
         Files.writeString(directory.resolve(PORT_FILE), String.valueOf(server.getLocalPort()), StandardCharsets.US_ASCII);
         SingleInstance instance = new SingleInstance(channel, lock, server);
-        Thread listener = new Thread(instance::listen, "single-instance");
-        listener.setDaemon(true);
-        listener.start();
+        Threads.start("single-instance", instance::listen);
         return Optional.of(instance);
     }
 

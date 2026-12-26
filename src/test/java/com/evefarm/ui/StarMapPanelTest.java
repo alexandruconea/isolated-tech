@@ -18,9 +18,11 @@ import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.CharacterService;
+import com.evefarm.service.IntelService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.JumpService;
+import com.evefarm.service.KillService;
 import com.evefarm.service.RoutePlanner.Preference;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapLiveService.Live;
@@ -30,6 +32,7 @@ import com.evefarm.service.WormholeService;
 import com.evefarm.ui.StarMapCamera.Spot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
@@ -63,6 +66,7 @@ import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -160,6 +164,23 @@ class StarMapPanelTest {
     private static Live liveAt(String time) {
         return new Live(Map.of(AHBAZON, new SystemKills(4, 1, 10)), Map.of(JITA, 2_547), Map.of(), List.of(),
                 Map.of(), Map.of(), Instant.parse(time), List.of());
+    }
+
+    @Test
+    void theIntelTabAsksForChannelsUntilSomeAreChosen(@TempDir Path logs) throws Exception {
+        settings.set(SettingsDao.GAMELOG_DIRECTORY, logs.toString());
+        StarMapPanel page = openPage();
+        IntelService intel = new IntelService(new KillService(settings, null, null, null, null), null, settings,
+                mapService, null, null);
+
+        SwingUtilities.invokeAndWait(() -> page.readIntel(intel));
+
+        SwingUtilities.invokeAndWait(() -> {
+            JTabbedPane sides = all(page, JTabbedPane.class).getFirst();
+            assertEquals("Intel", sides.getTitleAt(sides.getTabCount() - 1));
+            assertTrue(all(page, JTextArea.class).stream()
+                    .anyMatch(area -> area.getText().startsWith("Choose your intel channels")));
+        });
     }
 
     private StarMapPanel page() throws Exception {

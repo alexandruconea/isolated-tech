@@ -5,6 +5,7 @@ import com.evefarm.db.dao.TokenDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TokenRecord;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -35,7 +38,7 @@ class AuthServiceTest {
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
         JwtValidator jwt = mock(JwtValidator.class);
-        AuthService service = new AuthService(characters, tokens, sso, jwt);
+        AuthService service = new AuthService(characters, tokens, sso, jwt, Runnable::run);
 
         List<Thread> callers = new CopyOnWriteArrayList<>();
         when(tokens.find(characterId)).thenReturn(Optional.of(TokenRecord.active("old-refresh")));
@@ -79,7 +82,8 @@ class AuthServiceTest {
         CharacterDao characters = mock(CharacterDao.class);
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
-        AuthService service = new AuthService(characters, tokens, sso, mock(JwtValidator.class));
+        AuthService service = new AuthService(characters, tokens, sso, mock(JwtValidator.class),
+                Runnable::run);
         when(characters.listAll()).thenReturn(List.of(
                 new EveCharacter(characterId, "Malpais Legate", List.of(), Instant.EPOCH)));
         when(tokens.find(characterId)).thenReturn(Optional.of(TokenRecord.active("revoked")));
@@ -100,7 +104,8 @@ class AuthServiceTest {
         CharacterDao characters = mock(CharacterDao.class);
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
-        AuthService service = new AuthService(characters, tokens, sso, mock(JwtValidator.class));
+        AuthService service = new AuthService(characters, tokens, sso, mock(JwtValidator.class),
+                Runnable::run);
         when(characters.listAll()).thenReturn(List.of(
                 new EveCharacter(characterId, "Malpais Legate", List.of(), Instant.EPOCH)));
         when(tokens.find(characterId)).thenReturn(Optional.of(TokenRecord.rejected()));
@@ -115,7 +120,8 @@ class AuthServiceTest {
         long characterId = 42L;
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
-        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class));
+        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class),
+                Runnable::run);
         when(tokens.find(characterId)).thenReturn(Optional.of(TokenRecord.active("refresh")));
         when(sso.refreshAccessToken(any(), eq("refresh"))).thenReturn(new TokenResponse("new-access", "next", 1199));
         when(tokens.saveRefreshedLogin(characterId, "next")).thenReturn(false);
@@ -123,6 +129,7 @@ class AuthServiceTest {
         assertThrows(IllegalStateException.class, () -> service.getValidAccessToken(characterId));
         assertThrows(IllegalStateException.class, () -> service.getValidAccessToken(characterId),
                 "the access token of a removed character isn't kept either");
+        verify(sso, times(2)).revokeRefreshToken(OAuthConfig.DEFAULT, "next");
     }
 
     @Test
@@ -130,7 +137,8 @@ class AuthServiceTest {
         long characterId = 42L;
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
-        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class));
+        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class),
+                Runnable::run);
         when(tokens.find(characterId)).thenReturn(Optional.of(TokenRecord.active("kept-refresh")));
         when(sso.refreshAccessToken(any(), eq("kept-refresh"))).thenReturn(new TokenResponse("new-access", null, 1199));
         when(tokens.saveRefreshedLogin(characterId, "kept-refresh")).thenReturn(true);
@@ -154,7 +162,8 @@ class AuthServiceTest {
     void anAccessTokenIsKeptInMemoryUntilItExpires() {
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
-        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class));
+        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class),
+                Runnable::run);
         when(tokens.find(42L)).thenReturn(Optional.of(TokenRecord.active("refresh")));
         when(sso.refreshAccessToken(any(), eq("refresh"))).thenReturn(new TokenResponse("access", "refresh", 1199));
         when(tokens.saveRefreshedLogin(42L, "refresh")).thenReturn(true);
@@ -170,7 +179,8 @@ class AuthServiceTest {
     void aShortLivedAccessTokenIsRefreshedAgain() {
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
-        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class));
+        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class),
+                Runnable::run);
         when(tokens.find(42L)).thenReturn(Optional.of(TokenRecord.active("refresh")));
         when(sso.refreshAccessToken(any(), eq("refresh"))).thenReturn(new TokenResponse("access", "refresh", 30));
         when(tokens.saveRefreshedLogin(42L, "refresh")).thenReturn(true);
@@ -182,17 +192,45 @@ class AuthServiceTest {
     }
 
     @Test
-    void aForgottenCharacterAsksForItsLoginAgain() {
+    void aRemovedCharacterLosesItsLoginHereAndAtEve() {
+        CharacterDao characters = mock(CharacterDao.class);
         TokenDao tokens = mock(TokenDao.class);
         EveSsoClient sso = mock(EveSsoClient.class);
-        AuthService service = new AuthService(mock(CharacterDao.class), tokens, sso, mock(JwtValidator.class));
-        when(tokens.find(42L)).thenReturn(Optional.of(TokenRecord.active("refresh"))).thenReturn(Optional.empty());
+        AuthService service = new AuthService(characters, tokens, sso, mock(JwtValidator.class),
+                Runnable::run);
+        when(tokens.find(42L)).thenReturn(Optional.of(TokenRecord.active("refresh")));
         when(sso.refreshAccessToken(any(), eq("refresh"))).thenReturn(new TokenResponse("access", "refresh", 1199));
         when(tokens.saveRefreshedLogin(42L, "refresh")).thenReturn(true);
         service.getValidAccessToken(42L);
 
-        service.forget(42L);
+        service.removeCharacter(42L);
 
-        assertThrows(IllegalStateException.class, () -> service.getValidAccessToken(42L));
+        InOrder order = inOrder(characters, sso);
+        order.verify(characters).remove(42L);
+        order.verify(sso).revokeRefreshToken(OAuthConfig.DEFAULT, "refresh");
+        when(tokens.find(42L)).thenReturn(Optional.empty());
+        assertThrows(NoLoginException.class, () -> service.getValidAccessToken(42L));
+    }
+
+    @Test
+    void aCharacterIsRemovedEvenWhenEveCantEndItsLogin() {
+        CharacterDao characters = mock(CharacterDao.class);
+        TokenDao tokens = mock(TokenDao.class);
+        EveSsoClient sso = mock(EveSsoClient.class);
+        AuthService service = new AuthService(characters, tokens, sso, mock(JwtValidator.class), Runnable::run);
+        when(tokens.find(1L)).thenReturn(Optional.of(TokenRecord.active("refresh")));
+        when(tokens.find(2L)).thenReturn(Optional.of(TokenRecord.rejected()));
+        when(tokens.find(3L)).thenThrow(new IllegalStateException("The key was made on another computer"));
+        doThrow(new IllegalStateException("EVE SSO request failed: HTTP 401")).when(sso)
+                .revokeRefreshToken(any(), any());
+
+        service.removeCharacter(1L);
+        service.removeCharacter(2L);
+        service.removeCharacter(3L);
+
+        verify(characters).remove(1L);
+        verify(characters).remove(2L);
+        verify(characters).remove(3L);
+        verify(sso, times(1)).revokeRefreshToken(any(), any());
     }
 }

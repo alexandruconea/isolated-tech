@@ -21,7 +21,6 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
-import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -38,6 +37,7 @@ final class MainTabs {
     private static final int TAB_HEIGHT = 32;
     private static final int UNDERLINE_HEIGHT = 3;
     private static final int SIDE_PADDING = 8;
+    private static final int LEAST_SIDE_PADDING = 4;
     private static final int ICON_TEXT_GAP = 6;
     private static final int ARROW_GAP = 4;
 
@@ -51,6 +51,7 @@ final class MainTabs {
     private SubTabs pagesMenuClosedFor;
     private long pagesMenuClosedAt;
     private int between;
+    private int squeezed;
 
     MainTabs(Consumer<TabPanel> onSelected, BiConsumer<TabPanel, MouseEvent> onContextMenu) {
         this.onSelected = onSelected;
@@ -87,6 +88,16 @@ final class MainTabs {
     void spread(int pixels) {
         between = pixels;
         strip.invalidate();
+    }
+
+    void squeeze(int missing) {
+        int needed = buttons.isEmpty() ? 0 : Math.clamp(Math.ceilDiv(missing, 2 * buttons.size()), 0,
+                SIDE_PADDING - LEAST_SIDE_PADDING);
+        if (needed != squeezed) {
+            squeezed = needed;
+            buttons.forEach(TabButton::pad);
+            strip.invalidate();
+        }
     }
 
     void setTabs(List<Tab> tabs) {
@@ -219,8 +230,7 @@ final class MainTabs {
             }
             title.setForeground(UiColors.themed("Menu.foreground", title.getForeground()));
             setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(0, SIDE_PADDING, Shapes.cutCorners() ? BarLine.ROOM : 0,
-                    SIDE_PADDING));
+            pad();
             add(title, BorderLayout.CENTER);
             arrow.setVisible(hasPages());
             add(arrow, BorderLayout.EAST);
@@ -261,6 +271,11 @@ final class MainTabs {
             addMouseListener(mouse);
         }
 
+        private void pad() {
+            int side = SIDE_PADDING - squeezed;
+            setBorder(BorderFactory.createEmptyBorder(0, side, Shapes.cutCorners() ? BarLine.ROOM : 0, side));
+        }
+
         private void point(boolean pointed) {
             hover = pointed;
             glow.light(pointed && Shapes.cutCorners());
@@ -289,8 +304,7 @@ final class MainTabs {
         }
 
         int width(boolean withName) {
-            Insets insets = getInsets();
-            int width = insets.left + insets.right + tab.icon().getIconWidth();
+            int width = 2 * SIDE_PADDING + tab.icon().getIconWidth();
             if (withName) {
                 width += ICON_TEXT_GAP + title.getFontMetrics(title.getFont()).stringWidth(tab.label());
             }
@@ -302,7 +316,7 @@ final class MainTabs {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(width(named),
+            return new Dimension(width(named) - 2 * squeezed,
                     Shapes.cutCorners() ? BarLine.ABOVE + BarLine.ROOM : TAB_HEIGHT);
         }
 

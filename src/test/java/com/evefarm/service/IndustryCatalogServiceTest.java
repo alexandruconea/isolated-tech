@@ -4,8 +4,8 @@ import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.IndustryCatalogDao;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.esi.FuzzworkApi;
 import com.evefarm.esi.SkillCatalogApi;
+import com.evefarm.esi.StaticFiles;
 import com.evefarm.esi.dto.TypeDetailsDto;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.model.Decryptor;
@@ -35,11 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class IndustryCatalogServiceTest {
@@ -95,13 +91,12 @@ class IndustryCatalogServiceTest {
         MigrationRunner.run(database);
         IndustryCatalogDao dao = new IndustryCatalogDao(database);
         SettingsDao settings = new SettingsDao(database);
-        FuzzworkApi fuzzwork = mock(FuzzworkApi.class);
-        when(fuzzwork.fetchStaticDataCsv(anyString())).thenThrow(new IllegalStateException("fuzzwork is down"));
+        StaticFiles files = new StaticFiles().cannotGive(IndustryCatalogService.ACTIVITIES);
         AtomicReference<Instant> now = new AtomicReference<>(NOW);
         Clock clock = mock(Clock.class);
         when(clock.instant()).thenAnswer(call -> now.get());
-        IndustryCatalogService service = new IndustryCatalogService(fuzzwork, mock(SkillCatalogApi.class), dao,
-                settings, clock);
+        IndustryCatalogService service = new IndustryCatalogService(files.open(clock),
+                mock(SkillCatalogApi.class), dao, settings, clock);
 
         assertThrows(IllegalStateException.class, service::refreshIfStale, "there is nothing to use yet");
         assertEquals(Optional.empty(), service.oldDataFrom());
@@ -110,7 +105,6 @@ class IndustryCatalogServiceTest {
         dao.replaceAll(catalog(), List.of(), IndustryCatalogService.parseSolarSystems(SYSTEMS, REGIONS));
         settings.set(SettingsDao.INDUSTRY_CATALOG_FORMAT, IndustryCatalogService.CATALOG_FORMAT);
         settings.set(SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT, downloaded.toString());
-        clearInvocations(fuzzwork);
         assertTrue(service.isStale());
 
         service.refreshIfStale();
@@ -119,11 +113,11 @@ class IndustryCatalogServiceTest {
         assertEquals(List.of("Jaguar", "Rifter"), service.manufacturingChoices().stream()
                 .map(BlueprintChoice::productName).toList());
         assertEquals(Optional.of(downloaded), service.oldDataFrom());
-        verify(fuzzwork, times(1)).fetchStaticDataCsv(anyString());
+        files.wasAskedFor(IndustryCatalogService.ACTIVITIES, 2);
 
-        now.set(NOW.plus(IndustryCatalogService.RETRY_AFTER));
+        now.set(NOW.plus(CatalogRefresh.RETRY_AFTER));
         service.refreshIfStale();
-        verify(fuzzwork, times(2)).fetchStaticDataCsv(anyString());
+        files.wasAskedFor(IndustryCatalogService.ACTIVITIES, 3);
 
         settings.set(SettingsDao.INDUSTRY_CATALOG_FORMAT, "2");
         assertThrows(IllegalStateException.class, service::refreshIfStale, "data in an old format can't be used");
@@ -256,6 +250,33 @@ class IndustryCatalogServiceTest {
         assertEquals(Map.of(587, "Tech I", 11377, "Tech II"), IndustryCatalogService.metaGroups(
                 "typeID,parentTypeID,metaGroupID\n587,,1\n11377,587,2\n99,,7\n",
                 "metaGroupID,metaGroupName\n1,Tech I\n2,Tech II\n"), "an unknown meta group is left out");
+    }
+
+    @Test
+    void theReactionsThatUseAnItemAreFound() {
+        IndustryCatalog catalog = parse(ACTIVITIES + csvRows("46161,11,10800", "46162,11,10800", "46163,11,10800"),
+                MATERIALS + csvRows("46161,11,30370,100", "46161,11,34,5", "46162,11,34,5", "46163,11,30370,1"),
+                PRODUCTS + csvRows("46161,11,30309,120", "46162,11,30309,1", "46163,11,30309,1"), PROBABILITIES, SKILLS,
+                TYPES + csvRows("46161,105,Graphene Formula,1", "46162,105,Other Formula,1",
+                        "46163,105,Old Formula,0", "30370,18,Fullerite-C50,1", "30309,18,Graphene Nanoribbons,1"),
+                GROUPS, CATEGORIES);
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        IndustryCatalogDao dao = new IndustryCatalogDao(database);
+        dao.replaceAll(catalog, List.of(), List.of());
+
+        List<IndustryActivity> reactions = dao.reactionsUsing(Set.of(30370, 30371));
+
+        assertEquals(List.of(46161), reactions.stream().map(IndustryActivity::blueprintId).toList(),
+                "neither one that can't be had nor one without the gas");
+        assertEquals(new TypeQuantity(30309, 120), reactions.getFirst().product());
+        assertEquals(Set.of(new TypeQuantity(30370, 100), new TypeQuantity(34, 5)),
+                Set.copyOf(reactions.getFirst().materials()));
+        assertEquals(List.of(), dao.reactionsUsing(Set.of(587)), "that is used in manufacturing");
+    }
+
+    private static String csvRows(String... rows) {
+        return Arrays.stream(rows).map(row -> '"' + row.replace(",", "\",\"") + "\"\n").collect(Collectors.joining());
     }
 
     @Test

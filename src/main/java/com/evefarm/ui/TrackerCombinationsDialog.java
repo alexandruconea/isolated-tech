@@ -39,7 +39,7 @@ final class TrackerCombinationsDialog extends JDialog {
             Map.entry("Contract Collateral", "The collateral of open courier contracts"),
             Map.entry("Contracts", "The price and reward of the open contracts you issued"),
             Map.entry("Skill Points", "The skill points as counted by Skill Point Filters..."),
-            Map.entry("LP Value", "The LP with your favorite corporation, at your ISK/LP target"));
+            Map.entry("LP Value", "The LP with your favorite corporation, at its ISK/LP target"));
     private static final String EARNED_TIP = "What came in each day, added up from where the chart starts. ISK you "
             + "earned also ends up in Wallet Balance or Assets, so ticking both counts it twice";
 

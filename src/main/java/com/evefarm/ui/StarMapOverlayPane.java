@@ -148,7 +148,7 @@ final class StarMapOverlayPane extends ScrolledPanel {
 
         column.title("Danger");
         column.wide(check("Ships lost in the last hour, in red", Part.LOSSES));
-        column.wide(check("A warning when ships were lost on your way", Part.DANGER_AHEAD));
+        column.wide(check("Warnings for ships lost on your way and for hostiles on intel", Part.DANGER_AHEAD));
         column.row("Starting from:", amount(Amount.DANGER, count -> count == 1 ? "1 ship" : count + " ships"));
 
         column.title("Shortcuts");

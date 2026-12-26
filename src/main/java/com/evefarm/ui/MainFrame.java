@@ -13,6 +13,7 @@ import com.evefarm.util.AppPaths;
 import com.evefarm.util.Browser;
 import com.evefarm.util.Platform;
 import com.evefarm.util.Text;
+import com.evefarm.util.Threads;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLaf;
 
@@ -49,13 +50,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.stream.Stream;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 public final class MainFrame extends JFrame {
 
@@ -82,6 +83,10 @@ public final class MainFrame extends JFrame {
     private static final String AGENTS_PAGE = "agents";
     private static final String INDUSTRY_GROUP = "group.industry";
     private static final String CALCULATOR_PAGE = "industry";
+    private static final String PLANETS_GROUP = "group.planets";
+    private static final String PLANET_PLANNER_PAGE = "planetPlanner";
+    private static final String MINING_GROUP = "group.mining";
+    private static final String PRICE_HISTORY_PAGE = "priceHistory";
     private static final String MAP_PAGE = "map";
 
     private final AppContext appContext;
@@ -95,6 +100,8 @@ public final class MainFrame extends JFrame {
     private AgentsPanel agentsPanel;
     private StarMapPanel starMapPanel;
     private IndustryPanel industryPanel;
+    private PlanetPlannerPanel planetPlannerPanel;
+    private PriceHistoryPanel priceHistoryPanel;
     private final MainTabs mainTabs = new MainTabs(TabPanel::onShown, this::showTabMenu);
     private DataUpdater dataUpdater;
     private BackupRestoreFlow backupRestoreFlow;
@@ -115,6 +122,7 @@ public final class MainFrame extends JFrame {
         charactersItem.setIcon(FontAwesome.menu("user"));
         updateItem.setIcon(FontAwesome.menu("arrows-rotate"));
         settingsItem.setIcon(FontAwesome.menu("gear"));
+        addAlertsItem();
         showTabsItem.setIcon(FontAwesome.menu("eye"));
         backupItem.setIcon(FontAwesome.menu("box-archive"));
         restoreItem.setIcon(FontAwesome.menu("folder-open"));
@@ -165,13 +173,28 @@ public final class MainFrame extends JFrame {
                         appContext, "blueprints", new BlueprintsTableModel(), "blueprints",
                         "No blueprints yet.\nRun Update > Blueprints to read them from EVE.", () -> Stream.concat(
                                 appContext.blueprintService.getBlueprintRows().stream(),
-                                appContext.corporationService.blueprintRows().stream()).toList())),
-                page("mining", "Mining", "gem", new MiningPanel(appContext)));
+                                appContext.corporationService.blueprintRows().stream()).toList())));
+        planetPlannerPanel = new PlanetPlannerPanel(appContext);
+        group(PLANETS_GROUP, "Planets", "earth-europe",
+                page("planetary", "Colonies", "earth-europe", new PlanetaryPanel(appContext)),
+                page(PLANET_PLANNER_PAGE, "Planner", "calculator", planetPlannerPanel),
+                page("planetSchema", "Schematics", "sitemap",
+                        new PlanetSchemaPanel(appContext, this::planOnPlanets, this::showPriceHistory)));
+        priceHistoryPanel = new PriceHistoryPanel(appContext);
+        group(MINING_GROUP, "Mining", "gem",
+                page("oreValues", "What to Mine", "gem", new OreValuesPanel(appContext, this::showPriceHistory)),
+                page("refining", "Refining", "recycle", new RefiningPanel(appContext, this::showPriceHistory)),
+                page(PRICE_HISTORY_PAGE, "Price History", "chart-line", priceHistoryPanel),
+                page("compareMarkets", "Compare Markets", "right-left",
+                        new CompareMarketsPanel(appContext, this::showPriceHistory)),
+                page("mining", "Ledger", "book", new MiningPanel(appContext)));
         agentsPanel = new AgentsPanel(appContext, this::showOnMap);
         group(STANDINGS_GROUP, "Standings", "scale-balanced",
                 page(STANDINGS_PAGE, "Standings", "ranking-star", standingsPanel),
                 page(AGENTS_PAGE, "Agents", "id-badge", agentsPanel));
-        tab("skills", "Skills", "brain", new SkillsPanel(appContext));
+        group("skills", "Skills", "brain",
+                page("skills", "Planner", "brain", new SkillsPanel(appContext)),
+                page("clones", "Clones", "dna", new ClonesPanel(appContext)));
 
         rebuildTabs();
         SwingUtilities.invokeLater(starMapPanel::startOverlay);
@@ -227,6 +250,10 @@ public final class MainFrame extends JFrame {
         setupBeltKillAlerts();
         appContext.notificationService.addListener(notification -> SwingUtilities.invokeLater(
                 () -> showTrayNotification(notification.caption(), notification.text())));
+        appContext.alertService.addListener(notification -> SwingUtilities.invokeLater(
+                () -> showTrayNotification(notification.caption(), notification.text())));
+        appContext.alertService.apply();
+        appContext.intelService.apply();
         appContext.marketWatchService.addListener(() -> SwingUtilities.invokeLater(() -> {
             if (marketOrdersPanel.isShowing()) {
                 marketOrdersPanel.onShown();
@@ -250,9 +277,7 @@ public final class MainFrame extends JFrame {
             }
         };
         appContext.killService.addLogChangeListener(check);
-        Thread baseline = new Thread(check, "belt-kill-milestone");
-        baseline.setDaemon(true);
-        baseline.start();
+        Threads.start("belt-kill-milestone", check);
     }
 
     private void showTrayNotification(String caption, String text) {
@@ -313,9 +338,7 @@ public final class MainFrame extends JFrame {
         }
 
         announceIfJustUpdated();
-        Thread cleanup = new Thread(UpdateInstaller::cleanUpAfterUpdate, "update-cleanup");
-        cleanup.setDaemon(true);
-        cleanup.start();
+        Threads.start("update-cleanup", UpdateInstaller::cleanUpAfterUpdate);
 
         if (!AppInfo.isDevBuild()) {
             Timer startup = new Timer(FIRST_UPDATE_CHECK_DELAY_MILLIS, e -> checkForUpdates(UpdateCheck.STARTUP));
@@ -571,6 +594,16 @@ public final class MainFrame extends JFrame {
                 ranked.me(), ranked.te());
     }
 
+    private void planOnPlanets(int typeId) {
+        open(PLANETS_GROUP, PLANET_PLANNER_PAGE);
+        planetPlannerPanel.plan(typeId);
+    }
+
+    private void showPriceHistory(int typeId) {
+        open(MINING_GROUP, PRICE_HISTORY_PAGE);
+        priceHistoryPanel.open(typeId);
+    }
+
     private void showInAgents(long agentId) {
         open(STANDINGS_GROUP, AGENTS_PAGE);
         agentsPanel.reveal(agentId);
@@ -731,6 +764,14 @@ public final class MainFrame extends JFrame {
     private void showSettings() {
         SettingsDialog dialog = new SettingsDialog(this, appContext.settingsDao);
         dialog.setVisible(true);
+    }
+
+    private void addAlertsItem() {
+        JMenuItem alertsItem = new JMenuItem("Alerts...", FontAwesome.menu("triangle-exclamation"));
+        alertsItem.addActionListener(e -> new AlertsDialog(this, appContext.settingsDao,
+                appContext.alertService, appContext.voiceService,
+                appContext.killService.hasGameLogDirectory()).setVisible(true));
+        optionsMenu.insert(alertsItem, 1);
     }
 
     private void showTabVisibility() {

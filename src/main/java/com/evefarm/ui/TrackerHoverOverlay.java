@@ -9,17 +9,11 @@ import org.jfree.chart.plot.XYPlot;
 import org.jfree.data.time.TimeSeriesCollection;
 
 import javax.swing.Timer;
-import javax.swing.UIManager;
-import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Toolkit;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -28,20 +22,12 @@ import java.util.List;
 final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
 
     private static final int REVEAL_MILLIS = 500;
-    private static final int BOX_GAP = 14;
-    private static final int PADDING = 10;
-    private static final int ROW_GAP = 4;
-    private static final int DOT = 8;
-    private static final int ARC = 10;
 
     private final CompactIskNumberFormat valueFormat = new CompactIskNumberFormat(2);
     private int item = -1;
     private int mouseY;
     private double reveal = 1;
     private Timer revealTimer;
-
-    private record Row(String name, String value, Color color) {
-    }
 
     void hover(int item, int mouseY) {
         if (item != this.item || (item >= 0 && mouseY != this.mouseY)) {
@@ -106,85 +92,24 @@ final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
         if (x < area.getMinX() || x > area.getMaxX()) {
             return;
         }
-        boolean dark = FlatLaf.isLafDark();
-        Color foreground = UiColors.themed("Label.foreground", dark ? Color.LIGHT_GRAY : Color.BLACK);
-
         Shape clip = g.getClip();
         g.clip(area);
-        g.setColor(UiColors.withAlpha(foreground, 90));
-        g.setStroke(new BasicStroke(1f));
-        g.draw(new Line2D.Double(x, area.getMinY(), x, area.getMaxY()));
-        List<Row> rows = new ArrayList<>();
+        ChartHover.paintLine(g, area, x);
+        List<ChartHover.Row> rows = new ArrayList<>();
         for (int series = 0; series < dataset.getSeriesCount(); series++) {
             double value = dataset.getYValue(series, item);
             if (Double.isNaN(value)) {
                 continue;
             }
             String name = String.valueOf(dataset.getSeriesKey(series));
-            Color color = TrackerChartFactory.colorFor(name, dark);
-            rows.add(new Row(name, valueFormat.format(value), color));
-            double y = plot.getRangeAxis().valueToJava2D(value, area, plot.getRangeAxisEdge());
-            g.setColor(background);
-            g.fill(new Ellipse2D.Double(x - 5.5, y - 5.5, 11, 11));
-            g.setColor(color);
-            g.fill(new Ellipse2D.Double(x - 4, y - 4, 8, 8));
+            Color color = TrackerChartFactory.colorFor(name, FlatLaf.isLafDark());
+            rows.add(new ChartHover.Row(name, valueFormat.format(value), color));
+            ChartHover.paintDot(g, x, plot.getRangeAxis().valueToJava2D(value, area, plot.getRangeAxisEdge()), color,
+                    background);
         }
         g.setClip(clip);
-
         String title = DateUtil.format(Instant.ofEpochMilli(
                 dataset.getSeries(0).getTimePeriod(item).getFirstMillisecond()));
-        paintBox(g, area, x, title, rows, dark, background, foreground);
+        ChartHover.paintBox(g, area, x, mouseY, title, rows, background);
     }
-
-    private void paintBox(Graphics2D g, Rectangle2D area, double x, String title, List<Row> rows, boolean dark,
-                          Color background, Color foreground) {
-        Font font = UIManager.getFont("Label.font");
-        if (font == null) {
-            font = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
-        }
-        Font bold = font.deriveFont(Font.BOLD);
-        FontMetrics metrics = g.getFontMetrics(font);
-        FontMetrics boldMetrics = g.getFontMetrics(bold);
-        int rowHeight = metrics.getHeight();
-        int nameWidth = 0;
-        int valueWidth = 0;
-        for (Row row : rows) {
-            nameWidth = Math.max(nameWidth, metrics.stringWidth(row.name()));
-            valueWidth = Math.max(valueWidth, boldMetrics.stringWidth(row.value()));
-        }
-        int width = 2 * PADDING + Math.max(boldMetrics.stringWidth(title), DOT + 6 + nameWidth + 18 + valueWidth);
-        int height = 2 * PADDING + rowHeight + ROW_GAP + rows.size() * rowHeight;
-
-        double boxX = x + BOX_GAP;
-        if (boxX + width > area.getMaxX()) {
-            boxX = Math.max(area.getMinX(), x - BOX_GAP - width);
-        }
-        double boxY = Math.max(area.getMinY(), Math.min(mouseY - height / 2.0, area.getMaxY() - height));
-
-        g.setColor(new Color(0, 0, 0, dark ? 90 : 28));
-        g.fill(Shapes.box(boxX + 1, boxY + 2, width, height, ARC));
-        Shape box = Shapes.box(boxX, boxY, width, height, ARC);
-        g.setColor(dark ? UiColors.blend(Color.WHITE, background, 0.08) : Color.WHITE);
-        g.fill(box);
-        g.setColor(UiColors.withAlpha(foreground, dark ? 70 : 45));
-        g.setStroke(new BasicStroke(1f));
-        g.draw(box);
-
-        g.setFont(bold);
-        g.setColor(foreground);
-        g.drawString(title, (float) (boxX + PADDING), (float) (boxY + PADDING + metrics.getAscent()));
-        double rowY = boxY + PADDING + rowHeight + ROW_GAP;
-        for (Row row : rows) {
-            g.setColor(row.color());
-            g.fill(new Ellipse2D.Double(boxX + PADDING, rowY + (rowHeight - DOT) / 2.0, DOT, DOT));
-            g.setColor(foreground);
-            g.setFont(font);
-            g.drawString(row.name(), (float) (boxX + PADDING + DOT + 6), (float) (rowY + metrics.getAscent()));
-            g.setFont(bold);
-            g.drawString(row.value(), (float) (boxX + width - PADDING - boldMetrics.stringWidth(row.value())),
-                    (float) (rowY + metrics.getAscent()));
-            rowY += rowHeight;
-        }
-    }
-
 }

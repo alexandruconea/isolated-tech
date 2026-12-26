@@ -19,7 +19,6 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JViewport;
 import java.awt.BorderLayout;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -72,7 +71,7 @@ public final class ValuesPanel extends TabPanel {
         cardsContainer.setOpaque(false);
         cardsContainer.setLayout(new ResponsiveGrid(20));
         cardsScrollPane.setBorder(BorderFactory.createEmptyBorder());
-        FillViewportPanel content = new FillViewportPanel();
+        FillViewportPanel content = new FillViewportPanel(new BorderLayout(0, 20));
         content.setBorder(BorderFactory.createEmptyBorder(2, 12, 12, 12));
         content.add(cardsContainer, BorderLayout.NORTH);
         cardsScrollPane.setViewportView(content);
@@ -206,23 +205,6 @@ public final class ValuesPanel extends TabPanel {
             total = total.with(card.summary());
         }
         return total;
-    }
-
-    private static final class FillViewportPanel extends ScrolledPanel {
-
-        FillViewportPanel() {
-            super(new BorderLayout(0, 20));
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-            return getParent() instanceof JViewport viewport && viewport.getWidth() >= getMinimumSize().width;
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportHeight() {
-            return getParent() instanceof JViewport viewport && viewport.getHeight() > getPreferredSize().height;
-        }
     }
 
     private JLabel characterLabel;

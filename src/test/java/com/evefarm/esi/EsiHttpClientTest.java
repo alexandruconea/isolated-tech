@@ -8,11 +8,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -26,12 +28,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class EsiHttpClientTest {
 
@@ -43,7 +49,8 @@ class EsiHttpClientTest {
 
     private final Deque<Reply> replies = new ArrayDeque<>();
     private final List<Seen> seen = Collections.synchronizedList(new ArrayList<>());
-    private final List<Integer> waits = new ArrayList<>();
+    private final List<Duration> waits = new ArrayList<>();
+    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-25T12:00:00Z"));
     private HttpServer server;
     private EsiHttpClient client;
     private final CountDownLatch testOver = new CountDownLatch(1);
@@ -68,7 +75,12 @@ class EsiHttpClientTest {
     }
 
     private EsiHttpClient client(Duration silenceLimit) {
-        return new EsiHttpClient("http://127.0.0.1:" + server.getAddress().getPort(), waits::add, silenceLimit);
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(call -> now.get());
+        return new EsiHttpClient("http://127.0.0.1:" + server.getAddress().getPort(), new EsiLimits(clock, wait -> {
+            waits.add(wait);
+            now.set(now.get().plus(wait));
+        }), silenceLimit);
     }
 
     @AfterEach
@@ -148,19 +160,118 @@ class EsiHttpClientTest {
         replies.add(new Reply(200, Map.of(), "[]"));
 
         assertEquals("[]", client.get("/markets/prices/", null, Map.of()));
-        assertEquals(List.of(7), waits);
+        assertEquals(List.of(Duration.ofSeconds(7)), waits);
         assertEquals(2, seen.size());
+    }
+
+    @Test
+    void aRouteThatKeepsRefusingIsGivenUpAfterThreeTries() {
+        for (int i = 0; i < 3; i++) {
+            replies.add(new Reply(429, Map.of("Retry-After", "2"), "{\"error\":\"Too many requests\"}"));
+        }
+
+        EsiException error = assertThrows(EsiException.class, () -> client.get("/markets/prices/", null, Map.of()));
+
+        assertEquals("ESI answered HTTP 429: Too many requests", error.getMessage());
+        assertEquals(List.of(Duration.ofSeconds(2), Duration.ofSeconds(2)), waits);
+    }
+
+    @Test
+    void onlyTheRouteThatIsLimitedHasToWait() {
+        for (int i = 0; i < 3; i++) {
+            replies.add(new Reply(429, Map.of("Retry-After", "30"), ""));
+        }
+        assertThrows(EsiException.class, () -> client.get("/characters/1/notifications/", "one", Map.of()));
+        waits.clear();
+        replies.add(new Reply(200, Map.of(), "[]"));
+        replies.add(new Reply(200, Map.of(), "[]"));
+        replies.add(new Reply(200, Map.of(), "[]"));
+
+        client.get("/characters/1/wallet/", "one", Map.of());
+        client.get("/characters/2/notifications/", "another", Map.of());
+        assertEquals(List.of(), waits);
+        client.get("/characters/1/notifications/", "one", Map.of());
+        assertEquals(List.of(Duration.ofSeconds(30)), waits);
+    }
+
+    @Test
+    void aServerThatDidntAnswerIsAskedOnceMore() {
+        replies.add(new Reply(504, Map.of(), "<html><body>Gateway Timeout</body></html>"));
+        replies.add(new Reply(200, Map.of(), "[5]"));
+
+        assertEquals("[5]", client.postJson("/universe/names/", null, List.of(5)));
+        assertEquals(List.of(Duration.ofSeconds(2)), waits);
+    }
+
+    @Test
+    void whileEveIsDownItIsNotAskedTwiceForEverything() {
+        for (int i = 0; i < 4; i++) {
+            replies.add(new Reply(503, Map.of(), "<html><body>Downtime</body></html>"));
+        }
+
+        assertEquals("ESI answered HTTP 503", assertThrows(EsiException.class,
+                () -> client.get("/markets/prices/", null, Map.of())).getMessage());
+        assertThrows(EsiException.class, () -> client.get("/markets/prices/", null, Map.of()));
+        assertThrows(EsiException.class, () -> client.get("/markets/prices/", null, Map.of()));
+
+        assertEquals(4, seen.size());
+        assertEquals(1, waits.size());
+    }
+
+    @Test
+    void aDestinationIsNeverSentTwice() {
+        replies.add(new Reply(504, Map.of(), ""));
+
+        assertThrows(EsiException.class,
+                () -> new AutopilotApi(client).addWaypoint(30_000_142L, true, "token"));
+
+        assertEquals(1, seen.size());
+    }
+
+    @Test
+    void whoeverIsStoppedWhileWaitingDoesNotAskAgain() {
+        replies.add(new Reply(429, Map.of(), ""));
+        EsiHttpClient impatient = new EsiHttpClient("http://127.0.0.1:" + server.getAddress().getPort(),
+                new EsiLimits(Clock.systemUTC(), wait -> {
+                    throw new InterruptedException();
+                }), Duration.ofSeconds(20));
+
+        assertThrows(IllegalStateException.class, () -> impatient.get("/markets/prices/", null, Map.of()));
+
+        assertTrue(Thread.interrupted());
+        assertEquals(1, seen.size());
+    }
+
+    @Test
+    void packedAnswersAreUnpacked() throws IOException {
+        ByteArrayOutputStream packed = new ByteArrayOutputStream();
+        try (GZIPOutputStream out = new GZIPOutputStream(packed)) {
+            out.write("[\"Amarr\"]".getBytes(StandardCharsets.UTF_8));
+        }
+        server.createContext("/universe/packed/", exchange -> {
+            assertEquals("gzip", exchange.getRequestHeaders().getFirst("Accept-Encoding"));
+            exchange.getResponseHeaders().add("Content-Encoding", "gzip");
+            exchange.sendResponseHeaders(200, packed.size());
+            try (OutputStream out = exchange.getResponseBody()) {
+                packed.writeTo(out);
+            }
+        });
+
+        assertEquals("[\"Amarr\"]", client.get("/universe/packed/", null, Map.of()));
     }
 
     @Test
     void whenTheErrorBudgetRunsLowTheNextRequestWaitsForTheReset() {
         replies.add(new Reply(200, Map.of("X-Esi-Error-Limit-Remain", "3", "X-Esi-Error-Limit-Reset", "9"), "[]"));
         replies.add(new Reply(200, Map.of("X-Esi-Error-Limit-Remain", "100", "X-Esi-Error-Limit-Reset", "60"), "[]"));
+        replies.add(new Reply(200, Map.of("X-Esi-Error-Limit-Remain", "99", "X-Esi-Error-Limit-Reset", "60"), "[]"));
 
         client.get("/markets/prices/", null, Map.of());
         client.get("/markets/prices/", null, Map.of());
 
-        assertEquals(List.of(9), waits);
+        assertEquals(List.of(Duration.ofSeconds(9)), waits);
+        client.get("/markets/prices/", null, Map.of());
+        assertEquals(1, waits.size(), "once the budget is full again nobody waits");
     }
 
     @Test
@@ -169,7 +280,7 @@ class EsiHttpClientTest {
         replies.add(new Reply(200, Map.of(), "[]"));
 
         assertEquals("[]", client.get("/markets/prices/", null, Map.of()));
-        assertEquals(List.of(1), waits);
+        assertEquals(List.of(Duration.ofSeconds(1)), waits);
     }
 
     @Test
@@ -188,16 +299,17 @@ class EsiHttpClientTest {
                 () -> client.get("/universe/types/1/", null, Map.of()));
 
         assertEquals(404, error.statusCode());
+        assertEquals("ESI answered HTTP 404: Type not found", error.getMessage());
     }
 
     @Test
     void retryAfterIsHonouredWithinSaneBounds() {
-        assertEquals(12, EsiHttpClient.retryAfterSeconds(Optional.of("12")));
-        assertEquals(5, EsiHttpClient.retryAfterSeconds(Optional.empty()), "no header -> default wait");
-        assertEquals(5, EsiHttpClient.retryAfterSeconds(Optional.of("Wed, 21 Oct 2026 07:28:00 GMT")),
+        assertEquals(12, EsiLimits.retryAfterSeconds(Optional.of("12")));
+        assertEquals(5, EsiLimits.retryAfterSeconds(Optional.empty()), "no header -> default wait");
+        assertEquals(5, EsiLimits.retryAfterSeconds(Optional.of("Wed, 21 Oct 2026 07:28:00 GMT")),
                 "an HTTP-date isn't parsed -> default wait");
-        assertEquals(60, EsiHttpClient.retryAfterSeconds(Optional.of("3600")), "never block a thread for an hour");
-        assertEquals(1, EsiHttpClient.retryAfterSeconds(Optional.of("0")));
+        assertEquals(60, EsiLimits.retryAfterSeconds(Optional.of("3600")), "never block a thread for an hour");
+        assertEquals(1, EsiLimits.retryAfterSeconds(Optional.of("0")));
     }
 
     @Test

@@ -51,6 +51,7 @@ public final class TrackerSnapshotService {
     private final SnapshotDao snapshotDao;
     private final SkillPointFilterDao skillPointFilterDao;
     private final SettingsDao settingsDao;
+    private final LpTargetSettings lpTargetSettings;
     private final IndustryCatalogService industryCatalogService;
 
     public TrackerSnapshotService(AuthService authService, WalletApi walletApi, ClonesApi clonesApi,
@@ -58,7 +59,8 @@ public final class TrackerSnapshotService {
                                    SkillsApi skillsApi, LoyaltyPointService loyaltyPointService,
                                    PriceService priceService, AssetDao assetDao,
                                    SnapshotDao snapshotDao, SkillPointFilterDao skillPointFilterDao,
-                                   SettingsDao settingsDao, IndustryCatalogService industryCatalogService) {
+                                   SettingsDao settingsDao, LpTargetSettings lpTargetSettings,
+                                   IndustryCatalogService industryCatalogService) {
         this.authService = authService;
         this.walletApi = walletApi;
         this.clonesApi = clonesApi;
@@ -72,6 +74,7 @@ public final class TrackerSnapshotService {
         this.snapshotDao = snapshotDao;
         this.skillPointFilterDao = skillPointFilterDao;
         this.settingsDao = settingsDao;
+        this.lpTargetSettings = lpTargetSettings;
         this.industryCatalogService = industryCatalogService;
     }
 
@@ -183,8 +186,7 @@ public final class TrackerSnapshotService {
                 .filter(p -> p.corporationId() == corporationId)
                 .mapToLong(LoyaltyPointRow::loyaltyPoints)
                 .findFirst().orElse(0);
-        return lpBalance * settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP,
-                SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP);
+        return lpBalance * lpTargetSettings.targets().of(corporationId);
     }
 
     private double skillPointValue(long totalSkillPoints, long extraMinimumSp) {

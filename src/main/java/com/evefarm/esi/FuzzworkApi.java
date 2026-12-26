@@ -2,16 +2,13 @@ package com.evefarm.esi;
 
 import com.evefarm.esi.dto.FuzzworkAggregateDto;
 import com.evefarm.esi.dto.FuzzworkBlueprintDto;
+import com.evefarm.model.MarketPlace;
 import com.evefarm.util.Chunks;
 import com.evefarm.util.Http;
+import com.evefarm.util.Json;
+import com.evefarm.util.WebService;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
@@ -26,90 +23,39 @@ public final class FuzzworkApi {
     private static final Logger LOG = Logger.getLogger(FuzzworkApi.class.getName());
     private static final String BASE_URL = "https://market.fuzzwork.co.uk/aggregates/";
     private static final String BLUEPRINT_URL = "https://www.fuzzwork.co.uk/blueprint/api/blueprint.php";
-    private static final String STATIC_DATA_CSV_URL = "https://www.fuzzwork.co.uk/dump/latest/csv/";
-    private static final int JITA_4_4_STATION_ID = 60003760;
+    private static final String STATIC_DATA_URL = "https://www.fuzzwork.co.uk/dump/latest/csv/";
     private static final int BATCH_SIZE = 200;
+    private static final TypeReference<Map<Integer, FuzzworkAggregateDto>> AGGREGATES = new TypeReference<>() {
+    };
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final WebService market = new WebService("Fuzzwork Market Data", Duration.ofSeconds(20));
+    private final WebService staticData = new WebService("Fuzzwork's copy of EVE's data", Duration.ofSeconds(60));
 
     public Map<Integer, FuzzworkAggregateDto> fetchAggregates(List<Integer> typeIds) {
+        return fetchAggregates(MarketPlace.JITA, typeIds);
+    }
+
+    public Map<Integer, FuzzworkAggregateDto> fetchAggregates(MarketPlace place, List<Integer> typeIds) {
         Map<Integer, FuzzworkAggregateDto> result = new HashMap<>();
         for (List<Integer> batch : Chunks.of(typeIds, BATCH_SIZE)) {
-            result.putAll(fetchBatch(batch));
+            String url = BASE_URL + (place.isRegion() ? "?region=" : "?station=") + place.id() + "&types="
+                    + batch.stream().map(String::valueOf).collect(Collectors.joining(","));
+            result.putAll(Json.read(market.get(url).text(), AGGREGATES, "the prices from Fuzzwork"));
         }
         return result;
     }
 
-    private Map<Integer, FuzzworkAggregateDto> fetchBatch(List<Integer> typeIds) {
-        String typesParam = typeIds.stream().map(String::valueOf).collect(Collectors.joining(","));
-        String url = BASE_URL + "?station=" + JITA_4_4_STATION_ID + "&types=" + typesParam;
-
-        try {
-            HttpResponse<String> response = get(url, Duration.ofSeconds(20));
-            if (response.statusCode() / 100 != 2) {
-                throw new IllegalStateException("Fuzzwork request failed: HTTP " + response.statusCode());
-            }
-            Map<String, FuzzworkAggregateDto> parsed = objectMapper.readValue(response.body(),
-                    new TypeReference<Map<String, FuzzworkAggregateDto>>() {
-                    });
-            Map<Integer, FuzzworkAggregateDto> result = new HashMap<>();
-            for (Map.Entry<String, FuzzworkAggregateDto> entry : parsed.entrySet()) {
-                try {
-                    result.put(Integer.parseInt(entry.getKey()), entry.getValue());
-                } catch (NumberFormatException ignored) {
-                }
-            }
-            return result;
-        } catch (IllegalStateException e) {
-            throw e;
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
-            throw new IllegalStateException("Failed to reach Fuzzwork Market Data", e);
-        }
-    }
-
     public Optional<FuzzworkBlueprintDto> fetchBlueprintMaterials(int blueprintTypeId) {
         try {
-            HttpResponse<String> response = get(BLUEPRINT_URL + "?typeid=" + blueprintTypeId, Duration.ofSeconds(20));
-            if (response.statusCode() / 100 != 2) {
-                return Optional.empty();
-            }
-            return Optional.ofNullable(objectMapper.readValue(response.body(), FuzzworkBlueprintDto.class));
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
+            return Optional.ofNullable(Json.read(market.get(BLUEPRINT_URL + "?typeid=" + blueprintTypeId).text(),
+                    FuzzworkBlueprintDto.class, "a blueprint from Fuzzwork"));
+        } catch (IllegalStateException e) {
             LOG.log(Level.WARNING, "Couldn't read the materials of blueprint " + blueprintTypeId + " from Fuzzwork", e);
             return Optional.empty();
         }
     }
 
-    public String fetchStaticDataCsv(String fileName) {
-        try {
-            HttpResponse<String> response = get(STATIC_DATA_CSV_URL + fileName, Duration.ofSeconds(60));
-            if (response.statusCode() / 100 != 2) {
-                throw new IllegalStateException("Fuzzwork static data request failed: HTTP " + response.statusCode());
-            }
-            return response.body();
-        } catch (IllegalStateException e) {
-            throw e;
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
-            throw new IllegalStateException("Failed to reach Fuzzwork static data dump for " + fileName, e);
-        }
-    }
-
-    private static HttpResponse<String> get(String url, Duration silenceLimit)
-            throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("User-Agent", EsiConfig.USER_AGENT)
-                .GET()
-                .build();
-        return Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), silenceLimit);
+    public Http.Body fetchStaticData(String fileName) {
+        return staticData.get(STATIC_DATA_URL + fileName);
     }
 }

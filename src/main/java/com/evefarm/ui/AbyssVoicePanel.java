@@ -41,10 +41,7 @@ final class AbyssVoicePanel extends JPanel {
         aggroCheck.addActionListener(e -> aggroToggled());
         appContext.aggroWatchService.addListener(alert -> SwingUtilities.invokeLater(() -> showAggro(alert)));
 
-        int volume = Math.clamp(appContext.settingsDao.getInt(SettingsDao.VOICE_VOLUME, 100), 0, 100);
-        volumeSlider.setValue(volume);
-        volumeLabel.setText(volume + "%");
-        appContext.voiceService.setVolume(volume);
+        reload();
         volumeSlider.setToolTipText("How loud the aggro announcements are");
         volumeSample.setRepeats(false);
         volumeSlider.addChangeListener(e -> {
@@ -55,6 +52,16 @@ final class AbyssVoicePanel extends JPanel {
             }
         });
         updateLogWatch();
+    }
+
+    void reload() {
+        int volume = Math.clamp(appContext.settingsDao.getInt(SettingsDao.VOICE_VOLUME, 100), 0, 100);
+        if (volume != volumeSlider.getValue()) {
+            volumeSlider.setValue(volume);
+            volumeSample.stop();
+        }
+        volumeLabel.setText(volume + "%");
+        appContext.voiceService.setVolume(volume);
     }
 
     private void buildRows() {
@@ -76,11 +83,7 @@ final class AbyssVoicePanel extends JPanel {
     private void updateLogWatch() {
         boolean wanted = aggroCheck.isSelected();
         boolean folderFound = appContext.killService.hasGameLogDirectory();
-        if (wanted && folderFound) {
-            appContext.aggroWatchService.start();
-        } else {
-            appContext.aggroWatchService.stop();
-        }
+        appContext.aggroWatchService.want("aggro voice", wanted && folderFound);
         aggroLabel.setText(!aggroCheck.isSelected() ? "Off"
                 : !folderFound ? "EVE's Gamelogs folder wasn't found - set it in Options > Settings"
                 : !appContext.voiceService.isAvailable() ? "No speech program found - install speech-dispatcher "

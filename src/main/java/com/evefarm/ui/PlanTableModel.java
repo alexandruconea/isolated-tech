@@ -1,9 +1,9 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.PlanRow;
-import com.evefarm.service.SkillPlanText;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.util.RomanNumerals;
 import com.evefarm.util.Text;
 
 import java.time.Duration;
@@ -22,7 +22,7 @@ public final class PlanTableModel extends ColumnTableModel<PlanRow> {
             new ColumnDef<>("position", "#", Integer.class, PlanRow::position,
                     "The training order"),
             new ColumnDef<>("skill", "Skill", String.class,
-                    r -> r.skillName() + " " + SkillPlanText.roman(r.entry().level()),
+                    r -> r.skillName() + " " + RomanNumerals.of(r.entry().level()),
                     "The skill and the level to train"),
             new ColumnDef<>("type", "Type", String.class, r -> r.entry().planned() ? "Planned" : "Prerequisite",
                     "Planned when you added it, Prerequisite when a planned skill needs it"),

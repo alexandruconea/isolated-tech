@@ -2,24 +2,19 @@ package com.evefarm.service;
 
 import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
-import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.SellingFees;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.HubMarket.Fill;
+import com.evefarm.util.Parallel;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.logging.Logger;
 
 public final class TradeHubService {
@@ -61,8 +56,8 @@ public final class TradeHubService {
     private final Map<String, Read> orders = new ConcurrentHashMap<>();
 
     public TradeHubService(MarketsApi marketsApi, MarketHistoryService marketHistoryService,
-                           UniverseApi universeApi) {
-        this(marketsApi, marketHistoryService, new JumpCounter(universeApi), Clock.systemUTC());
+                           JumpCounter jumpCounter) {
+        this(marketsApi, marketHistoryService, jumpCounter, Clock.systemUTC());
     }
 
     TradeHubService(MarketsApi marketsApi, MarketHistoryService marketHistoryService, JumpCounter jumpCounter,
@@ -74,13 +69,8 @@ public final class TradeHubService {
     }
 
     public List<Market> markets(int typeId, Long buildSystemId) {
-        List<Future<Market>> pending = new ArrayList<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(TradeHub.values().length)) {
-            for (TradeHub hub : TradeHub.values()) {
-                pending.add(executor.submit(() -> market(hub, typeId, buildSystemId)));
-            }
-        }
-        return pending.stream().map(Future::resultNow).toList();
+        return Parallel.map(List.of(TradeHub.values()), TradeHub.values().length,
+                hub -> market(hub, typeId, buildSystemId));
     }
 
     private Market market(TradeHub hub, int typeId, Long buildSystemId) {
@@ -91,24 +81,14 @@ public final class TradeHubService {
             LOG.warning("Couldn't read the market of " + hub.label() + ": " + e.getMessage());
             return Market.failed(hub, e.getMessage());
         }
-        Map<Long, Integer> jumpsToHub = jumpCounter.toSystem(HubMarket.systemsToMeasure(all, hub), hub.systemId(),
-                "its buy orders in " + hub.label() + " are left out");
+        Map<Long, Integer> jumpsToHub = jumpCounter.toSystem(HubMarket.systemsToMeasure(all, hub), hub.systemId());
         Double soldPerDay = marketHistoryService.dailyVolumes(hub.regionId(), List.of(typeId)).get(typeId);
         return new Market(hub, all, jumpsToHub, soldPerDay, jumps(buildSystemId, hub), null);
     }
 
     private Integer jumps(Long buildSystemId, TradeHub hub) {
-        if (buildSystemId == null) {
-            return null;
-        }
-        try {
-            OptionalInt jumps = jumpCounter.between(buildSystemId, hub.systemId());
-            return jumps.isPresent() ? jumps.getAsInt() : null;
-        } catch (RuntimeException e) {
-            LOG.warning("Couldn't read how many jumps " + hub.label() + " is from system " + buildSystemId + ": "
-                    + e.getMessage());
-            return null;
-        }
+        return buildSystemId == null ? null
+                : jumpCounter.toSystem(List.of(buildSystemId), hub.systemId()).get(buildSystemId);
     }
 
     private List<MarketOrderDto> orders(long regionId, int typeId) {
@@ -122,11 +102,12 @@ public final class TradeHubService {
         try {
             fresh = marketsApi.listRegionOrders(regionId, typeId);
         } catch (EsiException e) {
-            if (e.statusCode() != 400 && e.statusCode() != 404 && e.statusCode() != 422) {
+            if (!e.isNothingThere()) {
                 throw e;
             }
             fresh = List.of();
         }
+        orders.values().removeIf(old -> !old.at().plus(ORDERS_MAX_AGE).isAfter(now));
         orders.put(key, new Read(fresh, now));
         return fresh;
     }

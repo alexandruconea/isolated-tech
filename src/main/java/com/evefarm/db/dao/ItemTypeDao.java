@@ -54,6 +54,23 @@ public final class ItemTypeDao {
         }
     }
 
+    public List<ItemType> listAll() {
+        String sql = "SELECT type_id, type_name, is_officer FROM sde_item_type";
+        synchronized (database) {
+            List<ItemType> result = new ArrayList<>();
+            try (PreparedStatement ps = database.connection().prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(new ItemType(rs.getInt("type_id"), rs.getString("type_name"),
+                            rs.getInt("is_officer") == 1));
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to list the item types", e);
+            }
+            return result;
+        }
+    }
+
     public List<ItemType> search(String text, int limit) {
         String sql = """
                 SELECT type_id, type_name, is_officer FROM sde_item_type

@@ -39,7 +39,7 @@ public final class CsvTable {
             return null;
         }
         String value = row.get(index);
-        return value == null || value.isBlank() || "None".equals(value) ? null : value.strip();
+        return value == null || value.isBlank() || "None".equals(value) ? null : Text.neverHtml(value.strip());
     }
 
     public Integer integer(List<String> row, String column) {

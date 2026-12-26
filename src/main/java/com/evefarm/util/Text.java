@@ -1,8 +1,12 @@
 package com.evefarm.util;
 
+import java.util.List;
 import java.util.Locale;
 
 public final class Text {
+
+    private static final String HTML = "<html>";
+    private static final int LONGEST_SNIPPET = 200;
 
     public static String escapeHtml(String text) {
         StringBuilder out = new StringBuilder(text.length());
@@ -18,8 +22,22 @@ public final class Text {
         return out.toString();
     }
 
+    public static String neverHtml(String text) {
+        return text != null && text.regionMatches(true, 0, HTML, 0, HTML.length()) ? " " + text : text;
+    }
+
+    public static String snippet(String text) {
+        String oneLine = text == null ? "" : text.replaceAll("\\s+", " ").strip();
+        return oneLine.length() <= LONGEST_SNIPPET ? oneLine : oneLine.substring(0, LONGEST_SNIPPET) + "...";
+    }
+
     public static String count(long value) {
         return String.format(Locale.US, "%,d", value);
+    }
+
+    public static String listed(List<String> names) {
+        return names.size() < 2 ? String.join("", names)
+                : String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();
     }
 
     public static String titleCase(String identifier) {

@@ -13,6 +13,7 @@ import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.CharacterService;
+import com.evefarm.service.IntelService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.JumpPlanner;
@@ -48,8 +49,10 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
@@ -73,8 +76,10 @@ import java.util.stream.Stream;
 public final class StarMapPanel extends TabPanel {
 
     private static final int REFRESH_MILLIS = 60_000;
+    private static final int INTEL_MILLIS = 5_000;
     private static final int SUGGESTIONS = 12;
     private static final int SIDE_WIDTH = 296;
+    private static final int TAB_SIDES = 7;
     private static final long JITA = 30_000_142L;
     private static final StarMap NOTHING = new StarMap(List.of(), List.of(), List.of());
 
@@ -136,12 +141,16 @@ public final class StarMapPanel extends TabPanel {
     private StarMapCamera.Spot arrival = StarMapCamera.Spot.WHOLE_MAP;
     private boolean opening;
     private boolean jumping;
+    private IntelService intel;
+    private StarMapIntelPane intelPane;
+    private Map<Long, IntelService.Report> hostiles = Map.of();
 
     public StarMapPanel(AppContext appContext, LongConsumer showInAgents) {
         this(appContext.starMapService, appContext.starMapLiveService, appContext.wormholeService,
                 appContext.characterLocationService, appContext.agentDao, appContext.agentImportService,
                 appContext.jumpService, appContext.autopilotService, appContext.characterService,
                 appContext.itemIconService, appContext.settingsDao, showInAgents);
+        readIntel(appContext.intelService);
     }
 
     StarMapPanel(StarMapService mapService, StarMapLiveService liveService, WormholeService wormholeService,
@@ -212,6 +221,11 @@ public final class StarMapPanel extends TabPanel {
         tabs.addTab("Route", routePane);
         tabs.addTab("Jump", jumpPane);
         tabs.setPreferredSize(new Dimension(SIDE_WIDTH, 100));
+        Insets tabInsets = UIManager.getInsets("TabbedPane.tabInsets");
+        if (tabInsets != null) {
+            tabs.putClientProperty("JTabbedPane.tabInsets",
+                    new Insets(tabInsets.top, TAB_SIDES, tabInsets.bottom, TAB_SIDES));
+        }
 
         view.setBorder(new RoundedEdge(colors.border()));
         JPanel center = new JPanel(new BorderLayout());
@@ -224,6 +238,41 @@ public final class StarMapPanel extends TabPanel {
         add(toolbar, BorderLayout.NORTH);
         add(center, BorderLayout.CENTER);
         add(statusLabel, BorderLayout.SOUTH);
+    }
+
+    void readIntel(IntelService service) {
+        intel = service;
+        intelPane = new StarMapIntelPane(service, this::choose);
+        tabs.addTab("Intel", intelPane);
+        service.addListener(() -> SwingUtilities.invokeLater(this::showIntel));
+        new Timer(INTEL_MILLIS, e -> {
+            if (isWatched()) {
+                showIntel();
+            }
+        }).start();
+        showIntel();
+    }
+
+    private void showIntel() {
+        if (intel == null) {
+            return;
+        }
+        Map<Long, IntelService.Report> before = hostiles;
+        hostiles = intel.hostiles();
+        Instant now = Instant.now();
+        Map<Integer, Double> rings = new HashMap<>();
+        hostiles.forEach((id, report) -> {
+            int system = map.indexOf(id);
+            if (system >= 0) {
+                rings.put(system, StarMapIntelPane.strength(report.at(), now));
+            }
+        });
+        view.showHostiles(rings);
+        intelPane.refresh(map);
+        if (!before.keySet().equals(hostiles.keySet())) {
+            showSystem();
+            overlay.refresh();
+        }
     }
 
     private static JButton wayButton(Icon icon) {
@@ -315,6 +364,7 @@ public final class StarMapPanel extends TabPanel {
     @Override
     void onShown() {
         reloadCharacters();
+        showIntel();
         if (map.isEmpty()) {
             openMap();
         } else {
@@ -426,6 +476,7 @@ public final class StarMapPanel extends TabPanel {
         refreshLive();
         follower.ask();
         findWantedAgent();
+        showIntel();
     }
 
     void showAgent(long agentId) {
@@ -638,8 +689,11 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private List<Fact> facts(int system) {
-        return Stream.concat(StarMapFacts.of(map, system, live, mine, pilotsIn(system)).stream(),
-                StarMapFacts.wormholes(map, system, knownShortcuts(), Instant.now()).stream()).toList();
+        Instant now = Instant.now();
+        return Stream.of(StarMapFacts.intel(hostiles.get(map.system(system).id()), now),
+                        StarMapFacts.of(map, system, live, mine, pilotsIn(system)),
+                        StarMapFacts.wormholes(map, system, knownShortcuts(), now))
+                .flatMap(List::stream).toList();
     }
 
     private List<String> pilotsIn(int system) {
@@ -893,6 +947,17 @@ public final class StarMapPanel extends TabPanel {
         @Override
         public Set<Integer> avoided() {
             return Set.copyOf(StarMapPanel.this.avoided());
+        }
+
+        @Override
+        public Set<Integer> hostiles() {
+            return hostiles.keySet().stream().map(map::indexOf).filter(system -> system >= 0)
+                    .collect(Collectors.toSet());
+        }
+
+        @Override
+        public int hostileRange() {
+            return intel == null ? IntelService.DEFAULT_ALERT_JUMPS : intel.alertJumps();
         }
 
         @Override

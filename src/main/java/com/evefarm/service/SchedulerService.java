@@ -5,6 +5,7 @@ import com.evefarm.auth.LoginExpiredException;
 import com.evefarm.db.dao.UpdateCooldownDao;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.util.Threads;
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import java.io.IOException;
@@ -15,7 +16,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -33,26 +33,10 @@ public final class SchedulerService {
     private static final int SNAPSHOT_RETRY_MINUTES = 5;
     private static final int SNAPSHOT_RETRIES = 12;
 
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "evefarm-scheduler");
-        t.setDaemon(true);
-        return t;
-    });
-    private final ScheduledExecutorService backupExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "evefarm-backup");
-        t.setDaemon(true);
-        return t;
-    });
-    private final ScheduledExecutorService gamelogExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "evefarm-gamelogs");
-        t.setDaemon(true);
-        return t;
-    });
-    private final ScheduledExecutorService notificationExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "evefarm-notifications");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService executor = Threads.timed("evefarm-scheduler");
+    private final ScheduledExecutorService backupExecutor = Threads.timed("evefarm-backup");
+    private final ScheduledExecutorService gamelogExecutor = Threads.timed("evefarm-gamelogs");
+    private final ScheduledExecutorService notificationExecutor = Threads.timed("evefarm-notifications");
 
     private final AuthService authService;
     private final CharacterService characterService;
@@ -290,8 +274,7 @@ public final class SchedulerService {
                 return true;
             }
             if (cause instanceof EsiException esi) {
-                int status = esi.statusCode();
-                return status >= 500 || status == 420 || status == 429;
+                return esi.statusCode() >= 500 || esi.isLimit();
             }
         }
         return false;

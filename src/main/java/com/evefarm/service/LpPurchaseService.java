@@ -3,7 +3,6 @@ package com.evefarm.service;
 import com.evefarm.db.dao.AssetDao;
 import com.evefarm.db.dao.LpPurchaseDao;
 import com.evefarm.db.dao.MarketOrderDao;
-import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.WalletJournalDao;
 import com.evefarm.db.dao.WalletJournalDao.LpStorePayment;
 import com.evefarm.db.dao.WalletTransactionDao;
@@ -148,7 +147,7 @@ public final class LpPurchaseService {
     private final PriceService priceService;
     private final MarketHistoryService marketHistoryService;
     private final SellingFeesService sellingFeesService;
-    private final SettingsDao settingsDao;
+    private final LpTargetSettings lpTargetSettings;
     private final LpOfferPricingService lpOfferPricingService;
     private final LoyaltyPointService loyaltyPointService;
     private final CharacterService characterService;
@@ -157,7 +156,7 @@ public final class LpPurchaseService {
     public LpPurchaseService(LpPurchaseDao lpPurchaseDao, WalletJournalDao walletJournalDao,
                              WalletTransactionDao walletTransactionDao, MarketOrderDao marketOrderDao,
                              AssetDao assetDao, PriceService priceService, MarketHistoryService marketHistoryService,
-                             SellingFeesService sellingFeesService, SettingsDao settingsDao,
+                             SellingFeesService sellingFeesService, LpTargetSettings lpTargetSettings,
                              LpOfferPricingService lpOfferPricingService, LoyaltyPointService loyaltyPointService,
                              CharacterService characterService, TypeNameCacheService typeNameCacheService) {
         this.lpPurchaseDao = lpPurchaseDao;
@@ -168,7 +167,7 @@ public final class LpPurchaseService {
         this.priceService = priceService;
         this.marketHistoryService = marketHistoryService;
         this.sellingFeesService = sellingFeesService;
-        this.settingsDao = settingsDao;
+        this.lpTargetSettings = lpTargetSettings;
         this.lpOfferPricingService = lpOfferPricingService;
         this.loyaltyPointService = loyaltyPointService;
         this.characterService = characterService;
@@ -183,7 +182,7 @@ public final class LpPurchaseService {
                 .orElseThrow(() -> new IllegalStateException("EVE didn't send the name of the item "
                         + offer.itemName() + " makes, so the purchase can't be recorded yet. Try again in a minute."));
         Double target = offer.iskPerLpSell() != null && offer.iskPerLpSell() > 0 ? offer.iskPerLpSell()
-                : defaultTarget();
+                : lpTargetSettings.chosen(corporationId).orElse(null);
         String characterName = characterService.listCharacters().stream()
                 .filter(character -> character.characterId() == characterId)
                 .map(EveCharacter::characterName)
@@ -393,11 +392,6 @@ public final class LpPurchaseService {
         result.sort(Comparator.comparingDouble(Candidate::likelihood).reversed()
                 .thenComparing(candidate -> candidate.offer().itemName()));
         return result;
-    }
-
-    private Double defaultTarget() {
-        double target = settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP, 0);
-        return target > 0 ? target : null;
     }
 
     private static double orZero(Double value) {

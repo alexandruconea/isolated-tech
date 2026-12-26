@@ -26,7 +26,6 @@ import java.awt.LayoutManager;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 final class ValueCard {
@@ -203,9 +202,9 @@ final class ValueCard {
 
     private static String todayTip(Today today) {
         String tip = "ISK from missions and the LP earned today, as in LP Store > Report";
-        if (today != null && today.targetIskPerLp() > 0) {
-            tip += ". The total counts the LP at " + String.format(Locale.US, "%,.0f ISK/LP", today.targetIskPerLp())
-                    + ", your target set with Set ISK/LP Target... in Offers";
+        if (today != null && today.lpWorth().hasTarget()) {
+            tip += ". The total counts the LP at " + LpTargetText.of(today.lpWorth())
+                    + ", set with Set ISK/LP Target... in Offers";
         }
         return tip;
     }

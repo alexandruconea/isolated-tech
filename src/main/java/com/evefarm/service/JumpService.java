@@ -8,11 +8,9 @@ import com.evefarm.esi.dto.TypeDetailsDto;
 import com.evefarm.esi.dto.TypeGroupDto;
 import com.evefarm.model.JumpPilot;
 import com.evefarm.model.JumpShip;
-import com.evefarm.util.DateUtil;
+import com.evefarm.util.Parallel;
 
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,19 +18,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 public final class JumpService {
 
     private static final Logger LOG = Logger.getLogger(JumpService.class.getName());
-    private static final Duration MAX_AGE = Duration.ofDays(30);
-    static final Duration RETRY_AFTER = Duration.ofHours(1);
     private static final int SHIP_CATEGORY_ID = 6;
     private static final int PARALLEL_DOWNLOADS = 8;
     private static final int LOW_SLOTS = 12;
@@ -46,14 +37,11 @@ public final class JumpService {
 
     private final SkillCatalogApi api;
     private final JumpShipDao jumpShipDao;
-    private final SettingsDao settingsDao;
     private final CharacterService characterService;
     private final CharacterSkillDao characterSkillDao;
     private final PriceService priceService;
-    private final Clock clock;
-    private final Object refreshing = new Object();
+    private final CatalogRefresh refresh;
     private volatile List<JumpShip> ships;
-    private Instant downloadFailedAt = Instant.MIN;
 
     public JumpService(SkillCatalogApi api, JumpShipDao jumpShipDao, SettingsDao settingsDao,
                        CharacterService characterService, CharacterSkillDao characterSkillDao,
@@ -66,11 +54,11 @@ public final class JumpService {
                 Clock clock) {
         this.api = api;
         this.jumpShipDao = jumpShipDao;
-        this.settingsDao = settingsDao;
         this.characterService = characterService;
         this.characterSkillDao = characterSkillDao;
         this.priceService = priceService;
-        this.clock = clock;
+        this.refresh = new CatalogRefresh(settingsDao, SettingsDao.JUMP_SHIPS_IMPORTED_AT,
+                "the ships with a jump drive", clock);
     }
 
     public List<JumpShip> savedShips() {
@@ -83,56 +71,25 @@ public final class JumpService {
     }
 
     public Optional<List<JumpShip>> refreshIfStale() {
-        synchronized (refreshing) {
-            boolean usable = !savedShips().isEmpty();
-            Instant now = clock.instant();
-            boolean recent = settingsDao.get(SettingsDao.JUMP_SHIPS_IMPORTED_AT).flatMap(DateUtil::parseInstant)
-                    .map(at -> at.plus(MAX_AGE).isAfter(now)).orElse(false);
-            if (usable && (recent || downloadFailedAt.isAfter(now.minus(RETRY_AFTER)))) {
-                return Optional.empty();
-            }
-            try {
-                jumpShipDao.replaceAll(download());
-                settingsDao.set(SettingsDao.JUMP_SHIPS_IMPORTED_AT, now.toString());
-                ships = jumpShipDao.list();
-                LOG.info("Imported " + ships.size() + " ships with a jump drive");
-                return Optional.of(ships);
-            } catch (RuntimeException e) {
-                if (!usable) {
-                    throw e;
-                }
-                downloadFailedAt = now;
-                LOG.log(Level.WARNING, "Couldn't download the ships with a jump drive - using the ones downloaded "
-                        + "before", e);
-                return Optional.empty();
-            }
-        }
+        return refresh.ifDue(() -> !savedShips().isEmpty(), this::download) ? Optional.of(savedShips())
+                : Optional.empty();
     }
 
-    private List<JumpShip> download() {
+    private void download() {
         Map<Integer, JumpShip.Fuel> fuels = new ConcurrentHashMap<>();
-        List<Future<List<JumpShip>>> classes = new ArrayList<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_DOWNLOADS)) {
-            for (int groupId : api.listGroupIds(SHIP_CATEGORY_ID)) {
-                classes.add(executor.submit(() -> shipsOf(groupId, fuels)));
-            }
+        List<JumpShip> downloaded;
+        try {
+            downloaded = Parallel.map(api.listGroupIds(SHIP_CATEGORY_ID), PARALLEL_DOWNLOADS,
+                    groupId -> shipsOf(groupId, fuels)).stream().flatMap(List::stream).toList();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Couldn't download the ships with a jump drive", e);
         }
-        List<JumpShip> downloaded = classes.stream().flatMap(ships -> read(ships).stream()).toList();
         if (downloaded.isEmpty()) {
             throw new IllegalStateException("EVE returned no ships with a jump drive");
         }
-        return downloaded;
-    }
-
-    private static List<JumpShip> read(Future<List<JumpShip>> ships) {
-        try {
-            return ships.get();
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("Couldn't download the ships with a jump drive", e.getCause());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("The download of the ships with a jump drive was interrupted", e);
-        }
+        jumpShipDao.replaceAll(downloaded);
+        ships = jumpShipDao.list();
+        LOG.info("Imported " + ships.size() + " ships with a jump drive");
     }
 
     private List<JumpShip> shipsOf(int groupId, Map<Integer, JumpShip.Fuel> fuels) {

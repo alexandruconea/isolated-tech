@@ -6,6 +6,7 @@ import com.evefarm.ui.column.Isk;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
@@ -108,6 +109,34 @@ class TableStylerTest {
         Component iconCell = table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0);
 
         assertEquals(table.getBackground(), iconCell.getBackground());
+    }
+
+    @Test
+    void aTickThatCantBeChangedIsOnlyShownWhenItIsOn() {
+        JTable table = new JTable(new DefaultTableModel(new Object[][]{{true}, {false}, {true}, {false}},
+                new Object[]{"Use"}) {
+            @Override
+            public Class<?> getColumnClass(int column) {
+                return Boolean.class;
+            }
+
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return row < 2;
+            }
+        });
+        TableStyler.style(table);
+        TableStyler.style(table);
+
+        assertTrue(cell(table, 0) instanceof JCheckBox on && on.isSelected() && on.isEnabled());
+        assertTrue(cell(table, 1) instanceof JCheckBox off && !off.isSelected() && off.isEnabled());
+        assertTrue(cell(table, 2) instanceof JCheckBox fixed && fixed.isSelected() && !fixed.isEnabled());
+        assertTrue(cell(table, 3) instanceof JLabel nothing && nothing.getText().isEmpty());
+        assertEquals(TableStyler.stripeColor(table), cell(table, 1).getBackground());
+    }
+
+    private static Component cell(JTable table, int row) {
+        return table.prepareRenderer(table.getCellRenderer(row, 0), row, 0);
     }
 
     @Test

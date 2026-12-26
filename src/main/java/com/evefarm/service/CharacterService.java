@@ -7,6 +7,7 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.CharacterRole;
 import com.evefarm.model.EveCharacter;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -24,13 +25,12 @@ public final class CharacterService {
         this.settingsDao = settingsDao;
     }
 
-    public CharacterIdentity addCharacter(boolean corporation) throws Exception {
+    public CharacterIdentity addCharacter(boolean corporation) throws IOException {
         return authService.startLoginFlow(corporation);
     }
 
     public void removeCharacter(long characterId) {
-        characterDao.remove(characterId);
-        authService.forget(characterId);
+        authService.removeCharacter(characterId);
         if (mainCharacterId().filter(main -> main == characterId).isPresent()) {
             settingsDao.set(SettingsDao.MAIN_CHARACTER_ID, "");
         }

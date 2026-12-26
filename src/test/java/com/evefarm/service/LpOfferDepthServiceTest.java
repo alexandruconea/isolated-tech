@@ -2,11 +2,11 @@ package com.evefarm.service;
 
 import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
-import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.LpRequiredItem;
 import com.evefarm.model.SellingFees;
+import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.LpOfferDepthService.JitaOrders;
 import com.evefarm.service.LpOfferDepthService.Purchase;
@@ -16,16 +16,12 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -198,39 +194,33 @@ class LpOfferDepthServiceTest {
     @Test
     void readingAsksForSellOrdersOfTheItemsAndAllOrdersOfWhatTheOfferGives() {
         MarketsApi markets = mock(MarketsApi.class);
-        UniverseApi universe = mock(UniverseApi.class);
         when(markets.listRegionOrders(FORGE, TAG, "sell")).thenThrow(new EsiException(404, "Type not found"));
         when(markets.listRegionOrders(FORGE, TRITANIUM, "sell")).thenReturn(List.of(sell(1, 4, 10, JITA_4_4)));
         when(markets.listRegionOrders(FORGE, HEAT_SINK, "all")).thenReturn(List.of(sell(2, 40, 1, JITA_4_4)));
 
-        JitaOrders orders = new LpOfferDepthService(markets, universe).read(
+        JitaOrders orders = new LpOfferDepthService(markets, new JumpCounter(() -> {
+            throw new AssertionError("nobody has to know how far anything is");
+        })).read(
                 offer(List.of(tag(10)), List.of(new LpRequiredItem(TRITANIUM, "Tritanium", 1_000))));
 
         verify(markets).listRegionOrders(FORGE, HEAT_SINK, "all");
-        verify(universe, never()).jumps(anyLong(), anyLong());
         assertEquals(List.of(), orders.byType().get(TAG));
         assertEquals(1, orders.byType().get(TRITANIUM).size());
         assertEquals(1, orders.byType().get(HEAT_SINK).size());
     }
 
     @Test
-    void theJumpsToJitaAreReadOnceForBuyOrdersWithAJumpRangeInOtherSystems() {
+    void theJumpsToJitaAreCountedForBuyOrdersWithAJumpRangeInOtherSystems() {
         MarketsApi markets = mock(MarketsApi.class);
-        UniverseApi universe = mock(UniverseApi.class);
         when(markets.listRegionOrders(FORGE, HEAT_SINK, "all")).thenReturn(List.of(
                 buy(1, 30, 1, PERIMETER_STATION, "5", 1L), buy(2, 29, 1, PERIMETER_STATION, "10", 1L),
                 buy(3, 28, 1, URLEN_STATION, "station", 1L), buy(4, 27, 1, URLEN_STATION, "region", 1L),
                 buy(5, 26, 1, JITA_OTHER_STATION, "5", 1L), sell(6, 40, 1, PERIMETER_STATION)));
-        when(universe.jumps(PERIMETER, JITA)).thenReturn(OptionalInt.of(1));
-        LpOfferDepthService service = new LpOfferDepthService(markets, universe);
 
-        JitaOrders first = service.read(offer(List.of(), List.of()));
-        JitaOrders second = service.read(offer(List.of(), List.of()));
+        JitaOrders orders = new LpOfferDepthService(markets, new JumpCounter(StarMapFixture::newEden))
+                .read(offer(List.of(), List.of()));
 
-        assertEquals(Map.of(PERIMETER, 1), first.jumpsToJita());
-        assertEquals(Map.of(PERIMETER, 1), second.jumpsToJita());
-        verify(universe, times(1)).jumps(PERIMETER, JITA);
-        verify(universe, times(1)).jumps(anyLong(), anyLong());
+        assertEquals(Map.of(PERIMETER, 1), orders.jumpsToJita());
     }
 
     private static LpRequiredItem tag(long quantity) {

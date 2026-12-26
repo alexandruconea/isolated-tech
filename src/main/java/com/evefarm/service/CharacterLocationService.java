@@ -4,14 +4,11 @@ import com.evefarm.auth.AuthService;
 import com.evefarm.auth.OAuthConfig;
 import com.evefarm.esi.LocationApi;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.util.Parallel;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -36,16 +33,7 @@ public final class CharacterLocationService {
     }
 
     public List<Located> locate() {
-        List<EveCharacter> characters = characterService.listCharactersMainFirst();
-        if (characters.isEmpty()) {
-            return List.of();
-        }
-        List<Future<Located>> pending = new ArrayList<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(
-                Math.min(PARALLEL_REQUESTS, characters.size()))) {
-            characters.forEach(character -> pending.add(executor.submit(() -> locate(character))));
-        }
-        return pending.stream().map(Future::resultNow).toList();
+        return Parallel.map(characterService.listCharactersMainFirst(), PARALLEL_REQUESTS, this::locate);
     }
 
     public Located locate(EveCharacter character) {

@@ -5,6 +5,7 @@ import com.evefarm.model.Incursion;
 import com.evefarm.model.SystemHolder;
 import com.evefarm.model.SystemKills;
 import com.evefarm.model.WarfareSystem;
+import com.evefarm.util.Parallel;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -14,8 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -105,12 +104,7 @@ public final class StarMapLiveService {
     }
 
     public synchronized Live read() {
-        List<Part<?>> due = parts.stream().filter(Part::isDue).toList();
-        if (!due.isEmpty()) {
-            try (ExecutorService executor = Executors.newFixedThreadPool(due.size())) {
-                due.forEach(part -> executor.submit(part::read));
-            }
-        }
+        Parallel.each(parts.stream().filter(Part::isDue).toList(), parts.size(), Part::read);
         Set<Long> ids = new HashSet<>();
         holders.value.values().forEach(holder -> ids.add(holder.ownerId()));
         warfare.value.values().forEach(system -> ids.add(system.occupierId()));

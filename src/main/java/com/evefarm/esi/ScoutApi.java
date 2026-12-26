@@ -2,15 +2,10 @@ package com.evefarm.esi;
 
 import com.evefarm.model.Wormhole;
 import com.evefarm.model.Wormhole.Size;
-import com.evefarm.util.Http;
+import com.evefarm.util.Json;
+import com.evefarm.util.WebService;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,30 +16,17 @@ import java.util.Locale;
 public final class ScoutApi {
 
     private static final String URL = "https://api.eve-scout.com/v2/public/signatures";
-    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final WebService scout = new WebService("EvE-Scout", Duration.ofSeconds(20));
 
     public List<Wormhole> wormholes() {
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(URL)).header("User-Agent", EsiConfig.USER_AGENT)
-                    .GET().build();
-            HttpResponse<String> response = Http.DIRECT.send(request,
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), Duration.ofSeconds(20));
-            if (response.statusCode() != 200) {
-                throw new IllegalStateException("EvE-Scout answered HTTP " + response.statusCode());
-            }
-            return parse(response.body());
-        } catch (IOException e) {
-            throw new IllegalStateException("Couldn't reach EvE-Scout", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Couldn't reach EvE-Scout", e);
-        }
+        return parse(scout.get(URL).text());
     }
 
-    static List<Wormhole> parse(String json) throws IOException {
-        JsonNode all = JSON.readTree(json);
+    static List<Wormhole> parse(String json) {
+        JsonNode all = Json.tree(json, "the wormholes from EvE-Scout");
         if (!all.isArray()) {
-            throw new IOException("EvE-Scout sent something else than a list");
+            throw new IllegalStateException("EvE-Scout sent something else than a list");
         }
         List<Wormhole> found = new ArrayList<>();
         for (JsonNode hole : all) {

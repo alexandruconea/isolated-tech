@@ -2,6 +2,8 @@ package com.evefarm.util;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class TextTest {
@@ -17,6 +19,14 @@ class TextTest {
         assertEquals("1,234,567", Text.count(1_234_567));
         assertEquals("0", Text.count(0));
         assertEquals("-1,500", Text.count(-1_500));
+    }
+
+    @Test
+    void namesAreListedLikeInASentence() {
+        assertEquals("", Text.listed(List.of()));
+        assertEquals("Gas", Text.listed(List.of("Gas")));
+        assertEquals("Gas and Ice", Text.listed(List.of("Gas", "Ice")));
+        assertEquals("Gas, Ice and Storm", Text.listed(List.of("Gas", "Ice", "Storm")));
     }
 
     @Test

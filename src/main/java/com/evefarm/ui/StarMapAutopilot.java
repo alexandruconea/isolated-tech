@@ -153,7 +153,7 @@ final class StarMapAutopilot {
         while (reason.getCause() != null) {
             reason = reason.getCause();
         }
-        if (reason instanceof EsiException esi && (esi.statusCode() == 401 || esi.statusCode() == 403)) {
+        if (reason instanceof EsiException esi && esi.isLoginProblem()) {
             return "EVE doesn't let Isolated Tech set the destination of " + name + ". Add " + name + " again"
                     + ADD_A_CHARACTER + ".";
         }

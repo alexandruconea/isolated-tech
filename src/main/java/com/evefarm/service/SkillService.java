@@ -35,10 +35,11 @@ public final class SkillService {
     private final CharacterSkillDao characterSkillDao;
     private final SkillPlanDao skillPlanDao;
     private final AcceleratorDao acceleratorDao;
+    private final CloneService cloneService;
 
     public SkillService(AuthService authService, CharacterDao characterDao, SkillsApi skillsApi, ClonesApi clonesApi,
                         SkillCatalogService skillCatalogService, CharacterSkillDao characterSkillDao,
-                        SkillPlanDao skillPlanDao, AcceleratorDao acceleratorDao) {
+                        SkillPlanDao skillPlanDao, AcceleratorDao acceleratorDao, CloneService cloneService) {
         this.authService = authService;
         this.characterDao = characterDao;
         this.skillsApi = skillsApi;
@@ -47,6 +48,7 @@ public final class SkillService {
         this.characterSkillDao = characterSkillDao;
         this.skillPlanDao = skillPlanDao;
         this.acceleratorDao = acceleratorDao;
+        this.cloneService = cloneService;
     }
 
     public void refreshSkillsForCharacter(long characterId) {
@@ -65,6 +67,7 @@ public final class SkillService {
                 skills.unallocatedSp() == null ? 0 : skills.unallocatedSp(), attributes.bonusRemaps(),
                 attributes.lastRemapDate(), attributes.remapCooldownDate(), Instant.now().toString()));
         trackAccelerator(characterId, values, implants, owned);
+        cloneService.refresh(characterId, accessToken, implants);
     }
 
     private void trackAccelerator(long characterId, CharacterAttributes values, List<Integer> implants,

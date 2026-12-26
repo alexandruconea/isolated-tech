@@ -1,7 +1,8 @@
 package com.evefarm.service;
 
-import com.evefarm.esi.EsiConfig;
 import com.evefarm.util.Http;
+import com.evefarm.util.Threads;
+import com.evefarm.util.WebService;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
@@ -17,8 +18,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.ConnectException;
-import java.net.URI;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +44,6 @@ public final class ItemIconService {
     public static final int RENDER_SIZE = 20;
     private static final int CONCURRENCY = 6;
     private static final int KEPT_IN_MEMORY = 3_000;
-    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(15);
     private static final Duration OFFLINE_PAUSE = Duration.ofSeconds(30);
     private static final Duration FAILED_IMAGE_PAUSE = Duration.ofMinutes(10);
 
@@ -92,6 +90,7 @@ public final class ItemIconService {
     private record Picture(EveImage image, int pixels) {
     }
 
+    private final WebService images = new WebService("EVE's image server", Duration.ofSeconds(15));
     private final Executor executor = newestFirst();
     private final Map<Picture, BufferedImage> pictures = new LinkedHashMap<>(256, 0.75f, true) {
         @Override
@@ -115,11 +114,8 @@ public final class ItemIconService {
                 return offerFirst(task);
             }
         };
-        return new ThreadPoolExecutor(CONCURRENCY, CONCURRENCY, 0, TimeUnit.SECONDS, tasks, task -> {
-            Thread thread = new Thread(task, "item-icon-fetch");
-            thread.setDaemon(true);
-            return thread;
-        });
+        return new ThreadPoolExecutor(CONCURRENCY, CONCURRENCY, 0, TimeUnit.SECONDS, tasks,
+                Threads.named("item-icon-fetch"));
     }
 
     public Icon liveImage(EveImage image, int size) {
@@ -244,25 +240,17 @@ public final class ItemIconService {
         if (Instant.now().isBefore(offlineUntil)) {
             return null;
         }
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("User-Agent", EsiConfig.USER_AGENT)
-                .GET()
-                .build();
         try {
-            HttpResponse<byte[]> response =
-                    Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofByteArray(), SILENCE_LIMIT);
-            return response.statusCode() / 100 == 2 ? response.body() : null;
-        } catch (ConnectException e) {
-            offlineUntil = Instant.now().plus(OFFLINE_PAUSE);
-            LOG.warning("Couldn't connect to " + request.uri().getHost() + " (" + e + "); not fetching icons for "
-                    + OFFLINE_PAUSE.toSeconds() + " seconds");
-            return null;
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
+            HttpResponse<Http.Body> response = images.ask(Http.request(url).GET());
+            return Http.isGood(response) ? response.body().bytes() : null;
+        } catch (IllegalStateException e) {
+            if (e.getCause() instanceof ConnectException) {
+                offlineUntil = Instant.now().plus(OFFLINE_PAUSE);
+                LOG.warning(e.getMessage() + " (" + e.getCause() + "); not fetching icons for "
+                        + OFFLINE_PAUSE.toSeconds() + " seconds");
+            } else {
+                LOG.log(Level.WARNING, "Failed to fetch " + url, e);
             }
-            LOG.log(Level.WARNING, "Failed to fetch " + url, e);
             return null;
         }
     }

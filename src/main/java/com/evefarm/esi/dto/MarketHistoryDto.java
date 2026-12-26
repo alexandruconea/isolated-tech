@@ -9,6 +9,7 @@ public record MarketHistoryDto(
         @JsonProperty("volume") long volume,
         @JsonProperty("average") double average,
         @JsonProperty("highest") double highest,
-        @JsonProperty("lowest") double lowest
+        @JsonProperty("lowest") double lowest,
+        @JsonProperty("order_count") long orders
 ) {
 }

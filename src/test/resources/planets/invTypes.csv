@@ -1,0 +1,134 @@
+typeID,groupID,typeName,volume,capacity,published
+44,1034,Enriched Uranium,0.75,0.0,1
+2073,1035,Microorganisms,0.005,0.0,1
+2254,1027,Temperate Command Center,1000.0,500.0,1
+2256,1030,Temperate Launchpad,0.0,10000.0,1
+2257,1029,Ice Storage Facility,0.0,12000.0,1
+2267,1032,Base Metals,0.005,0.0,1
+2268,1033,Aqueous Liquids,0.005,0.0,1
+2270,1032,Noble Metals,0.005,0.0,1
+2272,1032,Heavy Metals,0.005,0.0,1
+2286,1035,Planktic Colonies,0.005,0.0,1
+2287,1035,Complex Organisms,0.005,0.0,1
+2288,1035,Carbon Compounds,0.005,0.0,1
+2305,1035,Autotrophs,0.005,0.0,1
+2306,1032,Non-CS Crystals,0.005,0.0,1
+2307,1032,Felsic Magma,0.005,0.0,1
+2308,1033,Suspended Plasma,0.005,0.0,1
+2309,1033,Ionic Solutions,0.005,0.0,1
+2310,1033,Noble Gas,0.005,0.0,1
+2311,1033,Reactive Gas,0.005,0.0,1
+2312,1034,Supertensile Plastics,0.75,0.0,1
+2317,1034,Oxides,0.75,0.0,1
+2319,1034,Test Cultures,0.75,0.0,1
+2321,1034,Polyaramids,0.75,0.0,1
+2327,1034,Microfiber Shielding,0.75,0.0,1
+2328,1034,Water-Cooled CPU,0.75,0.0,1
+2329,1034,Biocells,0.75,0.0,1
+2344,1040,Condensates,3.0,0.0,1
+2345,1040,Camera Drones,3.0,0.0,1
+2346,1040,Synthetic Synapses,3.0,0.0,1
+2348,1040,Gel-Matrix Biopaste,3.0,0.0,1
+2349,1040,Supercomputers,3.0,0.0,1
+2351,1040,Smartfab Units,3.0,0.0,1
+2352,1040,Nuclear Reactors,3.0,0.0,1
+2354,1040,Neocoms,3.0,0.0,1
+2358,1040,Biotech Research Reports,3.0,0.0,1
+2360,1040,Industrial Explosives,3.0,0.0,1
+2361,1040,Hermetic Membranes,3.0,0.0,1
+2366,1040,Hazmat Detection Systems,3.0,0.0,1
+2367,1040,Cryoprotectant Solution,3.0,0.0,1
+2389,1042,Plasmoids,0.19,0.0,1
+2390,1042,Electrolytes,0.19,0.0,1
+2392,1042,Oxidizing Compound,0.19,0.0,1
+2393,1042,Bacteria,0.19,0.0,1
+2395,1042,Proteins,0.19,0.0,1
+2396,1042,Biofuels,0.19,0.0,1
+2397,1042,Industrial Fibers,0.19,0.0,1
+2398,1042,Reactive Metals,0.19,0.0,1
+2399,1042,Precious Metals,0.19,0.0,1
+2400,1042,Toxic Metals,0.19,0.0,1
+2401,1042,Chiral Structures,0.19,0.0,1
+2463,1034,Nanites,0.75,0.0,1
+2469,1028,Lava Basic Industry Facility,0.0,0.0,1
+2470,1028,Lava Advanced Industry Facility,0.0,0.0,1
+2471,1028,Plasma Basic Industry Facility,0.0,0.0,1
+2472,1028,Plasma Advanced Industry Facility,0.0,0.0,1
+2473,1028,Barren Basic Industry Facility,0.0,0.0,1
+2474,1028,Barren Advanced Industry Facility,0.0,0.0,1
+2475,1028,Barren High-Tech Production Plant,0.0,0.0,1
+2480,1028,Temperate Advanced Industry Facility,0.0,0.0,1
+2481,1028,Temperate Basic Industry Facility,0.0,0.0,1
+2482,1028,Temperate High-Tech Production Plant,0.0,0.0,1
+2483,1028,Storm Basic Industry Facility,0.0,0.0,1
+2484,1028,Storm Advanced Industry Facility,0.0,0.0,1
+2485,1028,Oceanic Advanced Industry Facility,0.0,0.0,1
+2490,1028,Oceanic Basic Industry Facility,0.0,0.0,1
+2491,1028,Ice Advanced Industry Facility,0.0,0.0,1
+2492,1028,Gas Basic Industry Facility,0.0,0.0,1
+2493,1028,Ice Basic Industry Facility,0.0,0.0,1
+2494,1028,Gas Advanced Industry Facility,0.0,0.0,1
+2524,1027,Barren Command Center,1000.0,500.0,1
+2525,1027,Oceanic Command Center,1000.0,500.0,1
+2533,1027,Ice Command Center,1000.0,500.0,1
+2534,1027,Gas Command Center,1000.0,500.0,1
+2535,1029,Oceanic Storage Facility,0.0,12000.0,1
+2536,1029,Gas Storage Facility,0.0,12000.0,1
+2541,1029,Barren Storage Facility,0.0,12000.0,1
+2542,1030,Oceanic Launchpad,0.0,10000.0,1
+2543,1030,Gas Launchpad,0.0,10000.0,1
+2544,1030,Barren Launchpad,0.0,10000.0,1
+2549,1027,Lava Command Center,1000.0,500.0,1
+2550,1027,Storm Command Center,1000.0,500.0,1
+2551,1027,Plasma Command Center,1000.0,500.0,1
+2552,1030,Ice Launchpad,0.0,10000.0,1
+2555,1030,Lava Launchpad,0.0,10000.0,1
+2556,1030,Plasma Launchpad,0.0,10000.0,1
+2557,1030,Storm Launchpad,0.0,10000.0,1
+2558,1029,Lava Storage Facility,0.0,12000.0,1
+2560,1029,Plasma Storage Facility,0.0,12000.0,1
+2561,1029,Storm Storage Facility,0.0,12000.0,1
+2562,1029,Temperate Storage Facility,0.0,12000.0,1
+2848,1063,Barren Extractor Control Unit,0.0,0.0,1
+2867,1041,Broadcast Node,50.0,0.0,1
+2868,1041,Integrity Response Drones,50.0,0.0,1
+2869,1041,Nano-Factory,50.0,0.0,1
+2870,1041,Organic Mortar Applicators,50.0,0.0,1
+2871,1041,Recursive Computing Module,50.0,0.0,1
+2872,1041,Self-Harmonizing Power Core,50.0,0.0,1
+2875,1041,Sterile Conduits,50.0,0.0,1
+2876,1041,Wetware Mainframe,50.0,0.0,1
+3060,1063,Gas Extractor Control Unit,0.0,0.0,1
+3061,1063,Ice Extractor Control Unit,0.0,0.0,1
+3062,1063,Lava Extractor Control Unit,0.0,0.0,1
+3063,1063,Oceanic Extractor Control Unit,0.0,0.0,1
+3064,1063,Plasma Extractor Control Unit,0.0,0.0,1
+3067,1063,Storm Extractor Control Unit,0.0,0.0,1
+3068,1063,Temperate Extractor Control Unit,0.0,0.0,1
+3645,1042,Water,0.19,0.0,1
+3683,1042,Oxygen,0.19,0.0,1
+3689,1034,Mechanical Parts,0.75,0.0,1
+3691,1034,Synthetic Oil,0.75,0.0,1
+3693,1034,Fertilizer,0.75,0.0,1
+3695,1034,Polytextiles,0.75,0.0,1
+3697,1034,Silicate Glass,0.75,0.0,1
+3725,1034,Livestock,0.75,0.0,1
+3775,1034,Viral Agent,0.75,0.0,1
+3779,1042,Biomass,0.19,0.0,1
+3828,1034,Construction Blocks,0.75,0.0,1
+9828,1042,Silicon,0.19,0.0,1
+9830,1034,Rocket Fuel,0.75,0.0,1
+9832,1034,Coolant,0.75,0.0,1
+9834,1040,Guidance Systems,3.0,0.0,1
+9836,1034,Consumer Electronics,0.75,0.0,1
+9838,1034,Superconductors,0.75,0.0,1
+9840,1034,Transmitter,0.75,0.0,1
+9842,1034,Miniature Electronics,0.75,0.0,1
+9846,1040,Planetary Vehicles,3.0,0.0,1
+9848,1040,Robotics,3.0,0.0,1
+12836,1040,Transcranial Microcontrollers,3.0,0.0,1
+15317,1034,Genetically Enhanced Livestock,0.75,0.0,1
+17136,1040,Ukomi Superconductors,3.0,0.0,1
+17392,1040,Data Chips,3.0,0.0,1
+17898,1040,High-Tech Transmitters,3.0,0.0,1
+28974,1040,Vaccines,3.0,0.0,1

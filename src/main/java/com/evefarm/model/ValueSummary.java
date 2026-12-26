@@ -8,14 +8,10 @@ public record ValueSummary(Map<String, Double> parts, Today today, Item bestAsse
     public record Item(int typeId, String name, double value) {
     }
 
-    public record Today(double isk, long lp, double targetIskPerLp) {
-
-        public double lpValue() {
-            return targetIskPerLp > 0 ? lp * targetIskPerLp : 0;
-        }
+    public record Today(double isk, long lp, LpTargets.Worth lpWorth) {
 
         public double total() {
-            return isk + lpValue();
+            return isk + lpWorth.isk();
         }
     }
 

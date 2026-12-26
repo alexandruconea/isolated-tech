@@ -17,6 +17,7 @@ public final class UpdateCategories {
     public static final String STANDINGS = "standings";
     public static final String SKILLS = "skills";
     public static final String CORPORATION = "corporation";
+    public static final String PLANETARY = "planetary";
 
     private UpdateCategories() {
     }

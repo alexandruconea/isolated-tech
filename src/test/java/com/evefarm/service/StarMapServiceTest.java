@@ -8,7 +8,7 @@ import com.evefarm.db.dao.KillDao;
 import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.StarMapDao;
-import com.evefarm.esi.FuzzworkApi;
+import com.evefarm.esi.StaticFiles;
 import com.evefarm.model.AssetEntry;
 import com.evefarm.model.ParsedKill;
 import com.evefarm.model.StarMap;
@@ -32,12 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class StarMapServiceTest {
@@ -93,7 +88,7 @@ class StarMapServiceTest {
             "staStations.csv", STATIONS, "staOperationServices.csv", SERVICES, "crpNPCCorporations.csv", CORPORATIONS,
             "chrFactions.csv", FACTIONS);
 
-    private final FuzzworkApi api = mock(FuzzworkApi.class);
+    private final StaticFiles files = StaticFiles.of(FILES);
     private final Clock clock = mock(Clock.class);
     private Database database;
     private StarMapService service;
@@ -102,25 +97,20 @@ class StarMapServiceTest {
     void setUp() {
         database = new Database(":memory:");
         MigrationRunner.run(database);
-        FILES.forEach(this::answer);
         now(START);
-        service = service(api);
-    }
-
-    private void answer(String file, String csv) {
-        doReturn(csv).when(api).fetchStaticDataCsv(file);
+        service = service(files);
     }
 
     private void now(Instant time) {
         when(clock.instant()).thenReturn(time);
     }
 
-    private StarMapService service(FuzzworkApi source) {
-        return new StarMapService(source, new StarMapDao(database), new SettingsDao(database), clock);
+    private StarMapService service(StaticFiles source) {
+        return new StarMapService(source.open(clock), new StarMapDao(database), new SettingsDao(database), clock);
     }
 
     private void downloaded(int count) {
-        verify(api, times(count)).fetchStaticDataCsv("mapSolarSystems.csv");
+        files.wasAskedFor("mapSolarSystems.csv", count);
     }
 
     @Test
@@ -179,19 +169,17 @@ class StarMapServiceTest {
     @Test
     void theSavedMapOpensWithoutTheInternet() {
         service.refreshIfStale();
-        FuzzworkApi offline = mock(FuzzworkApi.class);
 
-        StarMap saved = service(offline).saved();
+        StarMap saved = service(new StaticFiles()).saved();
 
         assertEquals(3, saved.size());
         assertEquals(1, saved.links().size());
-        verifyNoInteractions(offline);
     }
 
     @Test
     void afterAFailedDownloadTheOldMapStaysAndAnotherTryIsMadeAnHourLater() {
         service.refreshIfStale();
-        doThrow(new IllegalStateException("offline")).when(api).fetchStaticDataCsv("mapRegions.csv");
+        files.cannotGive("mapRegions.csv");
         now(A_MONTH_LATER);
 
         assertTrue(service.refreshIfStale().isEmpty());
@@ -199,25 +187,26 @@ class StarMapServiceTest {
         assertEquals(3, service.saved().size());
         downloaded(2);
 
-        answer("mapRegions.csv", REGIONS);
-        now(A_MONTH_LATER.plus(StarMapService.RETRY_AFTER).plusSeconds(1));
+        files.has("mapRegions.csv", REGIONS);
+        now(A_MONTH_LATER.plus(CatalogRefresh.RETRY_AFTER).plusSeconds(1));
         assertTrue(service.refreshIfStale().isPresent());
         downloaded(3);
     }
 
     @Test
     void withoutASavedMapAFailedDownloadIsReportedAndCanBeTriedAgainAtOnce() {
-        doThrow(new IllegalStateException("offline")).when(api).fetchStaticDataCsv("mapRegions.csv");
+        files.cannotGive("mapRegions.csv");
         assertThrows(IllegalStateException.class, service::refreshIfStale);
 
-        answer("mapRegions.csv", REGIONS);
+        files.has("mapRegions.csv", REGIONS);
         assertTrue(service.refreshIfStale().isPresent());
+        downloaded(1);
     }
 
     @Test
     void anAnswerWithoutSystemsDoesNotReplaceTheSavedMap() {
         service.refreshIfStale();
-        answer("mapSolarSystems.csv", "some,other,file\n1,2,3\n");
+        files.has("mapSolarSystems.csv", "some,other,file\n1,2,3\n");
         now(A_MONTH_LATER);
 
         assertTrue(service.refreshIfStale().isEmpty());

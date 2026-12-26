@@ -1,6 +1,7 @@
 package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
+import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
@@ -324,6 +325,34 @@ public final class IndustryCatalogDao {
             }
         }
         return activity(blueprintId, activityId);
+    }
+
+    public List<IndustryActivity> reactionsUsing(Collection<Integer> materialIds) {
+        String sql = """
+                SELECT DISTINCT m.blueprint_id FROM sde_industry_material m
+                JOIN sde_industry_type b ON b.type_id = m.blueprint_id
+                WHERE m.activity_id = ? AND b.published = 1 AND m.material_id IN (%s)
+                ORDER BY m.blueprint_id
+                """.formatted(JdbcUtil.placeholders(materialIds.size()));
+        List<Integer> blueprintIds = new ArrayList<>();
+        synchronized (database) {
+            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
+                ps.setInt(1, IndustryActivity.REACTION);
+                int index = 2;
+                for (int materialId : materialIds) {
+                    ps.setInt(index++, materialId);
+                }
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        blueprintIds.add(rs.getInt(1));
+                    }
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to find the reactions that use an item", e);
+            }
+        }
+        return blueprintIds.stream().map(blueprintId -> activity(blueprintId, IndustryActivity.REACTION))
+                .flatMap(Optional::stream).toList();
     }
 
     public List<InventionSource> inventionSources(int blueprintId) {

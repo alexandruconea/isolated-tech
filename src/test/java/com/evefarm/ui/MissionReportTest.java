@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.LpTargets;
 import com.evefarm.service.MissionIncome.AgentTotals;
 import com.evefarm.service.MissionIncome.CorporationLp;
 import com.evefarm.service.MissionIncome.DayTotals;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,6 +26,10 @@ class MissionReportTest {
             List.of(new AgentTotals("Yasonar Anoh", 3, 4_000_000, 3_000_000, 9_900_000),
                     new AgentTotals(null, 0, 0, 0, 6_000_000)),
             List.of(new CorporationLp(1000064, "Carthum Conglomerate", 12_000)), null);
+
+    private static LpTargets targets(double iskPerLp) {
+        return new LpTargets(iskPerLp, Map.of());
+    }
 
     @Test
     void periodsAreNamedTheWayTheyAreChosen() {
@@ -49,7 +55,7 @@ class MissionReportTest {
 
     @Test
     void theSummaryValuesTheLpAtTheTargetAndKeepsRattingApart() {
-        List<String> summary = MissionReport.summary(REPORT, 1_000).stream()
+        List<String> summary = MissionReport.summary(REPORT, targets(1_000)).stream()
                 .map(line -> line.label() + " = " + line.value())
                 .toList();
 
@@ -65,13 +71,27 @@ class MissionReportTest {
                 "Worth at 1,000 ISK/LP = 12,000,000.00 ISK",
                 "ISK and LP together = 34,900,000.00 ISK",
                 "Not counted: other bounties = 900,000.00 ISK"), summary);
-        assertTrue(MissionReport.summary(REPORT, 0).stream().noneMatch(line -> line.value().equals(
+        assertTrue(MissionReport.summary(REPORT, targets(0)).stream().noneMatch(line -> line.value().equals(
                 "34,900,000.00 ISK")), "without a target the LP has no ISK value");
     }
 
     @Test
+    void theLpOfEachCorporationIsWorthItsOwnTarget() {
+        Report two = new Report(MONDAY, MONDAY.plusDays(6), TOTALS, REPORT.days(), REPORT.agents(),
+                List.of(new CorporationLp(1000064, "Carthum Conglomerate", 10_000),
+                        new CorporationLp(1000035, "Caldari Navy", 2_000)), null);
+
+        List<String> summary = MissionReport.summary(two, new LpTargets(1_000, Map.of(1000035L, 1_500.0))).stream()
+                .map(line -> line.label() + " = " + line.value())
+                .toList();
+
+        assertTrue(summary.contains("Worth at your ISK/LP targets = 13,000,000.00 ISK"), summary::toString);
+        assertTrue(summary.contains("ISK and LP together = 35,900,000.00 ISK"), summary::toString);
+    }
+
+    @Test
     void theOverviewLeadsWithTheTotalAndGroupsTheRestInCards() {
-        MissionReport.Overview overview = MissionReport.overview(REPORT, 1_000);
+        MissionReport.Overview overview = MissionReport.overview(REPORT, targets(1_000));
 
         assertEquals("ISK and LP together = 34,900,000.00 ISK",
                 overview.headline().label() + " = " + overview.headline().value());
@@ -94,7 +114,7 @@ class MissionReportTest {
 
     @Test
     void withoutATargetTheOverviewLeadsWithTheMissionIsk() {
-        MissionReport.Overview overview = MissionReport.overview(REPORT, 0);
+        MissionReport.Overview overview = MissionReport.overview(REPORT, targets(0));
 
         assertEquals("ISK from missions", overview.headline().label());
         assertEquals("3 missions  ·  7.6M ISK per mission", overview.caption());
@@ -102,7 +122,7 @@ class MissionReportTest {
 
     @Test
     void theSavedReportLinesUpItsColumns() {
-        List<String> lines = MissionReport.lines(REPORT, Period.WEEK, "All characters", 0,
+        List<String> lines = MissionReport.lines(REPORT, Period.WEEK, "All characters", targets(0),
                 List.of("A note."), Instant.parse("2026-10-28T22:00:00Z"));
 
         assertEquals(List.of("Isolated Tech - Mission Report", "Week: Mon, Oct 26 to Sun, Nov 1, 2026",

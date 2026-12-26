@@ -1,6 +1,7 @@
 package com.evefarm.service;
 
 import com.evefarm.model.Ore;
+import com.evefarm.model.OreFixture;
 import com.evefarm.model.RefinedMaterial;
 import com.evefarm.model.TypeInfo;
 import com.evefarm.service.MiningService.Period;
@@ -23,7 +24,8 @@ class MiningServiceTest {
     private static final int COMPRESSED_VELDSPAR = 28432;
     private static final int TRITANIUM = 34;
     private static final int PYERITE = 35;
-    private static final Ore ORE = new Ore(VELDSPAR, 100, COMPRESSED_VELDSPAR, Map.of(TRITANIUM, 400L, PYERITE, 10L));
+    private static final Ore ORE = OreFixture.ore(VELDSPAR, "Veldspar", 462, "Veldspar", 0.1, 100,
+            COMPRESSED_VELDSPAR, null, Map.of(TRITANIUM, 400L, PYERITE, 10L));
     private static final Map<Integer, Double> PRICES = Map.of(
             VELDSPAR, 9.99,
             COMPRESSED_VELDSPAR, 11.29,
@@ -41,7 +43,7 @@ class MiningServiceTest {
 
     @Test
     void theOrePriceIsUsedWhenTheOtherValuesAreUnknown() {
-        Ore bare = new Ore(VELDSPAR, 100, null, Map.of());
+        Ore bare = OreFixture.ore(VELDSPAR, "Veldspar", 462, "Veldspar", 0.1, 100, null, null, Map.of());
         assertEquals(9.99, MiningService.unitValue(Valuation.COMPRESSED, VELDSPAR, bare, PRICES, 0.9));
         assertEquals(9.99, MiningService.unitValue(Valuation.REFINED, VELDSPAR, bare, PRICES, 0.9));
         assertEquals(9.99, MiningService.unitValue(Valuation.REFINED, VELDSPAR, null, PRICES, 0.9));

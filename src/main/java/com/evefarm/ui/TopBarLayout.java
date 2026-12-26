@@ -37,6 +37,7 @@ final class TopBarLayout extends BoxLayout {
         tabs.showNames(names);
         boolean whole = tabs.width(names) + notice.width(true) <= room;
         notice.showWholeText(whole);
+        tabs.squeeze(tabs.width(names) + notice.width(whole) - room - ROOM_TO_DRAG);
         int between = Shapes.cutCorners() ? between(bar, room - tabs.width(names) - notice.width(whole)) : 0;
         tabs.spread(between);
         invalidateLayout(bar);

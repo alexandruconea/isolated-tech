@@ -2,9 +2,9 @@ package com.evefarm.service;
 
 import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
-import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.SellingFees;
+import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.TradeHubService.Best;
 import com.evefarm.service.TradeHubService.Market;
@@ -18,7 +18,6 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -115,26 +114,26 @@ class TradeHubServiceTest {
     void theMarketsAreReadOnceEveryFiveMinutesWithTheJumpsFromTheBuildSystem() {
         MarketsApi markets = mock(MarketsApi.class);
         MarketHistoryService history = mock(MarketHistoryService.class);
-        UniverseApi universe = mock(UniverseApi.class);
         when(markets.listRegionOrders(anyLong(), eq(HECATE))).thenReturn(List.of());
         when(markets.listRegionOrders(TradeHub.AMARR.regionId(), HECATE))
                 .thenReturn(List.of(sell(1, 1_000_000, 3, TradeHub.AMARR.stationId())));
         when(history.dailyVolumes(anyLong(), anyList())).thenReturn(Map.of(HECATE, 6.0));
-        when(universe.jumps(anyLong(), anyLong())).thenReturn(OptionalInt.of(9));
         MovingClock clock = new MovingClock();
-        TradeHubService service = new TradeHubService(markets, history, new JumpCounter(universe), clock);
+        TradeHubService service = new TradeHubService(markets, history, new JumpCounter(StarMapFixture::newEden),
+                clock);
 
-        List<Market> first = service.markets(HECATE, RANNI);
-        service.markets(HECATE, RANNI);
+        List<Market> first = service.markets(HECATE, StarMapFixture.JITA);
+        service.markets(HECATE, StarMapFixture.JITA);
         clock.now = clock.now.plus(Duration.ofMinutes(6));
-        service.markets(HECATE, RANNI);
+        service.markets(HECATE, StarMapFixture.JITA);
 
         assertEquals(List.of(TradeHub.values()), first.stream().map(Market::hub).toList());
         assertEquals(1, first.get(1).orders().size());
-        assertEquals(9, first.get(1).jumps());
+        assertEquals(0, first.get(0).jumps());
+        assertEquals(3, first.get(1).jumps());
+        assertNull(first.get(2).jumps(), "Dodixie isn't on this map");
         assertEquals(6.0, first.get(1).soldPerDay(), 1e-9);
         verify(markets, times(2)).listRegionOrders(TradeHub.AMARR.regionId(), HECATE);
-        verify(universe, times(1)).jumps(RANNI, TradeHub.AMARR.systemId());
     }
 
     @Test
@@ -147,7 +146,7 @@ class TradeHubServiceTest {
         when(markets.listRegionOrders(TradeHub.DODIXIE.regionId(), HECATE))
                 .thenThrow(new EsiException(404, "Type not found"));
         when(history.dailyVolumes(anyLong(), anyList())).thenReturn(Map.of());
-        TradeHubService service = new TradeHubService(markets, history, new JumpCounter(mock(UniverseApi.class)),
+        TradeHubService service = new TradeHubService(markets, history, new JumpCounter(StarMapFixture::newEden),
                 new MovingClock());
 
         List<Market> read = service.markets(HECATE, null);

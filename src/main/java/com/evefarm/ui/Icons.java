@@ -42,6 +42,8 @@ public final class Icons {
     public static final Icon LOAD = icon("folder-open", Tone.NEUTRAL);
     public static final Icon REFRESH = icon("arrows-rotate", Tone.ACCENT);
     public static final Icon CANCEL = icon("xmark", Tone.DANGER);
+    static final Icon CLOSE = FontAwesome.icon("xmark", Tone.NEUTRAL::color, DROPDOWN_SIZE, DROPDOWN_SIZE,
+            DROPDOWN_SIZE);
     public static final Icon PLAY = icon("play", Tone.SUCCESS);
     public static final Icon EYE = icon("eye", Tone.NEUTRAL);
     public static final Icon TARGET = FontAwesome.icon("bullseye", "target", Tone.NEUTRAL::color, SIZE);

@@ -2,7 +2,6 @@ package com.evefarm.service;
 
 import com.evefarm.db.dao.AssetDao;
 import com.evefarm.db.dao.LoyaltyPointDao;
-import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.SnapshotDao;
 import com.evefarm.db.dao.WalletJournalDao;
 import com.evefarm.db.dao.WalletJournalDao.MissionIncomeEntry;
@@ -35,19 +34,20 @@ public final class ValueSummaryService {
     private final WalletJournalDao walletJournalDao;
     private final LoyaltyPointDao loyaltyPointDao;
     private final NpcCatalogService npcCatalogService;
-    private final SettingsDao settingsDao;
+    private final LpTargetSettings lpTargetSettings;
     private final Clock clock;
 
     public ValueSummaryService(SnapshotDao snapshotDao, AssetDao assetDao, CharacterService characterService,
                                WalletJournalDao walletJournalDao, LoyaltyPointDao loyaltyPointDao,
-                               NpcCatalogService npcCatalogService, SettingsDao settingsDao, Clock clock) {
+                               NpcCatalogService npcCatalogService, LpTargetSettings lpTargetSettings,
+                               Clock clock) {
         this.snapshotDao = snapshotDao;
         this.assetDao = assetDao;
         this.characterService = characterService;
         this.walletJournalDao = walletJournalDao;
         this.loyaltyPointDao = loyaltyPointDao;
         this.npcCatalogService = npcCatalogService;
-        this.settingsDao = settingsDao;
+        this.lpTargetSettings = lpTargetSettings;
         this.clock = clock;
     }
 
@@ -75,11 +75,10 @@ public final class ValueSummaryService {
         List<LpGain> gains = loyaltyPointDao.listGains().stream()
                 .filter(gain -> characterId == null || gain.characterId() == characterId)
                 .toList();
-        MissionIncome.Totals totals = MissionIncome.report(
-                MissionIncome.classify(entries, npcCatalogService.catalog()::isMissionNpc), gains, date, date, zone)
-                .totals();
-        return new Today(totals.isk(), totals.lp(), settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP,
-                SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP));
+        MissionIncome.Report report = MissionIncome.report(
+                MissionIncome.classify(entries, npcCatalogService.catalog()::isMissionNpc), gains, date, date, zone);
+        return new Today(report.totals().isk(), report.totals().lp(),
+                lpTargetSettings.targets().worth(report.lpByCorporation()));
     }
 
     private ValueSummary summary(List<TrackerSnapshot> snapshots, Today today, Set<Long> characterIds) {

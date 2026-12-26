@@ -26,13 +26,13 @@ class MainCharacterMarksTest {
     void refillingKeepsTheChosenCharacterOrStartsAtTheFirst() {
         JComboBox<String> combo = new JComboBox<>();
 
-        MainCharacterMarks.fill(combo, List.of(MAIN, ALT), null);
+        MainCharacterMarks.fill(combo, List.of(), List.of(MAIN, ALT), null);
         assertEquals("Malpais Legate", combo.getSelectedItem());
 
-        MainCharacterMarks.fill(combo, List.of(MAIN, ALT), "Castan Marian");
+        MainCharacterMarks.fill(combo, List.of(), List.of(MAIN, ALT), "Castan Marian");
         assertEquals("Castan Marian", combo.getSelectedItem());
 
-        MainCharacterMarks.fill(combo, List.of(MAIN), "Castan Marian");
+        MainCharacterMarks.fill(combo, List.of(), List.of(MAIN), "Castan Marian");
         assertEquals("Malpais Legate", combo.getSelectedItem());
         assertEquals(1, combo.getItemCount());
     }

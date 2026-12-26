@@ -11,33 +11,25 @@ import com.evefarm.model.Accelerator;
 import com.evefarm.model.CharacterAttributes;
 import com.evefarm.model.SkillInfo;
 import com.evefarm.model.SkillRequirement;
+import com.evefarm.util.Parallel;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class SkillCatalogService {
 
     private static final Logger LOG = Logger.getLogger(SkillCatalogService.class.getName());
-    private static final Duration MAX_AGE = Duration.ofDays(30);
-    private static final Duration RETRY_AFTER = Duration.ofHours(1);
     private static final int SKILL_CATEGORY_ID = 16;
     private static final int BOOSTER_GROUP_ID = 303;
     private static final int BOOSTER_DURATION = 330;
     private static final String ACCELERATOR_NAME = "cerebral accelerator";
     private static final String EXPIRED_PREFIX = "expired";
-    private static final int DOWNLOAD_THREADS = 8;
+    private static final int PARALLEL_REQUESTS = 8;
     private static final int SKILL_RANK = 275;
     private static final int PRIMARY_ATTRIBUTE = 180;
     private static final int SECONDARY_ATTRIBUTE = 181;
@@ -54,10 +46,9 @@ public final class SkillCatalogService {
     private final SkillCatalogDao skillCatalogDao;
     private final ImplantBonusDao implantBonusDao;
     private final AcceleratorDao acceleratorDao;
-    private final SettingsDao settingsDao;
+    private final CatalogRefresh skillsRefresh;
+    private final CatalogRefresh acceleratorsRefresh;
     private volatile Map<Integer, SkillInfo> cached;
-    private volatile Instant skillsFailedAt = Instant.MIN;
-    private volatile Instant acceleratorsFailedAt = Instant.MIN;
 
     public SkillCatalogService(SkillCatalogApi api, SkillCatalogDao skillCatalogDao, ImplantBonusDao implantBonusDao,
                                AcceleratorDao acceleratorDao, SettingsDao settingsDao) {
@@ -65,7 +56,10 @@ public final class SkillCatalogService {
         this.skillCatalogDao = skillCatalogDao;
         this.implantBonusDao = implantBonusDao;
         this.acceleratorDao = acceleratorDao;
-        this.settingsDao = settingsDao;
+        this.skillsRefresh = new CatalogRefresh(settingsDao, SettingsDao.SKILL_CATALOG_IMPORTED_AT,
+                "the skill list");
+        this.acceleratorsRefresh = new CatalogRefresh(settingsDao, SettingsDao.ACCELERATOR_CATALOG_IMPORTED_AT,
+                "the cerebral accelerators");
     }
 
     public Map<Integer, SkillInfo> catalog() {
@@ -78,19 +72,7 @@ public final class SkillCatalogService {
     }
 
     public void refreshIfStale() {
-        boolean usable = !catalog().isEmpty();
-        if (usable && !isDue(SettingsDao.SKILL_CATALOG_IMPORTED_AT, skillsFailedAt)) {
-            return;
-        }
-        try {
-            importSkills();
-        } catch (RuntimeException e) {
-            if (!usable) {
-                throw e;
-            }
-            skillsFailedAt = Instant.now();
-            LOG.log(Level.WARNING, "Couldn't download the skill list - using the one downloaded before", e);
-        }
+        skillsRefresh.ifDue(() -> !catalog().isEmpty(), this::importSkills);
     }
 
     private void importSkills() {
@@ -99,70 +81,25 @@ public final class SkillCatalogService {
             throw new IllegalStateException("EVE returned no skills");
         }
         skillCatalogDao.replaceAll(skills);
-        settingsDao.set(SettingsDao.SKILL_CATALOG_IMPORTED_AT, Instant.now().toString());
         cached = null;
         LOG.info("Imported " + skills.size() + " skills");
     }
 
-    private boolean isDue(String importedAtKey, Instant failedAt) {
-        Instant now = Instant.now();
-        return failedAt.isBefore(now.minus(RETRY_AFTER))
-                && importedAt(importedAtKey).map(at -> at.plus(MAX_AGE).isBefore(now)).orElse(true);
-    }
-
-    private Optional<Instant> importedAt(String key) {
-        try {
-            return settingsDao.get(key).map(Instant::parse);
-        } catch (Exception e) {
-            return Optional.empty();
-        }
-    }
-
     public List<Accelerator> accelerators() {
-        List<Accelerator> known = acceleratorDao.catalog();
-        if (!isDue(SettingsDao.ACCELERATOR_CATALOG_IMPORTED_AT, acceleratorsFailedAt)) {
-            return known;
-        }
-        try {
-            List<Accelerator> accelerators = downloadAccelerators();
-            acceleratorDao.replaceCatalog(accelerators);
-            settingsDao.set(SettingsDao.ACCELERATOR_CATALOG_IMPORTED_AT, Instant.now().toString());
-            LOG.info("Imported " + accelerators.size() + " cerebral accelerators");
-            return accelerators;
-        } catch (RuntimeException e) {
-            if (known.isEmpty()) {
-                throw e;
-            }
-            acceleratorsFailedAt = Instant.now();
-            LOG.log(Level.WARNING, "Couldn't download the cerebral accelerators - using the ones downloaded before", e);
-            return known;
-        }
+        acceleratorsRefresh.ifDue(() -> !acceleratorDao.catalog().isEmpty(), this::importAccelerators);
+        return acceleratorDao.catalog();
     }
 
-    private List<Accelerator> downloadAccelerators() {
+    private void importAccelerators() {
         List<Integer> boosters = api.getGroup(BOOSTER_GROUP_ID).types();
         List<Integer> candidates = api.resolveNames(boosters == null ? List.of() : boosters).entrySet().stream()
                 .filter(entry -> isUsableAccelerator(entry.getValue()))
                 .map(Map.Entry::getKey)
                 .toList();
-        ExecutorService pool = Executors.newFixedThreadPool(DOWNLOAD_THREADS, runnable -> {
-            Thread thread = new Thread(runnable, "accelerator-catalog");
-            thread.setDaemon(true);
-            return thread;
-        });
-        try {
-            List<Future<TypeDetailsDto>> types = new ArrayList<>();
-            for (int typeId : candidates) {
-                types.add(pool.submit(() -> api.getType(typeId)));
-            }
-            List<Accelerator> accelerators = new ArrayList<>();
-            for (Future<TypeDetailsDto> future : types) {
-                toAccelerator(await(future)).ifPresent(accelerators::add);
-            }
-            return accelerators;
-        } finally {
-            pool.shutdownNow();
-        }
+        List<Accelerator> accelerators = Parallel.map(candidates, PARALLEL_REQUESTS, api::getType).stream()
+                .flatMap(type -> toAccelerator(type).stream()).toList();
+        acceleratorDao.replaceCatalog(accelerators);
+        LOG.info("Imported " + accelerators.size() + " cerebral accelerators");
     }
 
     static boolean isUsableAccelerator(String name) {
@@ -185,49 +122,16 @@ public final class SkillCatalogService {
     }
 
     private List<SkillInfo> download() {
-        ExecutorService pool = Executors.newFixedThreadPool(DOWNLOAD_THREADS, runnable -> {
-            Thread thread = new Thread(runnable, "skill-catalog");
-            thread.setDaemon(true);
-            return thread;
-        });
-        try {
-            List<Future<TypeGroupDto>> groups = new ArrayList<>();
-            for (int groupId : api.listGroupIds(SKILL_CATEGORY_ID)) {
-                groups.add(pool.submit(() -> api.getGroup(groupId)));
+        Map<Integer, String> groupOfType = new LinkedHashMap<>();
+        for (TypeGroupDto group : Parallel.map(api.listGroupIds(SKILL_CATEGORY_ID), PARALLEL_REQUESTS, api::getGroup)) {
+            if (Boolean.TRUE.equals(group.published()) && group.types() != null) {
+                group.types().forEach(typeId -> groupOfType.put(typeId, group.name()));
             }
-            Map<Integer, String> groupOfType = new LinkedHashMap<>();
-            for (Future<TypeGroupDto> future : groups) {
-                TypeGroupDto group = await(future);
-                if (Boolean.TRUE.equals(group.published()) && group.types() != null) {
-                    group.types().forEach(typeId -> groupOfType.put(typeId, group.name()));
-                }
-            }
-            List<Future<TypeDetailsDto>> types = new ArrayList<>();
-            for (int typeId : groupOfType.keySet()) {
-                types.add(pool.submit(() -> api.getType(typeId)));
-            }
-            List<SkillInfo> skills = new ArrayList<>();
-            for (Future<TypeDetailsDto> future : types) {
-                TypeDetailsDto type = await(future);
-                if (Boolean.TRUE.equals(type.published())) {
-                    skills.add(toSkill(type, groupOfType.get(type.typeId())));
-                }
-            }
-            return skills;
-        } finally {
-            pool.shutdownNow();
         }
-    }
-
-    private static <T> T await(Future<T> future) {
-        try {
-            return future.get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while downloading the skill list", e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("Couldn't download the skill list from EVE", e.getCause());
-        }
+        return Parallel.map(groupOfType.keySet(), PARALLEL_REQUESTS, api::getType).stream()
+                .filter(type -> Boolean.TRUE.equals(type.published()))
+                .map(type -> toSkill(type, groupOfType.get(type.typeId())))
+                .toList();
     }
 
     static SkillInfo toSkill(TypeDetailsDto type, String groupName) {

@@ -12,7 +12,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public final class LoopbackCallbackServer implements AutoCloseable {
 
@@ -55,8 +57,14 @@ public final class LoopbackCallbackServer implements AutoCloseable {
     public String awaitAuthorizationCode(long timeout, TimeUnit unit) {
         try {
             return authorizationCode.get(timeout, unit);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed while waiting for OAuth callback", e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException(e.getCause().getMessage(), e.getCause());
+        } catch (TimeoutException e) {
+            throw new IllegalStateException("The login wasn't finished in the browser within "
+                    + unit.toMinutes(timeout) + " minutes - try again", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("The login was cancelled", e);
         }
     }
 

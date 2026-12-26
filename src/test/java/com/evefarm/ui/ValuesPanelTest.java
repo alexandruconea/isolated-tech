@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.model.LpTargets;
 import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.model.ValueSummary;
 import com.evefarm.model.ValueSummary.Item;
@@ -71,7 +72,7 @@ class ValuesPanelTest {
     }
 
     private static ValueSummary summary(Map<String, Double> parts) {
-        return new ValueSummary(parts, new Today(0, 0, 0), null, null, null);
+        return new ValueSummary(parts, new Today(0, 0, new LpTargets.Worth(0, 0.0)), null, null, null);
     }
 
     private <T extends Component> List<T> all(Class<T> type) {

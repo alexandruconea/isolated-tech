@@ -122,8 +122,76 @@ class SmallWindowTest {
     }
 
     @Test
+    void planetary() throws Exception {
+        everythingIsInSight(PlanetaryPanel::new, "Only colonies that need attention", "Back to Now");
+    }
+
+    @Test
+    void planetPlanner() throws Exception {
+        for (int tab = 0; tab < 3; tab++) {
+            int shown = tab;
+            everythingIsInSight(context -> {
+                PlanetPlannerPanel page = new PlanetPlannerPanel(context);
+                sideTabs(page).setSelectedIndex(shown);
+                return page;
+            }, "Browse...", "Only", "Extraction and Tax...", "After tax and fees", "Refresh Prices",
+                    "JComboBox What your colonies are going to make");
+        }
+    }
+
+    @Test
+    void planetSchematics() throws Exception {
+        everythingIsInSight(context -> new PlanetSchemaPanel(context, typeId -> {
+        }, typeId -> {
+        }), "Browse...", "Dim what isn't there");
+    }
+
+    @Test
+    void whatToMine() throws Exception {
+        everythingIsInSight(context -> new OreValuesPanel(context, typeId -> {
+        }), "Refresh Prices", "Improved grades", "Pochven", "After tax and fees",
+                "JComboBox Show only what is found near this empire");
+        everythingIsInSight(context -> {
+            OreValuesPanel page = new OreValuesPanel(context, typeId -> {
+            });
+            sideTabs(page).setSelectedIndex(4);
+            return page;
+        }, "Refresh Prices", "After tax and fees");
+    }
+
+    @Test
+    void refining() throws Exception {
+        for (int tab = 0; tab < 3; tab++) {
+            int shown = tab;
+            everythingIsInSight(context -> {
+                RefiningPanel page = new RefiningPanel(context, typeId -> {
+                });
+                sideTabs(page).setSelectedIndex(shown);
+                return page;
+            }, "Refresh Prices", "After tax and fees");
+        }
+    }
+
+    @Test
+    void priceHistory() throws Exception {
+        everythingIsInSight(PriceHistoryPanel::new, "Refresh Prices", "3 months", "All", "Hide outliers", "Forecast",
+                "Lowest to highest");
+    }
+
+    @Test
+    void compareMarkets() throws Exception {
+        everythingIsInSight(context -> new CompareMarketsPanel(context, typeId -> {
+        }), "Refresh Prices", "JComboBox Compare one more trade hub or region");
+    }
+
+    @Test
     void skills() throws Exception {
         everythingIsInSight(SkillsPanel::new, "From Skill Queue", "Copy as Text");
+    }
+
+    @Test
+    void clones() throws Exception {
+        everythingIsInSight(ClonesPanel::new, "CharacterCombo null");
     }
 
     @Test

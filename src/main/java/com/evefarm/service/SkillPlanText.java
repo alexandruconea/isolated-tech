@@ -3,6 +3,7 @@ package com.evefarm.service;
 import com.evefarm.model.SkillInfo;
 import com.evefarm.model.SkillPlanEntry;
 import com.evefarm.model.SkillRequirement;
+import com.evefarm.util.RomanNumerals;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,7 +21,7 @@ public final class SkillPlanText {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern FIT_HEADER = Pattern.compile("^\\[([^,\\]]+),[^\\]]*]$");
     private static final Pattern QUANTITY = Pattern.compile("\\s+x\\d+$");
-    private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V"};
+    private static final int MOST_LEVEL = 5;
 
     public record ParsedSkills(List<SkillRequirement> skills, List<String> unknownLines) {
     }
@@ -34,10 +35,6 @@ public final class SkillPlanText {
             }
         }
         return text.toString();
-    }
-
-    public static String roman(int level) {
-        return level >= 1 && level < ROMAN.length ? ROMAN[level] : String.valueOf(level);
     }
 
     public static ParsedSkills parseSkills(String text, Map<Integer, SkillInfo> catalog) {
@@ -65,8 +62,8 @@ public final class SkillPlanText {
     }
 
     static int level(String text) {
-        for (int level = 1; level < ROMAN.length; level++) {
-            if (ROMAN[level].equalsIgnoreCase(text) || String.valueOf(level).equals(text)) {
+        for (int level = 1; level <= MOST_LEVEL; level++) {
+            if (RomanNumerals.of(level).equalsIgnoreCase(text) || String.valueOf(level).equals(text)) {
                 return level;
             }
         }

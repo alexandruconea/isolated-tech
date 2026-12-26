@@ -127,7 +127,7 @@ public final class MarketWatchService {
                 try {
                     return Optional.of(marketsApi.listRegionOrders(order.regionId(), order.typeId()));
                 } catch (EsiException e) {
-                    if (e.statusCode() == 420 || e.statusCode() == 429 || ++unreadable > MAX_UNREADABLE_MARKETS) {
+                    if (e.isLimit() || ++unreadable > MAX_UNREADABLE_MARKETS) {
                         throw e;
                     }
                     LOG.warning("Couldn't read the market orders of type " + order.typeId() + " in region "

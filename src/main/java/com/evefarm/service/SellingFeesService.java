@@ -3,11 +3,13 @@ package com.evefarm.service;
 import com.evefarm.model.CharacterRole;
 import com.evefarm.model.LpNetValues;
 import com.evefarm.model.LpOfferRow;
+import com.evefarm.model.MarketPlace;
 import com.evefarm.model.OwnedSkill;
 import com.evefarm.model.SellingFees;
 import com.evefarm.model.StandingRow;
 import com.evefarm.model.TradeHub;
 
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
@@ -43,6 +45,12 @@ public final class SellingFeesService {
             fees.put(hub, fees(seller, hub));
         }
         return fees;
+    }
+
+    public SellingFees feesAt(MarketPlace place) {
+        return Arrays.stream(TradeHub.values()).filter(hub -> hub.regionId() == place.regionId()).findFirst()
+                .map(hub -> fees(seller(), hub))
+                .orElseGet(this::sellerFees);
     }
 
     public Optional<SellingFees> chosenSellerFees() {

@@ -12,6 +12,7 @@ import com.evefarm.model.AbyssalRun;
 import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.LpGain;
 import com.evefarm.model.LpPurchase;
+import com.evefarm.model.LpTargets;
 import com.evefarm.model.MiningRow;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.LpPurchaseService.Allocation;
@@ -47,10 +48,11 @@ public final class IncomeSources {
         MARKET("Market", "What you sold on the market less what you bought, the broker fees and the sales tax. "
                 + "Items from the LP store recorded in LP Store > Purchases count under LP Sales instead"),
         INDUSTRY("Industry", "What your finished manufacturing and reaction jobs made, at today's prices"),
-        MINING("Mining", "The value of everything mined, valued as chosen in Industry > Mining"),
-        LP("LP Earned", "The LP earned, at your Set ISK/LP Target..."),
+        MINING("Mining", "The value of everything mined, valued as chosen in Mining > Ledger"),
+        LP("LP Earned", "The LP earned, at the Set ISK/LP Target... of each corporation"),
         LP_SALES("LP Sales", "What items from the LP store sold for, less the ISK paid in the store and their LP "
-                + "at your Set ISK/LP Target...: what they made beyond LP Earned. Only the purchases recorded in "
+                + "at the Set ISK/LP Target... of its corporation: what they made beyond LP Earned. Only the "
+                + "purchases recorded in "
                 + "LP Store > Purchases"),
         ABYSS("Abyss", "The profit of your Abyss runs: the loot less the filament");
 
@@ -91,6 +93,7 @@ public final class IncomeSources {
     private final LpPurchaseDao lpPurchaseDao;
     private final NpcCatalogService npcCatalogService;
     private final SettingsDao settingsDao;
+    private final LpTargetSettings lpTargetSettings;
     private final Clock clock;
 
     public IncomeSources(WalletJournalDao walletJournalDao, WalletTransactionDao walletTransactionDao,
@@ -98,7 +101,8 @@ public final class IncomeSources {
                          PriceService priceService, MiningService miningService,
                          LoyaltyPointService loyaltyPointService, AbyssalRunDao abyssalRunDao,
                          LpPurchaseDao lpPurchaseDao,
-                         NpcCatalogService npcCatalogService, SettingsDao settingsDao, Clock clock) {
+                         NpcCatalogService npcCatalogService, SettingsDao settingsDao,
+                         LpTargetSettings lpTargetSettings, Clock clock) {
         this.walletJournalDao = walletJournalDao;
         this.walletTransactionDao = walletTransactionDao;
         this.industryJobDao = industryJobDao;
@@ -110,6 +114,7 @@ public final class IncomeSources {
         this.lpPurchaseDao = lpPurchaseDao;
         this.npcCatalogService = npcCatalogService;
         this.settingsDao = settingsDao;
+        this.lpTargetSettings = lpTargetSettings;
         this.clock = clock;
     }
 
@@ -199,13 +204,13 @@ public final class IncomeSources {
 
     private void addLpSales(NavigableMap<LocalDate, Double> days, Set<Long> characterIds, Instant since,
                             ZoneId zone, List<Allocation> lpSales) {
-        double target = Math.max(0, settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP,
-                SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP));
+        LpTargets targets = lpTargetSettings.targets();
         for (Allocation sale : lpSales) {
             LpPurchase purchase = sale.purchase();
             if (characterIds.contains(purchase.characterId()) && !sale.date().isBefore(since)
                     && purchase.units() > 0) {
-                double paidPerUnit = (purchase.iskSpent() + purchase.lpSpent() * target) / purchase.units();
+                double lpValue = purchase.lpSpent() * targets.of(purchase.corporationId());
+                double paidPerUnit = (purchase.iskSpent() + lpValue) / purchase.units();
                 add(days, sale.date(), sale.units() * (sale.price() - paidPerUnit), zone);
             }
         }
@@ -251,13 +256,10 @@ public final class IncomeSources {
     }
 
     private void addLp(NavigableMap<LocalDate, Double> days, Set<Long> characterIds, Instant since, ZoneId zone) {
-        double target = settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP,
-                SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP);
-        if (target <= 0) {
-            return;
-        }
+        LpTargets targets = lpTargetSettings.targets();
         for (LpGain gain : loyaltyPointService.gains()) {
-            if (characterIds.contains(gain.characterId()) && !gain.seenAt().isBefore(since)) {
+            double target = targets.of(gain.corporationId());
+            if (target > 0 && characterIds.contains(gain.characterId()) && !gain.seenAt().isBefore(since)) {
                 add(days, gain.seenAt(), gain.points() * target, zone);
             }
         }

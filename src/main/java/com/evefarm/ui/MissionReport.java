@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.LpTargets;
 import com.evefarm.service.MissionIncome.AgentTotals;
 import com.evefarm.service.MissionIncome.CorporationLp;
 import com.evefarm.service.MissionIncome.DayTotals;
@@ -99,7 +100,7 @@ final class MissionReport {
         };
     }
 
-    private static Parts parts(Report report, double targetIskPerLp) {
+    private static Parts parts(Report report, LpTargets targets) {
         Totals totals = report.totals();
         Line missions = new Line("Missions turned in", String.valueOf(totals.missions()), false,
                 "Counted from the rewards and time bonuses in your wallet journal", null);
@@ -119,15 +120,14 @@ final class MissionReport {
                     "The LP earned with " + corporation.corporationName(), corporation.corporationId()));
         }
         Amount together = null;
-        if (targetIskPerLp > 0) {
-            String target = String.format(Locale.US, "%,.0f ISK/LP", targetIskPerLp);
-            double lpValue = totals.lp() * targetIskPerLp;
+        LpTargets.Worth worth = targets.worth(report.lpByCorporation());
+        if (worth.hasTarget()) {
             if (totals.lp() > 0) {
-                lpRows.add(new Amount("Worth at " + target, lpValue, Unit.ISK,
-                        "The LP times your target, set with Set ISK/LP Target... in Offers"));
+                lpRows.add(new Amount("Worth at " + LpTargetText.of(worth), worth.isk(), Unit.ISK,
+                        "The LP of each corporation times its target, set with Set ISK/LP Target... in Offers"));
             }
-            together = new Amount("ISK and LP together", totals.isk() + lpValue, Unit.ISK,
-                    "ISK from missions plus the LP at " + target);
+            together = new Amount("ISK and LP together", totals.isk() + worth.isk(), Unit.ISK,
+                    "ISK from missions plus the LP at " + LpTargetText.of(worth));
         }
         Section lp = new Section(new Amount("LP earned", totals.lp(), Unit.LP,
                 "The LP your characters earned, with every corporation"), lpRows);
@@ -136,8 +136,8 @@ final class MissionReport {
         return new Parts(missions, isk, lp, together, notCounted);
     }
 
-    static List<Line> summary(Report report, double targetIskPerLp) {
-        Parts parts = parts(report, targetIskPerLp);
+    static List<Line> summary(Report report, LpTargets targets) {
+        Parts parts = parts(report, targets);
         List<Line> lines = new ArrayList<>();
         lines.add(parts.missions());
         lines.addAll(parts.isk().lines());
@@ -151,8 +151,8 @@ final class MissionReport {
         return lines;
     }
 
-    static Overview overview(Report report, double targetIskPerLp) {
-        Parts parts = parts(report, targetIskPerLp);
+    static Overview overview(Report report, LpTargets targets) {
+        Parts parts = parts(report, targets);
         Amount headline = parts.together() == null ? parts.isk().total() : parts.together();
         int missions = report.totals().missions();
         String caption = missions == 1 ? "1 mission" : Text.count(missions) + " missions";
@@ -167,7 +167,7 @@ final class MissionReport {
                 parts.notCounted() == null ? null : parts.notCounted().full(false));
     }
 
-    static List<String> lines(Report report, Period period, String characters, double targetIskPerLp,
+    static List<String> lines(Report report, Period period, String characters, LpTargets targets,
                               List<String> notes, Instant saved) {
         List<String> lines = new ArrayList<>();
         lines.add("Isolated Tech - Mission Report");
@@ -176,7 +176,7 @@ final class MissionReport {
         lines.add("Saved " + DateUtil.formatEveMinute(saved) + " EVE");
         lines.add("");
         List<List<String>> summary = new ArrayList<>();
-        for (Line line : summary(report, targetIskPerLp)) {
+        for (Line line : summary(report, targets)) {
             summary.add(List.of((line.detail() ? "  " : "") + line.label(), line.value()));
         }
         lines.addAll(columns(List.of("", ""), summary, false));

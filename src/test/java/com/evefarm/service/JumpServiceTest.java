@@ -143,7 +143,7 @@ class JumpServiceTest {
         assertEquals(List.of(RHEA, ARCHON), service.savedShips());
 
         doReturn(new TypeGroupDto(RHEA.group(), true, List.of())).when(api).getGroup(RHEA.groupId());
-        now(A_MONTH_LATER.plus(JumpService.RETRY_AFTER));
+        now(A_MONTH_LATER.plus(CatalogRefresh.RETRY_AFTER));
         assertEquals(Optional.of(List.of(ARCHON)), service.refreshIfStale());
     }
 

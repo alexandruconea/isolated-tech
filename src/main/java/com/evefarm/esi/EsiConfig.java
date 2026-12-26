@@ -1,11 +1,9 @@
 package com.evefarm.esi;
 
-import com.evefarm.util.AppInfo;
+final class EsiConfig {
 
-public final class EsiConfig {
-    public static final String BASE_URL = "https://esi.evetech.net";
-    public static final String COMPATIBILITY_DATE = "2026-08-18";
-    public static final String USER_AGENT = AppInfo.userAgent();
+    static final String BASE_URL = "https://esi.evetech.net";
+    static final String COMPATIBILITY_DATE = "2026-08-18";
 
     private EsiConfig() {
     }

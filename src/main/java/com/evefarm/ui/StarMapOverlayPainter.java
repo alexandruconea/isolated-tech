@@ -175,8 +175,7 @@ final class StarMapOverlayPainter {
     private Rectangle2D roomOf(int system) {
         double radius = radius(system);
         boolean crewed = system != scene.here() && scene.crew().others().containsKey(system);
-        double above = Math.max(radius + (crewed ? OTHER_GAP + OTHER : 0),
-                scene.lost().containsKey(system) ? GLOW : 0);
+        double above = Math.max(radius + (crewed ? OTHER_GAP + OTHER : 0), isAlarming(system) ? GLOW : 0);
         double name = isNamed(system) ? font.getSize2D() : 0;
         double beside = Math.max(radius, NAME_REACH * name);
         return new Rectangle2D.Double(x(system) - beside, y(system) - above, 2 * beside,
@@ -422,7 +421,7 @@ final class StarMapOverlayPainter {
         double x = x(system);
         double y = y(system);
         double radius = radius(system);
-        if (scene.lost().containsKey(system)) {
+        if (isAlarming(system)) {
             g.setPaint(new RadialGradientPaint((float) x, (float) y, (float) GLOW, new float[] {0.15f, 1},
                     new Color[] {UiColors.withAlpha(StarMapOverlayScene.DANGER, 175),
                             UiColors.withAlpha(StarMapOverlayScene.DANGER, 0)}));
@@ -432,6 +431,11 @@ final class StarMapOverlayPainter {
         g.fill(mark(system, radius + 1.8));
         g.setColor(scene.look().weight(system) == 0 ? NOTHING_THERE : scene.look().fill(system));
         g.fill(mark(system, radius));
+        if (scene.hostiles().contains(system)) {
+            g.setColor(StarMapOverlayScene.DANGER);
+            g.setStroke(new BasicStroke(2.5f));
+            g.draw(new Ellipse2D.Double(x - radius - 4, y - radius - 4, 2 * radius + 8, 2 * radius + 8));
+        }
         if (scene.avoided().contains(system)) {
             double arm = radius + 2;
             g.setColor(StarMapOverlayScene.DANGER);
@@ -473,6 +477,7 @@ final class StarMapOverlayPainter {
             }
         });
         Set<Integer> important = new HashSet<>(scene.way());
+        important.addAll(scene.hostiles());
         important.add(here);
         placeName(g, here, true);
         systems.stream().filter(system -> system != here && important.contains(system))
@@ -494,6 +499,10 @@ final class StarMapOverlayPainter {
         double above = y(system) - radius(system) - 2 - metrics.getAscent() * 0.6;
         taken.add(new Rectangle2D.Double(left, above, metrics.stringWidth(text), metrics.getAscent()));
         write(g, text, bold, StarMapOverlayScene.DANGER, left, above + metrics.getAscent());
+    }
+
+    private boolean isAlarming(int system) {
+        return scene.lost().containsKey(system) || scene.hostiles().contains(system);
     }
 
     private boolean isNamed(int system) {

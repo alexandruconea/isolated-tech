@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.LpTargets;
 import com.evefarm.model.ValueSummary;
 import com.evefarm.model.ValueSummary.Item;
 import com.evefarm.model.ValueSummary.Today;
@@ -29,6 +30,10 @@ class ValueCardTest {
 
     private static ValueSummary summary(Map<String, Double> parts) {
         return new ValueSummary(parts, null, null, null, null);
+    }
+
+    private static Today today(double isk, long lp, double iskPerLp) {
+        return new Today(isk, lp, new LpTargets.Worth(lp * iskPerLp, iskPerLp));
     }
 
     private List<JLabel> labels() {
@@ -77,7 +82,7 @@ class ValueCardTest {
     @Test
     void theBestItemsHaveTheirPictureNameAndValue() {
         Item ship = new Item(28844, STRANGE, 6_000);
-        card.show(new ValueCard.Owner(null, "Alpha", null), new ValueSummary(Map.of(), new Today(2_000, 3, 1_000),
+        card.show(new ValueCard.Owner(null, "Alpha", null), new ValueSummary(Map.of(), today(2_000, 3, 1_000),
                 ship, null, new Item(2048, "Damage Control II", 0)), List.of());
 
         assertEquals(List.of("Alpha", "—", "Earned Today", "2,000.00 ISK + 3 LP", "5,000.00 ISK", STRANGE,
@@ -90,8 +95,8 @@ class ValueCardTest {
     @Test
     void whatWasEarnedTodayIsWrittenInShort() {
         assertEquals("From missions", ValueCard.earned(null));
-        assertEquals("From missions", ValueCard.earned(new Today(5_000, 0, 1_000)));
-        assertEquals("4,500 LP", ValueCard.earned(new Today(0, 4_500, 1_000)));
-        assertEquals("5,000.00 ISK + 4,500 LP", ValueCard.earned(new Today(5_000, 4_500, 0)));
+        assertEquals("From missions", ValueCard.earned(today(5_000, 0, 1_000)));
+        assertEquals("4,500 LP", ValueCard.earned(today(0, 4_500, 1_000)));
+        assertEquals("5,000.00 ISK + 4,500 LP", ValueCard.earned(today(5_000, 4_500, 0)));
     }
 }

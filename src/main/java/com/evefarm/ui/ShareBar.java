@@ -8,6 +8,7 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 final class ShareBar extends JComponent {
 
@@ -17,9 +18,15 @@ final class ShareBar extends JComponent {
     private static final double SMALLEST_NAMED = 0.0005;
 
     private final double share;
+    private final transient Supplier<Color> color;
 
     ShareBar(double share) {
+        this(share, Icons::accent);
+    }
+
+    ShareBar(double share, Supplier<Color> color) {
         this.share = share;
+        this.color = color;
         setPreferredSize(new Dimension(SHORTEST, THICKNESS));
         setMinimumSize(getPreferredSize());
     }
@@ -43,9 +50,9 @@ final class ShareBar extends JComponent {
         double width = filled(share, getWidth());
         paint(g, UiColors.withAlpha(getForeground(), TRACK_ALPHA), y, getWidth());
         if (Shapes.cutCorners()) {
-            Glow.bar(g, Icons.accent(), y, width, THICKNESS);
+            Glow.bar(g, color.get(), y, width, THICKNESS);
         } else {
-            paint(g, Icons.accent(), y, width);
+            paint(g, color.get(), y, width);
         }
         g.dispose();
     }

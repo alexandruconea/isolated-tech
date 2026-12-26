@@ -2,9 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.model.SkillInfo;
 import com.evefarm.model.SkillRequirement;
-import com.evefarm.service.SkillPlanText;
 import com.evefarm.service.SkillPlanner;
 import com.evefarm.util.Completions;
+import com.evefarm.util.RomanNumerals;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -97,7 +97,7 @@ final class SkillBrowserDialog extends JDialog {
 
         for (int level = 1; level <= SkillPlanner.MAX_LEVEL; level++) {
             int target = level;
-            JButton button = new JButton("Plan to " + SkillPlanText.roman(level), Icons.ADD);
+            JButton button = new JButton("Plan to " + RomanNumerals.of(level), Icons.ADD);
             button.addActionListener(e -> addToPlan(target));
             levelButtons[level - 1] = button;
         }
@@ -155,9 +155,9 @@ final class SkillBrowserDialog extends JDialog {
         nameLabel.setText(skill.name());
         infoLabel.setText(skill.groupName() + "  ·  Rank " + skill.rank() + "  ·  " + skill.primaryAttribute()
                 + " / " + skill.secondaryAttribute());
-        String status = have > 0 ? "Trained to level " + SkillPlanText.roman(have) : "Not trained";
+        String status = have > 0 ? "Trained to level " + RomanNumerals.of(have) : "Not trained";
         if (planned > have) {
-            status += "  ·  planned to " + SkillPlanText.roman(planned);
+            status += "  ·  planned to " + RomanNumerals.of(planned);
         }
         statusLabel.setText(status);
         requirementsArea.setText(requirementsText(skill));
@@ -180,7 +180,7 @@ final class SkillBrowserDialog extends JDialog {
             int planned = plan.plannedLevel(requirement.skillId());
             String state = have >= requirement.level() ? "trained"
                     : planned >= requirement.level() ? "planned" : "missing";
-            text.append(name).append(' ').append(SkillPlanText.roman(requirement.level()))
+            text.append(name).append(' ').append(RomanNumerals.of(requirement.level()))
                     .append("  ·  ").append(state).append('\n');
         }
         return text.toString().strip();

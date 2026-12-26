@@ -8,7 +8,7 @@ import java.awt.Color;
 import java.awt.Insets;
 import java.awt.LayoutManager;
 
-final class CardPanel extends JPanel {
+class CardPanel extends JPanel {
 
     CardPanel(LayoutManager layout) {
         super(layout);

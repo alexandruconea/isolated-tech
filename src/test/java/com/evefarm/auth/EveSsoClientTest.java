@@ -43,7 +43,7 @@ class EveSsoClientTest {
         assertFalse(badRequest instanceof LoginRejectedException);
         assertFalse(serverError instanceof LoginRejectedException, "EVE's own failures are not a rejected login");
         assertFalse(notJson instanceof LoginRejectedException);
-        assertEquals("EVE SSO token request failed: HTTP 500", serverError.getMessage());
-        assertEquals("EVE SSO token request failed: HTTP 400", notJson.getMessage());
+        assertEquals("EVE SSO request failed: HTTP 500", serverError.getMessage());
+        assertEquals("EVE SSO request failed: HTTP 400", notJson.getMessage());
     }
 }

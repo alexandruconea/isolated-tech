@@ -15,7 +15,8 @@ public record FuzzworkAggregateDto(
             @JsonProperty("min") String min,
             @JsonProperty("median") String median,
             @JsonProperty("volume") String volume,
-            @JsonProperty("percentile") String percentile
+            @JsonProperty("percentile") String percentile,
+            @JsonProperty("orderCount") String orderCount
     ) {
     }
 }

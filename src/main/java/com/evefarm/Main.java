@@ -19,6 +19,7 @@ import com.evefarm.util.AppLogging;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Platform;
 import com.evefarm.util.SingleInstance;
+import com.evefarm.util.Threads;
 import com.evefarm.util.TokenCipher;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
@@ -123,9 +124,7 @@ public final class Main {
 
         installLookAndFeel(appContext.settingsDao.getOrDefault(SettingsDao.LAF_THEME, SettingsDao.DEFAULT_LAF_THEME));
         if (appContext.tokenDao.hasTokens()) {
-            Thread keyring = new Thread(TokenCipher::preload, "keyring-preload");
-            keyring.setDaemon(true);
-            keyring.start();
+            Threads.start("keyring-preload", TokenCipher::preload);
         }
         appContext.schedulerService.start();
 

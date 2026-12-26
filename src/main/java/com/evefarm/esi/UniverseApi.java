@@ -52,13 +52,6 @@ public final class UniverseApi {
         return client.read(body, StructureDto.class, RESPONSE);
     }
 
-    public OptionalInt jumps(long fromSystemId, long toSystemId) {
-        String body = client.postJson("/route/" + fromSystemId + "/" + toSystemId, null,
-                Map.of("preference", "Shorter"));
-        int systems = client.readTree(body, RESPONSE).path("route").size();
-        return systems == 0 ? OptionalInt.empty() : OptionalInt.of(systems - 1);
-    }
-
     public Optional<Long> resolveSolarSystemId(String systemName) {
         String body = client.postJson("/universe/ids/", null, List.of(systemName));
         JsonNode systems = client.readTree(body, RESPONSE).path("systems");

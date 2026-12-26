@@ -37,8 +37,12 @@ final class Mouse {
         }
     }
 
+    static MouseEvent moving(JComponent component, Rectangle place) {
+        return event(component, MouseEvent.MOUSE_MOVED, place, 0);
+    }
+
     static void move(JComponent component, Rectangle place) {
-        MouseEvent event = event(component, MouseEvent.MOUSE_MOVED, place, 0);
+        MouseEvent event = moving(component, place);
         for (MouseMotionListener listener : component.getMouseMotionListeners()) {
             if (isOurs(listener)) {
                 listener.mouseMoved(event);

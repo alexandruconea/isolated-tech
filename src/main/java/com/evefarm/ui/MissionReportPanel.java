@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.LpGain;
+import com.evefarm.model.LpTargets;
 import com.evefarm.model.MissionAgent;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
@@ -77,7 +78,7 @@ public final class MissionReportPanel extends TabPanel {
     private static final int SCROLL_STEP = 16;
 
     private record Loaded(List<Payment> payments, List<LpGain> gains, Map<Long, Instant> lpFirstRecorded,
-                          double targetIskPerLp, Map<String, MissionAgent> agents) {
+                          LpTargets targets, Map<String, MissionAgent> agents) {
     }
 
     private final AppContext appContext;
@@ -103,7 +104,7 @@ public final class MissionReportPanel extends TabPanel {
     private final MissionAgentsTableModel agentsModel = new MissionAgentsTableModel();
     private final JTable agentsTable = new JTable(agentsModel);
     private final AtomicInteger generation = new AtomicInteger();
-    private Loaded loaded = new Loaded(List.of(), List.of(), Map.of(), 0, Map.of());
+    private Loaded loaded = new Loaded(List.of(), List.of(), Map.of(), new LpTargets(0, Map.of()), Map.of());
     private Period period;
     private LocalDate from;
     private Report report;
@@ -141,8 +142,7 @@ public final class MissionReportPanel extends TabPanel {
                         MissionIncome.classify(appContext.walletJournalDao.findMissionIncome(),
                                 appContext.npcCatalogService.catalog()::isMissionNpc),
                         appContext.loyaltyPointService.gains(), appContext.loyaltyPointService.firstRecorded(),
-                        appContext.settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP,
-                                SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP),
+                        appContext.lpTargetSettings.targets(),
                         appContext.walletJournalDao.findMissionAgents().stream().collect(Collectors.toMap(
                                 MissionAgent::agentName, agent -> agent, (first, second) -> first))),
                 this::apply, "the mission report", failure -> {
@@ -362,7 +362,7 @@ public final class MissionReportPanel extends TabPanel {
         todayButton.setEnabled(calendar && (today.isBefore(from) || today.isAfter(to)));
         todayButton.setToolTipText(calendar ? "Go back to the " + noun + " of today" : null);
 
-        showSummary(report, loaded.targetIskPerLp());
+        showSummary(report, loaded.targets());
         Grouping grouping = period.grouping();
         daysTitle.setText(MissionDaysTableModel.title(grouping));
         daysModel.setRows(MissionIncome.group(report.days(), grouping, firstDayOfWeek).stream()
@@ -420,8 +420,8 @@ public final class MissionReportPanel extends TabPanel {
         return result;
     }
 
-    private void showSummary(Report report, double targetIskPerLp) {
-        MissionReport.Overview overview = MissionReport.overview(report, targetIskPerLp);
+    private void showSummary(Report report, LpTargets targets) {
+        MissionReport.Overview overview = MissionReport.overview(report, targets);
         summaryPanel.removeAll();
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
@@ -548,11 +548,11 @@ public final class MissionReportPanel extends TabPanel {
         Period savedPeriod = period;
         List<String> savedNotes = notes;
         String characters = Optional.ofNullable(selectedCharacter()).orElse(ALL_CHARACTERS);
-        double targetIskPerLp = loaded.targetIskPerLp();
+        LpTargets targets = loaded.targets();
         String fileName = "mission-report-" + savedPeriod.toString().toLowerCase(Locale.ROOT).replace(' ', '-') + "-"
                 + saved.from() + ".txt";
         TextReportSaver.save(this, SAVE_TITLE, fileName,
-                () -> MissionReport.lines(saved, savedPeriod, characters, targetIskPerLp, savedNotes, Instant.now()),
+                () -> MissionReport.lines(saved, savedPeriod, characters, targets, savedNotes, Instant.now()),
                 busy -> saveButton.setEnabled(!busy));
     }
 }

@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.util.Threads;
+
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
@@ -15,7 +17,6 @@ import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -28,11 +29,7 @@ public final class UiSounds {
     private static final double ATTACK_MILLIS = 0.8;
 
     private static final Logger LOG = Logger.getLogger(UiSounds.class.getName());
-    private static final ExecutorService AUDIO = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "ui-sounds");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private static final ExecutorService AUDIO = Threads.single("ui-sounds");
     private static final AudioFormat FORMAT = new AudioFormat(SAMPLE_RATE, 16, 1, true, false);
 
     private static volatile boolean enabled;

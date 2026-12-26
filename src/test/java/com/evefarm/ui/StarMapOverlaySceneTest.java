@@ -143,7 +143,7 @@ class StarMapOverlaySceneTest {
             places.put(system, place);
         }
         return new StarMapOverlayScene(scene.closeUp(), scene.look(), scene.here(), scene.jumps(), places, scene.way(),
-                scene.lost(), scene.avoided(), scene.crew(), scene.lines(), scene.message());
+                scene.lost(), scene.avoided(), scene.crew(), scene.lines(), scene.message(), scene.hostiles());
     }
 
     @Test

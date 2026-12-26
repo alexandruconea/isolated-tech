@@ -6,21 +6,19 @@ import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.StationDto;
 import com.evefarm.esi.dto.StructureDto;
 import com.evefarm.esi.dto.UniverseNameDto;
+import com.evefarm.util.Parallel;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class LocationNameCacheService {
 
     private static final Logger LOG = Logger.getLogger(LocationNameCacheService.class.getName());
-    private static final int CONCURRENCY = 10;
+    private static final int PARALLEL_REQUESTS = 10;
 
     private static final long STRUCTURE_ID_THRESHOLD = 1_000_000_000_000L;
     private static final long MIN_POTENTIAL_STRUCTURE_ID = 100_000_000L;
@@ -30,11 +28,6 @@ public final class LocationNameCacheService {
 
     private final UniverseApi universeApi;
     private final LocationCacheDao locationCacheDao;
-    private final ExecutorService executor = Executors.newFixedThreadPool(CONCURRENCY, r -> {
-        Thread t = new Thread(r, "location-resolve");
-        t.setDaemon(true);
-        return t;
-    });
 
     public LocationNameCacheService(UniverseApi universeApi, LocationCacheDao locationCacheDao) {
         this.universeApi = universeApi;
@@ -66,13 +59,7 @@ public final class LocationNameCacheService {
                 .distinct()
                 .filter(id -> !cached.contains(id))
                 .toList();
-        if (missing.isEmpty()) {
-            return;
-        }
-        List<CompletableFuture<Void>> futures = missing.stream()
-                .map(id -> CompletableFuture.runAsync(() -> resolveLocation(id, characterId, accessToken), executor))
-                .toList();
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0])).join();
+        Parallel.each(missing, PARALLEL_REQUESTS, id -> resolveLocation(id, characterId, accessToken));
     }
 
     private String resolveStation(long locationId, long characterId, String accessToken) {
@@ -84,7 +71,7 @@ public final class LocationNameCacheService {
             if (e.statusCode() == 404 && locationId >= MIN_POTENTIAL_STRUCTURE_ID) {
                 return resolveStructure(locationId, characterId, accessToken);
             }
-            if (e.statusCode() == 400 || e.statusCode() == 404) {
+            if (e.isNothingThere()) {
                 return cacheUnknown(locationId, "Unknown Location #" + locationId);
             }
             return transientFailure("station", locationId, e);
@@ -105,7 +92,7 @@ public final class LocationNameCacheService {
                 locationCacheDao.saveRefused(locationId, characterId, unnamed);
                 return unnamed;
             }
-            if (e.statusCode() == 400 || e.statusCode() == 404) {
+            if (e.isNothingThere()) {
                 return cacheUnknown(locationId, unnamed);
             }
             return transientFailure("structure", locationId, e);
@@ -124,7 +111,7 @@ public final class LocationNameCacheService {
             }
             return cacheUnknown(systemId, "Unknown System #" + systemId);
         } catch (EsiException e) {
-            if (e.statusCode() == 400 || e.statusCode() == 404) {
+            if (e.isNothingThere()) {
                 return cacheUnknown(systemId, "Unknown System #" + systemId);
             }
             return transientFailure("solar system", systemId, e);

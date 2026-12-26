@@ -21,6 +21,7 @@ import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.IntPredicate;
+import java.util.stream.Collectors;
 
 public final class MissionIncome {
 
@@ -149,6 +150,11 @@ public final class MissionIncome {
 
     public record Report(LocalDate from, LocalDate to, Totals totals, List<DayTotals> days, List<AgentTotals> agents,
                          List<CorporationLp> corporations, Instant lpEarnedSince) {
+
+        public Map<Long, Long> lpByCorporation() {
+            return corporations.stream().collect(Collectors.toMap(CorporationLp::corporationId,
+                    CorporationLp::points));
+        }
     }
 
     public static List<Payment> classify(List<MissionIncomeEntry> entries, IntPredicate missionNpc) {

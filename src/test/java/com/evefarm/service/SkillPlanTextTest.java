@@ -66,8 +66,9 @@ class SkillPlanTextTest {
     }
 
     @Test
-    void levelsAreShownInRomanNumerals() {
-        assertEquals("IV", SkillPlanText.roman(4));
+    void aLevelIsUnderstoodInRomanNumeralsAndInDigits() {
         assertEquals(5, SkillPlanText.level("v"));
+        assertEquals(3, SkillPlanText.level("3"));
+        assertEquals(0, SkillPlanText.level("vi"));
     }
 }
