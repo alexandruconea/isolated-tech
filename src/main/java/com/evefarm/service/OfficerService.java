@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 public final class OfficerService {
 
     private static final Duration PAYOUT_WINDOW = Duration.ofMinutes(25);
-    private static final Pattern REASON_ENTRY = Pattern.compile("(\\d+)\\s*:\\s*(\\d+)");
+    private static final Pattern REASON_ENTRY = Pattern.compile("(?<!\\d)(\\d{1,9})\\s*:\\s*(\\d{1,9})(?!\\d)");
 
     private static final Logger LOG = Logger.getLogger(OfficerService.class.getName());
     private static final int ITEM_SEARCH_LIMIT = 200;

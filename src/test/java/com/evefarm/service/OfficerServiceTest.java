@@ -21,6 +21,12 @@ class OfficerServiceTest {
     }
 
     @Test
+    void aNumberTooLongToBeReadInAPayoutReasonLeavesOutOnlyItsOwnEntry() {
+        assertEquals(Map.of(16037, 3),
+                OfficerService.parseReason("34155000000: 1,34155: 10000000000,16037: 3,2147483648: 1"));
+    }
+
+    @Test
     void officerModulesAreNamedAfterTheFirstNameOrTheWholeDroneDesignation() {
         assertEquals("Estamel", OfficerService.officerItemPrefix("Estamel Tharchon"));
         assertEquals("Tobias", OfficerService.officerItemPrefix("Tobias Kruzhor"));
