@@ -109,6 +109,20 @@ class SettingsDaoTest {
     }
 
     @Test
+    void aSettingChangedWhileOtherDataIsSavedDoesNotEndThatSaveEarly() throws SQLException {
+        assertThrows(IllegalStateException.class, () -> database.transaction("Failed", connection -> {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("INSERT INTO table_column_width(table_key, widths_json) VALUES ('items', '{}')");
+            }
+            settings.set("volume", "80");
+            throw new IllegalStateException("the rest couldn't be saved");
+        }));
+
+        assertEquals("0", value("SELECT COUNT(*) FROM table_column_width"), "half of the data isn't saved");
+        assertEquals("80", afterReopening("volume"));
+    }
+
+    @Test
     void aSettingThatDidNotChangeIsNotWrittenAgain() throws SQLException {
         settings.set("volume", "80");
         String before = value("SELECT total_changes()");

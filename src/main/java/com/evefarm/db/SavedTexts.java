@@ -71,7 +71,7 @@ public final class SavedTexts {
                 return;
             }
         }
-        if (SwingUtilities.isEventDispatchThread()) {
+        if (SwingUtilities.isEventDispatchThread() || Thread.holdsLock(database)) {
             WRITER.execute(this::writeOrLog);
         } else {
             write();
