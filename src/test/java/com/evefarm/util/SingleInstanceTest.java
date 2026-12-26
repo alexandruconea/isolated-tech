@@ -3,6 +3,7 @@ package com.evefarm.util;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
@@ -29,6 +30,16 @@ class SingleInstanceTest {
         Optional<SingleInstance> afterExit = SingleInstance.acquire(directory);
         assertTrue(afterExit.isPresent(), "once the first one exits, a new launch starts normally");
         afterExit.get().close();
+    }
+
+    @Test
+    void aSecondLaunchIsRefusedEvenWhenTheFirstCantSayWhereItListens(@TempDir Path directory) throws Exception {
+        Files.createDirectory(directory.resolve("instance.port"));
+        try (SingleInstance ignored = SingleInstance.acquire(directory).orElseThrow()) {
+            assertFalse(SingleInstance.acquire(directory).isPresent());
+            assertFalse(SingleInstance.signalRunningInstance(directory));
+        }
+        SingleInstance.acquire(directory).orElseThrow().close();
     }
 
     @Test
