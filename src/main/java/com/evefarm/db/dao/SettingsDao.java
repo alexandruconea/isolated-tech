@@ -1,11 +1,8 @@
 package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
+import com.evefarm.db.SavedTexts;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.Optional;
 
 public final class SettingsDao {
@@ -158,28 +155,14 @@ public final class SettingsDao {
     public static final String UI_SOUND_VOLUME = "ui_sound_volume";
     public static final String ADD_WITH_CORPORATION = "add_with_corporation";
 
-    private final Database database;
+    private final SavedTexts settings;
 
     public SettingsDao(Database database) {
-        this.database = database;
+        this.settings = database.savedTexts("app_settings", "key", "value");
     }
 
     public Optional<String> get(String key) {
-        String sql = "SELECT value FROM app_settings WHERE key = ?";
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, key);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        return Optional.ofNullable(rs.getString("value"));
-                    }
-                    return Optional.empty();
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read setting " + key, e);
-            }
-        }
+        return settings.find(key);
     }
 
     public String getOrDefault(String key, String defaultValue) {
@@ -218,19 +201,6 @@ public final class SettingsDao {
     }
 
     public void set(String key, String value) {
-        String sql = """
-                INSERT INTO app_settings(key, value) VALUES (?, ?)
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value
-                """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, key);
-                ps.setString(2, value);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to write setting " + key, e);
-            }
-        }
+        settings.save(key, value);
     }
 }

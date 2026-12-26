@@ -9,6 +9,8 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class Database {
 
@@ -22,6 +24,7 @@ public final class Database {
 
     private final Connection connection;
     private final String usualSync;
+    private final Map<String, SavedTexts> savedTexts = new ConcurrentHashMap<>();
 
     public Database() {
         this(AppPaths.databaseFile().toString());
@@ -62,6 +65,10 @@ public final class Database {
 
     public Connection connection() {
         return connection;
+    }
+
+    public synchronized SavedTexts savedTexts(String table, String keyColumn, String textColumn) {
+        return savedTexts.computeIfAbsent(table, name -> new SavedTexts(this, name, keyColumn, textColumn));
     }
 
     public void transaction(String failure, Work work) {
@@ -124,6 +131,7 @@ public final class Database {
     }
 
     public void close() {
+        savedTexts.values().forEach(SavedTexts::writeOrLog);
         closeQuietly(connection);
     }
 }

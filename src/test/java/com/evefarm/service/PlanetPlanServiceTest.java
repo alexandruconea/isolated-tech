@@ -56,7 +56,7 @@ class PlanetPlanServiceTest {
             "Okakuola", 1, "Black Rise", 0, 0, 0, 0, 0)), List.of(), List.of());
 
     private final Database database = new Database(":memory:");
-    private final SettingsDao settings = new SettingsDao(database);
+    private SettingsDao settings;
     private final CharacterSkillDao skills = mock(CharacterSkillDao.class);
     private final PlanetaryService planetary = mock(PlanetaryService.class);
     private PlanetPlanService service;
@@ -64,6 +64,7 @@ class PlanetPlanServiceTest {
     @BeforeEach
     void setUp() {
         MigrationRunner.run(database);
+        settings = new SettingsDao(database);
         CharacterService characters = mock(CharacterService.class);
         when(characters.listCharactersMainFirst()).thenReturn(List.of(character(EXPERT, "Expert"),
                 character(NOVICE, "Novice"), character(NEWCOMER, "Newcomer")));

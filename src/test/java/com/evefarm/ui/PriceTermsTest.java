@@ -28,13 +28,14 @@ class PriceTermsTest {
             new Keys(SettingsDao.PLANET_MARKET, SettingsDao.PLANET_PRICE, SettingsDao.PLANET_AFTER_FEES);
 
     private final Database database = new Database(":memory:");
-    private final SettingsDao settings = new SettingsDao(database);
     private final List<String> events = new ArrayList<>();
+    private SettingsDao settings;
     private PriceTerms terms;
 
     @BeforeEach
     void setUp() throws Exception {
         MigrationRunner.run(database);
+        settings = new SettingsDao(database);
         SwingUtilities.invokeAndWait(() -> terms = new PriceTerms(settings, KEYS,
                 again -> events.add(again ? "read again" : "read"), () -> events.add("changed")));
     }

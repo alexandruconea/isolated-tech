@@ -48,14 +48,11 @@ final class BackupLogins {
     static Here here(Database live) {
         Map<Long, Map<String, Object>> characters = new HashMap<>();
         Map<Long, Map<String, Object>> tokens = new HashMap<>();
-        Map<String, String> settings = new HashMap<>();
         synchronized (live) {
             Connection connection = live.connection();
             try (PreparedStatement characterRows = connection.prepareStatement(
                     "SELECT * FROM characters WHERE removed_at IS NULL");
-                 PreparedStatement tokenRows = connection.prepareStatement("SELECT * FROM tokens WHERE status = ?");
-                 PreparedStatement settingRows = connection.prepareStatement(
-                         "SELECT key, value FROM app_settings WHERE key IN (?, ?)")) {
+                 PreparedStatement tokenRows = connection.prepareStatement("SELECT * FROM tokens WHERE status = ?")) {
                 try (ResultSet rs = characterRows.executeQuery()) {
                     while (rs.next()) {
                         characters.put(rs.getLong("character_id"), row(rs));
@@ -65,13 +62,6 @@ final class BackupLogins {
                 try (ResultSet rs = tokenRows.executeQuery()) {
                     while (rs.next()) {
                         tokens.put(rs.getLong("character_id"), row(rs));
-                    }
-                }
-                settingRows.setString(1, SettingsDao.BACKUP_PASSWORD);
-                settingRows.setString(2, SettingsDao.JANICE_API_KEY);
-                try (ResultSet rs = settingRows.executeQuery()) {
-                    while (rs.next()) {
-                        settings.put(rs.getString("key"), rs.getString("value"));
                     }
                 }
             } catch (SQLException e) {
@@ -85,8 +75,9 @@ final class BackupLogins {
                 logins.put(characterId, new Login(character, token));
             }
         });
-        return new Here(logins, readable(settings.get(SettingsDao.BACKUP_PASSWORD)),
-                readable(settings.get(SettingsDao.JANICE_API_KEY)));
+        SettingsDao settings = new SettingsDao(live);
+        return new Here(logins, readable(settings.getOrDefault(SettingsDao.BACKUP_PASSWORD, "")),
+                readable(settings.getOrDefault(SettingsDao.JANICE_API_KEY, "")));
     }
 
     static void addPortableCopies(Path backup, PasswordProtection protection) {
