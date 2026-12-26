@@ -363,7 +363,7 @@ public final class IndustryPanel extends TabPanel {
         chooseButton.setEnabled(false);
         boolean downloading = appContext.industryCatalogService.isStale();
         if (downloading) {
-            hint("Downloading EVE's blueprint and solar system data (about 27 MB, once a month)...");
+            hint("Downloading EVE's blueprint and solar system data (about 4 MB, once a month)...");
         }
         new SwingWorker<List<BlueprintChoice>, Void>() {
             @Override

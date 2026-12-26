@@ -519,7 +519,7 @@ What you build: the **Calculator**, **What to Build** with the blueprints you ha
 
 #### Calculator
 
-Works out what it costs to build an item and what you make selling it. The first time you open the tab, Isolated Tech downloads EVE's blueprint and solar system data (about 27 MB, refreshed once a month). If a refresh fails, it keeps using the data it has and says from when that is.
+Works out what it costs to build an item and what you make selling it. The first time you open the tab, Isolated Tech downloads EVE's blueprint and solar system data (about 4 MB, refreshed once a month). If a refresh fails, it keeps using the data it has and says from when that is.
 
 1. Click **Choose...** and search for what you want to build, for example `Jaguar`.
 2. Pick the **Character:** whose skills build and invent it (your **Industry** character from **Characters** at first), the number of **Runs:**, and the blueprint's **ME:** and **TE:**. When your characters or your corporations have the blueprint, Isolated Tech fills in the ME and TE of the best one (the highest ME, then TE, an original before a copy) and names it under **Runs**, such as `Isolated Tech [ISOTE]: original, ME 10, TE 20`; you can still change them. If you have a copy of an item you would otherwise invent, the note under the settings says so: clear **Include invention** to build from it. The blueprints are those of the last **Update > Blueprints** and **Corporation**.
