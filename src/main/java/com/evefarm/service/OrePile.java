@@ -60,6 +60,7 @@ public record OrePile(List<Stack> stacks, Map<Integer, Long> materials, List<Str
             Pattern.compile("^(.+?)[\\s:]+" + AMOUNT + "\\s*m(?:3|\\u00b3)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern UNITS_FIRST = Pattern.compile("^" + AMOUNT + "\\s*[x*]?\\s+(.+)$");
     private static final Pattern UNITS_LAST = Pattern.compile("^(.+?)(?:\\s*[x*:]\\s*|\\s+)" + AMOUNT + "$");
+    private static final Pattern SPACES = Pattern.compile(" {2,}");
     private static final Pattern VOLUME_CELL = Pattern.compile("^" + AMOUNT + "\\s*m(?:3|\\u00b3)$");
 
     private record Named(Ore ore, Form form, OreMaterial material) {
@@ -90,7 +91,7 @@ public record OrePile(List<Stack> stacks, Map<Integer, Long> materials, List<Str
         Map<Integer, Long> materials = new LinkedHashMap<>();
         List<String> unknown = new ArrayList<>();
         for (String raw : (text == null ? "" : text).split("\\R")) {
-            String line = raw.strip();
+            String line = SPACES.matcher(raw.strip()).replaceAll(" ");
             if (line.isEmpty()) {
                 continue;
             }

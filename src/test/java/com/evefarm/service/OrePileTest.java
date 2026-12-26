@@ -6,6 +6,7 @@ import com.evefarm.service.OrePile.Form;
 import com.evefarm.service.OrePile.Stack;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -14,6 +15,7 @@ import static com.evefarm.model.OreFixture.CLEAR_ICICLE;
 import static com.evefarm.model.OreFixture.SCORDITE;
 import static com.evefarm.model.OreFixture.VELDSPAR;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OrePileTest {
@@ -77,6 +79,16 @@ class OrePileTest {
         assertEquals(62568, batch.typeId());
         assertEquals(1.0, new Stack(VELDSPAR, Form.COMPRESSED, 1_000).volume(), 1e-9);
         assertEquals(100.0, new Stack(VELDSPAR, Form.RAW, 1_000).volume(), 1e-9);
+    }
+
+    @Test
+    void manySpacesInARowAreReadAtOnce() {
+        String spaces = " ".repeat(3_000);
+        OrePile pile = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> OrePile.parse(
+                "Compressed" + spaces + "Veldspar" + spaces + "150\nSomething" + spaces + "Else", CATALOG));
+
+        assertEquals(List.of(new Stack(VELDSPAR, Form.COMPRESSED, 150)), pile.stacks());
+        assertEquals(List.of("Something Else"), pile.unknown());
     }
 
     @Test
