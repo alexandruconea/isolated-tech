@@ -218,6 +218,8 @@
                     <exclude>META-INF/*.SF</exclude>
                     <exclude>META-INF/*.DSA</exclude>
                     <exclude>META-INF/*.RSA</exclude>
+                    <exclude>%regex[org.sqlite.native.(?!(Windows|Linux).x86_64.).*]</exclude>
+                    <exclude>%regex[com.sun.jna.(?!(win32|linux)-x86-64.).*jnidispatch.*]</exclude>
                   </excludes>
                 </filter>
               </filters>

@@ -36,6 +36,8 @@ jobs:
       - name: Name the tests that failed
         if: failure()
         run: python3 .github/scripts/name-failed-tests.py target/surefire-reports
+      - name: Check the jar works on Linux
+        run: java --enable-native-access=ALL-UNNAMED -cp target/evefarm.jar packaging/CheckJar.java
       - name: Check libraries for known vulnerabilities
         run: python3 .github/scripts/check-vulnerabilities.py target/bom.json
       - name: Package the Linux app
@@ -77,3 +79,5 @@ jobs:
       - name: Name the tests that failed
         if: failure()
         run: python .github/scripts/name-failed-tests.py target/surefire-reports
+      - name: Check the jar works on Windows
+        run: java --enable-native-access=ALL-UNNAMED -cp target/evefarm.jar packaging/CheckJar.java

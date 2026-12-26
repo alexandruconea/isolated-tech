@@ -83,7 +83,7 @@ The **Intel** tab of the **Map** reads the chat logs EVE writes on this computer
 
 ## Building from source
 
-You need JDK 25.
+You need JDK 25, on 64-bit (x64) Windows or Linux. The app you build only runs on these two.
 
 - `mvnw.cmd verify` (Windows) or `./mvnw verify` (Linux) builds the app and runs the tests.
 - `packaging\build-exe.cmd` creates `IsolatedTech.exe` and the release zip in `packaging\dist`.
