@@ -30,6 +30,7 @@ import java.util.OptionalDouble;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -101,6 +102,7 @@ class TrackerSnapshotServiceTest {
         IndustryApi industry = mock(IndustryApi.class);
         PriceService prices = mock(PriceService.class);
         IndustryCatalogService catalog = mock(IndustryCatalogService.class);
+        when(catalog.unitsPerRun(anyInt(), anyInt())).thenCallRealMethod();
         when(auth.getValidAccessToken(42L)).thenReturn("token");
         when(industry.listActiveJobs(42L, "token")).thenReturn(List.of(
                 job(9, 46166, 16672, 2),

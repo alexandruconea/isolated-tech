@@ -9,12 +9,10 @@ import com.evefarm.db.dao.WalletJournalDao;
 import com.evefarm.db.dao.WalletJournalDao.MissionIncomeEntry;
 import com.evefarm.db.dao.WalletTransactionDao;
 import com.evefarm.model.AbyssalRun;
-import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.LpGain;
 import com.evefarm.model.LpPurchase;
 import com.evefarm.model.LpTargets;
 import com.evefarm.model.MiningRow;
-import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.LpPurchaseService.Allocation;
 
 import java.time.Clock;
@@ -38,8 +36,6 @@ public final class IncomeSources {
 
     private static final Logger LOG = Logger.getLogger(IncomeSources.class.getName());
     static final Set<String> MARKET_FEES = Set.of("brokers_fee", "transaction_tax");
-    private static final int JOB_MANUFACTURING = 1;
-    private static final int JOB_REACTION = 9;
 
     public enum Source {
         MISSIONS("Missions", "Mission rewards, time bonuses and the bounties of mission NPCs, from your wallet "
@@ -219,25 +215,15 @@ public final class IncomeSources {
     private void addIndustry(NavigableMap<LocalDate, Double> days, Set<Long> characterIds, Instant since,
                              ZoneId zone) {
         for (FinishedJob job : industryJobDao.findFinished(characterIds, since, clock.instant())) {
-            if (job.productTypeId() == null
-                    || job.activityId() != JOB_MANUFACTURING && job.activityId() != JOB_REACTION) {
+            if (job.productTypeId() == null || !IndustryCatalogService.jobMakesItems(job.activityId())) {
                 continue;
             }
             double price = priceService.getUnitPrice(job.productTypeId()).orElse(0);
             if (price > 0) {
-                add(days, job.endDate(), job.runs() * unitsPerRun(job) * price, zone);
+                long units = industryCatalogService.unitsPerRun(job.activityId(), job.blueprintTypeId());
+                add(days, job.endDate(), job.runs() * units * price, zone);
             }
         }
-    }
-
-    private long unitsPerRun(FinishedJob job) {
-        int activity = job.activityId() == JOB_MANUFACTURING ? IndustryActivity.MANUFACTURING
-                : IndustryActivity.REACTION;
-        return industryCatalogService.activity(job.blueprintTypeId(), activity)
-                .map(IndustryActivity::product)
-                .map(TypeQuantity::quantity)
-                .filter(quantity -> quantity > 0)
-                .orElse(1L);
     }
 
     private void addMining(NavigableMap<LocalDate, Double> days, Set<Long> characterIds, Instant since,
