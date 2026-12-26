@@ -213,7 +213,8 @@ public final class CharactersDialog extends JDialog {
         }
         int confirm = JOptionPane.showConfirmDialog(this,
                 "Remove " + selected.characterName() + "?\n\n"
-                        + "Its login token and current assets, orders, contracts and jobs are removed.\n"
+                        + "Its login ends, here and at EVE.\n"
+                        + "Its current assets, orders, contracts and jobs are removed.\n"
                         + "Its history - journal, transactions, Tracker, NPC kills and officers - is kept,\n"
                         + "hidden until you add the character again.",
                 "Confirm removal", JOptionPane.YES_NO_OPTION);
