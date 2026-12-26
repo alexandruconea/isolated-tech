@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -20,6 +21,7 @@ public final class Database {
     }
 
     private final Connection connection;
+    private final String usualSync;
 
     public Database() {
         this(AppPaths.databaseFile().toString());
@@ -33,12 +35,19 @@ public final class Database {
             opened = DriverManager.getConnection("jdbc:sqlite:" + jdbcPathOrFile);
             try (Statement statement = opened.createStatement()) {
                 statement.execute("PRAGMA foreign_keys = ON");
-                statement.execute("PRAGMA journal_mode = WAL");
+                usualSync = writesAhead(statement) ? "NORMAL" : "FULL";
+                statement.execute("PRAGMA synchronous = " + usualSync);
             }
             this.connection = opened;
         } catch (ClassNotFoundException | SQLException | IOException e) {
             closeQuietly(opened);
             throw new IllegalStateException("Failed to open database", e);
+        }
+    }
+
+    private static boolean writesAhead(Statement statement) throws SQLException {
+        try (ResultSet mode = statement.executeQuery("PRAGMA journal_mode = WAL")) {
+            return mode.next() && "wal".equalsIgnoreCase(mode.getString(1));
         }
     }
 
@@ -83,6 +92,26 @@ public final class Database {
                 connection.setAutoCommit(true);
             } catch (SQLException ignored) {
             }
+        }
+    }
+
+    public synchronized <T> T durableTransaction(String failure, ResultWork<T> work) {
+        try (Statement sync = connection.createStatement()) {
+            sync.execute("PRAGMA synchronous = FULL");
+            try {
+                return transactionResult(failure, work);
+            } finally {
+                backToUsualSync(sync);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(failure, e);
+        }
+    }
+
+    private void backToUsualSync(Statement sync) {
+        try {
+            sync.execute("PRAGMA synchronous = " + usualSync);
+        } catch (SQLException ignored) {
         }
     }
 

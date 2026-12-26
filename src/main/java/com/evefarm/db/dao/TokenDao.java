@@ -40,35 +40,30 @@ public final class TokenDao {
                   updated_at = excluded.updated_at
                 """;
         String sealed = TokenCipher.encrypt(refreshToken);
-        synchronized (database) {
-            Connection connection = database.connection();
+        database.durableTransaction("Failed to save the login of character " + characterId, connection -> {
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 ps.setLong(1, characterId);
                 ps.setString(2, sealed);
                 ps.setString(3, ACTIVE);
                 ps.setString(4, Instant.now().toString());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save the login of character " + characterId, e);
+                return ps.executeUpdate();
             }
-        }
+        });
     }
 
     public boolean saveRefreshedLogin(long characterId, String refreshToken) {
         String sql = "UPDATE tokens SET refresh_token = ?, updated_at = ? WHERE character_id = ? AND status = ?";
         String sealed = TokenCipher.encrypt(refreshToken);
-        synchronized (database) {
-            Connection connection = database.connection();
+        String failure = "Failed to save the refreshed login of character " + characterId;
+        return database.durableTransaction(failure, connection -> {
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 ps.setString(1, sealed);
                 ps.setString(2, Instant.now().toString());
                 ps.setLong(3, characterId);
                 ps.setString(4, ACTIVE);
                 return ps.executeUpdate() > 0;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save the refreshed login of character " + characterId, e);
             }
-        }
+        });
     }
 
     public void markLoginRejected(long characterId) {

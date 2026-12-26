@@ -3,7 +3,9 @@ package com.evefarm.db;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -16,6 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DatabaseTest {
+
+    private static final int NORMAL = 1;
+    private static final int FULL = 2;
 
     private Database database;
 
@@ -99,6 +104,40 @@ class DatabaseTest {
 
         assertEquals(1, count);
         assertEquals("10", items());
+    }
+
+    private static int syncLevel(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery("PRAGMA synchronous")) {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
+
+    @Test
+    void savingDoesNotWaitForTheDiskEveryTime(@TempDir Path directory) throws SQLException {
+        Database file = new Database(directory.resolve("evefarm.db").toString());
+        try {
+            assertEquals(NORMAL, syncLevel(file.connection()));
+        } finally {
+            file.close();
+        }
+    }
+
+    @Test
+    void onlyADurableTransactionWaitsForTheDisk(@TempDir Path directory) throws SQLException {
+        Database file = new Database(directory.resolve("evefarm.db").toString());
+        try {
+            assertEquals(FULL, file.durableTransaction("Failed", DatabaseTest::syncLevel));
+            assertEquals(NORMAL, syncLevel(file.connection()));
+
+            assertThrows(IllegalStateException.class, () -> file.durableTransaction("Failed", connection -> {
+                throw new SQLException("disk full");
+            }));
+            assertEquals(NORMAL, syncLevel(file.connection()));
+        } finally {
+            file.close();
+        }
     }
 
     @Test

@@ -7,10 +7,14 @@ import com.evefarm.util.TokenCipher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
+import java.nio.file.Path;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -66,6 +70,30 @@ class TokenDaoTest {
 
         assertTrue(tokens.saveRefreshedLogin(42L, "second"));
         assertEquals(Optional.of(TokenRecord.active("second")), tokens.find(42L));
+    }
+
+    @Test
+    void aLoginIsOnTheDiskAsSoonAsItIsSaved(@TempDir Path directory) throws SQLException {
+        Database file = new Database(directory.resolve("evefarm.db").toString());
+        try (Statement statement = file.connection().createStatement()) {
+            MigrationRunner.run(file);
+            new CharacterDao(file).upsert(42L, "Malpais Legate", List.of(), null);
+            statement.execute("CREATE TEMP TABLE sync_level(level INTEGER)");
+            for (String change : List.of("INSERT", "UPDATE")) {
+                statement.execute("CREATE TEMP TRIGGER on_" + change + " AFTER " + change + " ON main.tokens "
+                        + "BEGIN INSERT INTO sync_level SELECT synchronous FROM pragma_synchronous; END");
+            }
+            TokenDao saved = new TokenDao(file);
+
+            saved.saveLogin(42L, "first");
+            assertTrue(saved.saveRefreshedLogin(42L, "second"));
+
+            try (ResultSet levels = statement.executeQuery("SELECT group_concat(level) FROM sync_level")) {
+                assertEquals("2,2", levels.next() ? levels.getString(1) : "");
+            }
+        } finally {
+            file.close();
+        }
     }
 
     @Test
