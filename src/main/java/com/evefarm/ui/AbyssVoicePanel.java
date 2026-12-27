@@ -69,10 +69,10 @@ final class AbyssVoicePanel extends JPanel {
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(3, 0, 3, 16);
         aggroLabel.setPreferredSize(new Dimension(340, aggroLabel.getPreferredSize().height));
-        AbyssPanel.addStatusRow(this, c, 0, "Aggro voice", aggroCheck, aggroLabel);
+        AbyssTracking.addStatusRow(this, c, 0, "Aggro voice", aggroCheck, aggroLabel);
         volumeSlider.setPreferredSize(new Dimension(180, volumeSlider.getPreferredSize().height));
         volumeSlider.setMinimumSize(new Dimension(120, volumeSlider.getPreferredSize().height));
-        AbyssPanel.addStatusRow(this, c, 1, "Volume", volumeSlider, volumeLabel);
+        AbyssTracking.addStatusRow(this, c, 1, "Volume", volumeSlider, volumeLabel);
     }
 
     private void aggroToggled() {
