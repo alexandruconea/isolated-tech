@@ -104,6 +104,10 @@ class SkillPlanChangesTest {
             if (call.getMethod().getName().equals("showInputDialog")) {
                 return name;
             }
+            if (call.getMethod().getName().equals("showConfirmDialog")) {
+                told.add(call.getArgument(1));
+                return JOptionPane.YES_OPTION;
+            }
             told.add(call.getArgument(1));
             return null;
         });
@@ -143,6 +147,45 @@ class SkillPlanChangesTest {
 
         assertEquals(List.of("A plan named 'Mining' already exists for this character"), told);
         assertEquals(List.of("Guns", "Mining"), inTheWindow(this::planNames));
+    }
+
+    private void pressAnswering(String button, String name) {
+        inTheWindow(() -> {
+            try (MockedStatic<JOptionPane> ignored = answering(name)) {
+                pressOnTheFirstSkill(button);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void aPlanIsRenamedAndStaysOpen() throws Exception {
+        pressAnswering("Rename...", "Rockets");
+
+        Parts.until(() -> planNames().equals(List.of("Mining", "Rockets")), this::planNames);
+        assertEquals("Rockets", inTheWindow(() -> planList().getSelectedValue().toString()));
+        assertEquals(List.of("Gunnery I", "Turrets I", "Drones I"), inTheWindow(this::rows));
+    }
+
+    @Test
+    void aDeletedPlanLeavesTheNextOneOpen() throws Exception {
+        pressAnswering("Delete", null);
+
+        Parts.until(() -> planNames().equals(List.of("Mining")), this::planNames);
+        assertEquals(List.of("Delete the plan 'Guns'?"), told);
+        assertEquals(List.of("Drones I"), inTheWindow(this::rows));
+    }
+
+    @Test
+    void notesAreKeptWithTheirSkill() {
+        pressAnswering("Notes...", " for the Gila ");
+        BackgroundSaver.finish();
+        assertEquals("for the Gila", plans.entries(guns.get().planId()).getFirst().notes());
+
+        pressAnswering("Notes...", null);
+        pressAnswering("Notes...", " ");
+        BackgroundSaver.finish();
+        assertEquals(entries(GUNNERY, TURRETS, DRONES), plans.entries(guns.get().planId()));
     }
 
     @Test
