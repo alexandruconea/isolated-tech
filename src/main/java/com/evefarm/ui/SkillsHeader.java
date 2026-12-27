@@ -6,6 +6,7 @@ import com.evefarm.model.CharacterSkills;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.AcceleratorTracking;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -104,7 +105,7 @@ final class SkillsHeader {
         } catch (DateTimeParseException e) {
             next = "remap date unknown";
         }
-        return bonus > 0 ? next + "  ·  " + bonus + " bonus remap" + (bonus == 1 ? "" : "s") : next;
+        return bonus > 0 ? next + "  ·  " + Text.count(bonus, "bonus remap") : next;
     }
 
     private void updateAcceleratorLabel() {

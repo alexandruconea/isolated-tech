@@ -59,10 +59,10 @@ final class OreValuesTab extends JPanel {
 
     private static String noun(OreKind kind) {
         return switch (kind) {
-            case ORE -> "ores";
-            case ICE -> "kinds of ice";
-            case MOON -> "moon ores";
-            case GAS -> "gases";
+            case ORE -> "ore";
+            case ICE -> "kind of ice";
+            case MOON -> "moon ore";
+            case GAS -> "gas";
         };
     }
 

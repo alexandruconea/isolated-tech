@@ -10,6 +10,7 @@ import com.evefarm.service.AbyssRunService;
 import com.evefarm.service.AbyssTrackerService.Status;
 import com.evefarm.service.CargoParser;
 import com.evefarm.ui.base.Icons;
+import com.evefarm.util.Text;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -168,9 +169,9 @@ final class AbyssCargo {
                     if (counted != null) {
                         note = "Loot of the last run: " + AbyssStatsPane.compact(counted.lootValue())
                                 + (result.ignored().isEmpty() ? ""
-                                : ", " + result.ignored().size() + " ignored items left out")
+                                : ", " + Text.count(result.ignored().size(), "ignored item") + " left out")
                                 + (result.unknownNames().isEmpty() ? ""
-                                : " (" + result.unknownNames().size() + " items not recognised)");
+                                : " (" + Text.count(result.unknownNames().size(), "item") + " not recognised)");
                         notifier.accept("Abyss loot counted", counted.characterName() + ": "
                                 + AbyssStatsPane.compact(counted.lootValue()) + " of loot, profit "
                                 + AbyssStatsPane.compact(counted.profit()) + ".");
@@ -240,10 +241,10 @@ final class AbyssCargo {
         if (items == 0) {
             before = "Before the run: none yet - in EVE open your cargo and press Ctrl+A, Ctrl+C";
         } else if (beforeCopiedAt != null && beforeCopiedFor != null && beforeCopiedFor == character.characterId()) {
-            before = "Before the run: " + items + (items == 1 ? " item" : " items") + ", copied at "
+            before = "Before the run: " + Text.count(items, "item") + ", copied at "
                     + COPY_TIME.format(beforeCopiedAt);
         } else {
-            before = "Before the run: " + items + (items == 1 ? " item" : " items") + ", saved earlier";
+            before = "Before the run: " + Text.count(items, "item") + ", saved earlier";
         }
         cargoLabel.setText(note == null ? before : before + "  ·  " + note);
     }

@@ -22,7 +22,7 @@ final class DataTablePanelSupport<R> {
     private final JTable table;
     private final JPanel filterBarContainer;
     private final JLabel countLabel;
-    private final String countNoun;
+    private final String oneRow;
     private final Supplier<List<R>> rowsSupplier;
 
     private final AtomicInteger reloadGeneration = new AtomicInteger();
@@ -32,7 +32,7 @@ final class DataTablePanelSupport<R> {
     private String emptyText = "";
 
     DataTablePanelSupport(TableServices tableServices, String panelKey, ColumnTableModel<R> tableModel, JTable table,
-                          JPanel filterBarContainer, JLabel countLabel, String countNoun,
+                          JPanel filterBarContainer, JLabel countLabel, String oneRow,
                           Supplier<List<R>> rowsSupplier) {
         this.tableServices = tableServices;
         this.panelKey = panelKey;
@@ -40,7 +40,7 @@ final class DataTablePanelSupport<R> {
         this.table = table;
         this.filterBarContainer = filterBarContainer;
         this.countLabel = countLabel;
-        this.countNoun = countNoun;
+        this.oneRow = oneRow;
         this.rowsSupplier = rowsSupplier;
         countLabel.setForeground(UiColors.muted());
     }
@@ -72,12 +72,13 @@ final class DataTablePanelSupport<R> {
     }
 
     void reload() {
-        BackgroundLoader.load(reloadGeneration, rowsSupplier, this::applyRows, countNoun,
-                failure -> countLabel.setText("Couldn't load " + countNoun + " - see the log"));
+        String rows = Text.many(oneRow);
+        BackgroundLoader.load(reloadGeneration, rowsSupplier, this::applyRows, rows,
+                failure -> countLabel.setText("Couldn't load " + rows + " - see the log"));
     }
 
     private void applyRows(List<R> rows) {
-        countLabel.setText(Text.count(rows.size()) + " " + countNoun);
+        countLabel.setText(Text.count(rows.size(), oneRow));
         filteredTable.showRows(rows);
     }
 }

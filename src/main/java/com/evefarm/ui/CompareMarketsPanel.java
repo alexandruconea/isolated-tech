@@ -222,7 +222,7 @@ final class CompareMarketsPanel extends TabPanel {
             FilteredTable.layOut(this, filterBarContainer, new JScrollPane(table), countLabel);
             support = new DataTablePanelSupport<>(appContext.tableServices, "compareMarkets." + markets.stream()
                     .map(market -> String.valueOf(market.id())).collect(Collectors.joining(".")), model, table,
-                    filterBarContainer, countLabel, "items", rows);
+                    filterBarContainer, countLabel, "item", rows);
             support.setEmptyText("Reading the prices...");
             support.init();
             ComparedPriceCells.install(table);

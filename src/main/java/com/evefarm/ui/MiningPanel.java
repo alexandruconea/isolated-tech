@@ -99,7 +99,7 @@ public final class MiningPanel extends TabPanel {
         rateSpinner.setToolTipText("Your reprocessing yield, used for the refined minerals value");
 
         support = new DataTablePanelSupport<>(tableServices, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "entries", () -> miningService.getRows(period, valuation, refineRate / 100.0));
+                countLabel, "entry", () -> miningService.getRows(period, valuation, refineRate / 100.0));
         support.setOnRowsShown(this::refreshStats);
         support.setEmptyText("No mining here yet.\nRun Update > Mining Ledger to read it from EVE, or choose a longer "
                 + "time above.\nA character added before Isolated Tech read mining has to be added again in File > "
@@ -177,7 +177,7 @@ public final class MiningPanel extends TabPanel {
 
     static String summary(MiningStats.Summary overall) {
         return MiningTableModel.formatVolume(overall.volume()) + "  ·  " + IskFormatter.format(overall.value())
-                + "  ·  " + overall.days() + (overall.days() == 1 ? " day" : " days") + " mined"
+                + "  ·  " + Text.count(overall.days(), "day") + " mined"
                 + "  ·  " + IskFormatter.format(overall.valuePerDay()) + " per day";
     }
 

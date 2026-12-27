@@ -6,6 +6,7 @@ import com.evefarm.model.StarSystem;
 import com.evefarm.model.Wormhole;
 import com.evefarm.service.RoutePlanner;
 import com.evefarm.service.RoutePlanner.Preference;
+import com.evefarm.util.Text;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -129,7 +130,7 @@ final class StarMapRoute {
     }
 
     private static String jumps(int count) {
-        return count == 1 ? "1 jump" : count + " jumps";
+        return Text.count(count, "jump");
     }
 
     String summary(StarMap map) {

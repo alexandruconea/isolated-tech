@@ -1,10 +1,10 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.AgentImportService;
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.StandingRow;
+import com.evefarm.service.AgentImportService;
 import com.evefarm.service.StandingService;
+import com.evefarm.service.TableServices;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.AbstractAction;
@@ -76,12 +76,12 @@ public final class StandingsPanel extends TabPanel {
 
     private void postInit(LongConsumer showAgentOnMap) {
         factionSupport = new DataTablePanelSupport<>(tableServices, FACTIONS_KEY, factionModel, factionTable,
-                factionFilters, factionCount, "standings", this::loadFactionsAndCorporations);
+                factionFilters, factionCount, "standing", this::loadFactionsAndCorporations);
         factionSupport.setOnRowsShown(this::revealPending);
         factionSupport.setEmptyText("No standings yet.\nRun Update > Standings to read them from EVE.\nA character "
                 + "added before Isolated Tech read standings has to be added again in File > Characters...");
         agentSupport = new DataTablePanelSupport<>(tableServices, AGENTS_KEY, agentModel, agentTable, agentFilters,
-                agentCount, "agents", this::loadAgents);
+                agentCount, "agent", this::loadAgents);
         agentSupport.setOnRowsShown(this::revealPendingAgent);
         agentSupport.setEmptyText(NO_AGENTS);
         factionSupport.init();

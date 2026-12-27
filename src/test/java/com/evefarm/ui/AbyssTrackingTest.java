@@ -305,7 +305,7 @@ class AbyssTrackingTest {
         copy(AFTER);
 
         waitFor("Before the run: 4 items, copied at \\d\\d:\\d\\d  ·  Loot of the last run: 1.2M ISK "
-                + "\\(1 items not recognised\\)");
+                + "\\(1 item not recognised\\)");
         assertEquals(List.of("Abyss run saved - Malpais Legate left the Abyss after 14:32. Copy your cargo in EVE "
                         + "(Ctrl+A, Ctrl+C) to count the loot.",
                 "Abyss loot counted - Malpais Legate: 1.2M ISK of loot, profit 1M ISK."), told);
@@ -324,7 +324,7 @@ class AbyssTrackingTest {
 
         fire(EventType.LEFT_ABYSS, WAITING, run);
 
-        waitFor("Before the run: 1 item, copied at \\d\\d:\\d\\d  ·  Loot of the last run: 0 ISK, 1 ignored items "
+        waitFor("Before the run: 1 item, copied at \\d\\d:\\d\\d  ·  Loot of the last run: 0 ISK, 1 ignored item "
                 + "left out");
     }
 

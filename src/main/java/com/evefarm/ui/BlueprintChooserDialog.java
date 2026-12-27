@@ -12,6 +12,7 @@ import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.TileList;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Completions;
+import com.evefarm.util.Text;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -112,7 +113,7 @@ final class BlueprintChooserDialog extends JDialog {
             }
         }
         countLabel.setText(matches > MAX_SHOWN ? matches + " blueprints - type to narrow the list"
-                : matches + " blueprint" + (matches == 1 ? "" : "s"));
+                : Text.count(matches, "blueprint"));
     }
 
     private void accept() {

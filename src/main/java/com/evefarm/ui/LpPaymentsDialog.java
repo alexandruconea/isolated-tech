@@ -15,6 +15,7 @@ import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.Completions;
+import com.evefarm.util.Text;
 
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
@@ -144,7 +145,7 @@ final class LpPaymentsDialog extends JDialog {
         model.setRows(List.copyOf(payments));
         TableStyler.packColumns(table);
         statusLabel.setText(payments.isEmpty() ? "Every LP Store payment is recorded."
-                : payments.size() + (payments.size() == 1 ? " payment" : " payments")
+                : Text.count(payments.size(), "payment")
                         + " not recorded yet. Pick one, check the offer and click Record.");
         if (!payments.isEmpty()) {
             table.setRowSelectionInterval(0, 0);

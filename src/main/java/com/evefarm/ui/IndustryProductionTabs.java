@@ -18,6 +18,7 @@ import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -314,7 +315,7 @@ final class IndustryProductionTabs {
     }
 
     private static String items(long count) {
-        return count == 1 ? "1 item" : count + " items";
+        return Text.count(count, "item");
     }
 
     private void layOut() {

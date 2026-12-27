@@ -155,7 +155,7 @@ final class MissionReport {
         Parts parts = parts(report, targets);
         Amount headline = parts.together() == null ? parts.isk().total() : parts.together();
         int missions = report.totals().missions();
-        String caption = missions == 1 ? "1 mission" : Text.count(missions) + " missions";
+        String caption = Text.count(missions, "mission");
         if (missions > 0) {
             caption += "  ·  " + new CompactIskNumberFormat(1).format(headline.value() / missions)
                     + " ISK per mission";

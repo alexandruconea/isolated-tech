@@ -44,7 +44,7 @@ final class PlanetProductsTab extends JPanel {
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
         support = new DataTablePanelSupport<>(tableServices, "planetProducts", model, table, filterBarContainer,
-                countLabel, "products", () -> rows.stream().filter(row -> !onlyHere || row.option().isAllHere())
+                countLabel, "product", () -> rows.stream().filter(row -> !onlyHere || row.option().isAllHere())
                 .toList());
         support.init();
         onlyHereBox.addActionListener(e -> {

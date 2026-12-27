@@ -13,6 +13,7 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -219,6 +220,6 @@ final class StarMapRoutePane extends JPanel {
     }
 
     private static String lost(int ships) {
-        return ships == 1 ? "1 ship lost" : ships + " ships lost";
+        return Text.count(ships, "ship") + " lost";
     }
 }

@@ -35,6 +35,21 @@ public final class Text {
         return String.format(Locale.US, "%,d", value);
     }
 
+    public static String count(long value, String one) {
+        return count(value) + " " + (value == 1 ? one : many(one));
+    }
+
+    public static String many(String one) {
+        int of = one.indexOf(" of ");
+        if (of > 0) {
+            return many(one.substring(0, of)) + one.substring(of);
+        }
+        if (one.matches(".*[^aeiou]y")) {
+            return one.substring(0, one.length() - 1) + "ies";
+        }
+        return one + (one.endsWith("s") ? "es" : "s");
+    }
+
     public static String listed(List<String> names) {
         return names.size() < 2 ? String.join("", names)
                 : String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();

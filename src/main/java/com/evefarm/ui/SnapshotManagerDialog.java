@@ -15,6 +15,7 @@ import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
+import com.evefarm.util.Text;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -81,7 +82,7 @@ public final class SnapshotManagerDialog extends JDialog {
     }
 
     private void showCount() {
-        countLabel.setText(snapshots.size() + (snapshots.size() == 1 ? " snapshot" : " snapshots"));
+        countLabel.setText(Text.count(snapshots.size(), "snapshot"));
     }
 
     private void deleteSelected(JTable table) {

@@ -9,6 +9,7 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.util.IskFormatter;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -147,9 +148,8 @@ public final class ClonesPanel extends TabPanel {
         int jumpClones = overviews.stream().mapToInt(overview -> overview.jumpClones().size()).sum();
         long ready = overviews.stream().filter(overview -> CloneCard.canJump(overview, now)).count();
         double worth = overviews.stream().mapToDouble(CloneCard::worth).sum();
-        String text = jumpClones + (jumpClones == 1 ? " jump clone" : " jump clones") + "  ·  "
-                + ready + " of " + overviews.size()
-                + (overviews.size() == 1 ? " character" : " characters") + " can jump now";
+        String text = Text.count(jumpClones, "jump clone") + "  ·  "
+                + ready + " of " + Text.count(overviews.size(), "character") + " can jump now";
         return worth > 0 ? text + "  ·  " + IskFormatter.format(worth) + " in implants" : text;
     }
 }

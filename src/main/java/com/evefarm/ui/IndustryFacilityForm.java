@@ -15,6 +15,7 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.util.Text;
 
 import javax.swing.Box;
 import javax.swing.JButton;
@@ -215,7 +216,7 @@ final class IndustryFacilityForm {
                 + "build too. " + fitted + used + ". Click to change them");
         List<StructureRig> reactors = refineryRigs();
         refineryButton.setText(refinery + ", " + (reactors.isEmpty() ? "no rigs"
-                : reactors.size() == 1 ? "1 rig" : reactors.size() + " rigs"));
+                : Text.count(reactors.size(), "rig")));
         refineryButton.setToolTipText("Where you run reactions when you build the chain from them, and its rigs. "
                 + (reactors.isEmpty() ? "No rigs are fitted"
                 : "Fitted: " + reactors.stream().map(StructureRig::label).collect(Collectors.joining(", ")))

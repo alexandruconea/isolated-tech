@@ -5,6 +5,7 @@ import com.evefarm.service.MarketPriceService;
 import com.evefarm.service.MarketPriceService.Prices;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.util.DateUtil;
+import com.evefarm.util.Text;
 
 import javax.swing.SwingUtilities;
 import java.time.Duration;
@@ -85,6 +86,6 @@ final class PriceLoader<T> {
                 : prices.outdated() ? "Couldn't read new prices. These are from " + DateUtil.format(prices.readAt()) + "."
                 : "Prices of " + prices.place().name() + " from " + DateUtil.format(prices.readAt()) + ".";
         return prices.untraded() == 0 ? status
-                : status + " Couldn't read what was traded of " + prices.untraded() + " items.";
+                : status + " Couldn't read what was traded of " + Text.count(prices.untraded(), "item") + ".";
     }
 }

@@ -14,6 +14,7 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -145,7 +146,7 @@ final class WhatToBuildPanel extends TabPanel {
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
         support = new DataTablePanelSupport<>(tableServices, KEY, model, table, filterBarContainer, countLabel,
-                "blueprints", this::shownRows);
+                "blueprint", this::shownRows);
         support.init();
         table.setToolTipText("Double-click a blueprint to open it in the Calculator");
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)), openInCalculator);
@@ -334,8 +335,8 @@ final class WhatToBuildPanel extends TabPanel {
                 everything ? "in EVE" : "of yours and your corporations'",
                 LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
                 characterName == null ? "" : characterName + ", ", settings.structure(), settings.systemName(),
-                settings.rigs().isEmpty() ? "no rigs" : settings.rigs().size() == 1 ? "1 rig"
-                        : settings.rigs().size() + " rigs", settings.buildMode());
+                settings.rigs().isEmpty() ? "no rigs" : Text.count(settings.rigs().size(), "rig"),
+                settings.buildMode());
         return ranked + " Double-click one to open it in the Calculator.";
     }
 }

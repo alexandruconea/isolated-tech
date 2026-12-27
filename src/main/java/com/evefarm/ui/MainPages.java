@@ -150,12 +150,12 @@ final class MainPages {
     private void addWallet() {
         group("group.wallet", "Wallet", "wallet",
                 page("journal", "Journal", "book", () -> new DataTablePanel<>(appContext.tableServices, "journal",
-                        new JournalTableModel(), "entries",
+                        new JournalTableModel(), "entry",
                         "Nothing in the journal yet.\nRun Update > Journal to read it from EVE.", () -> Stream.concat(
                                 appContext.journalService.getJournalRows().stream(),
                                 appContext.corporationService.journalRows().stream()).toList())),
                 page("transactions", "Transactions", "right-left", () -> new DataTablePanel<>(appContext.tableServices,
-                        "transactions", new TransactionsTableModel(), "transactions",
+                        "transactions", new TransactionsTableModel(), "transaction",
                         "No transactions yet.\nRun Update > Transactions to read them from EVE.", () -> Stream.concat(
                                 appContext.transactionService.getTransactionRows().stream(),
                                 appContext.corporationService.transactionRows().stream()).toList())),
@@ -174,13 +174,13 @@ final class MainPages {
                                 () -> calculator.page().rankingSettings(), this::showInCalculator)),
                 page("industryJobs", "Jobs", "hammer",
                         () -> new DataTablePanel<>(appContext.tableServices, "industryJobs",
-                                new IndustryJobsTableModel(), "jobs",
+                                new IndustryJobsTableModel(), "job",
                                 "No industry jobs yet.\nRun Update > Industry Jobs to read them from EVE.",
                                 () -> CorporationService.merged(appContext.industryJobService.getJobRows(null),
                                         appContext.corporationService.jobRows(), IndustryJobRow::jobId))),
                 page("blueprints", "Blueprints", FontAwesome.menu("file-lines", "blueprints"),
                         () -> new DataTablePanel<>(appContext.tableServices, "blueprints",
-                                new BlueprintsTableModel(), "blueprints",
+                                new BlueprintsTableModel(), "blueprint",
                                 "No blueprints yet.\nRun Update > Blueprints to read them from EVE.",
                                 () -> Stream.concat(appContext.blueprintService.getBlueprintRows().stream(),
                                         appContext.corporationService.blueprintRows().stream()).toList())));

@@ -11,6 +11,7 @@ import com.evefarm.ui.base.ClipboardText;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.util.Text;
 
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
@@ -196,7 +197,7 @@ final class StarMapStations extends JPanel {
     }
 
     private static String count(int agents) {
-        return agents == 1 ? "1 agent" : agents + " agents";
+        return Text.count(agents, "agent");
     }
 
     private static JLabel service(StationService service) {

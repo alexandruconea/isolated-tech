@@ -125,7 +125,7 @@ final class AssetsTable extends CardTable {
         title.setIcon(station.place().typeId() == null ? NO_PICTURE
                 : icons.liveImage(EveImage.item(station.place().typeId()), ItemIconService.RENDER_SIZE));
         int items = station.assets().size();
-        detail.setText(items == 1 ? "1 item" : Text.count(items) + " items");
+        detail.setText(Text.count(items, "item"));
     }
 
     private void stamp(Graphics graphics, JLabel label, int x, int row, int width) {

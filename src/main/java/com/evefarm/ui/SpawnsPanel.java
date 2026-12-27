@@ -54,7 +54,7 @@ public final class SpawnsPanel extends TabPanel {
         this.officerService = officerService;
         buildUi();
         support = new DataTablePanelSupport<>(tableServices, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "spawns", officerService::listAllSpawns);
+                countLabel, "spawn", officerService::listAllSpawns);
         support.setOnRowsShown(() -> saveButton.setEnabled(table.getRowCount() > 0));
         support.setEmptyText("No spawns yet.\nIsolated Tech reads them from your Gamelogs. Run Update > NPC Kills to "
                 + "read them now.");

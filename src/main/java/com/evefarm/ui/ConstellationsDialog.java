@@ -93,7 +93,7 @@ final class ConstellationsDialog extends JDialog {
         JPanel list = new JPanel();
         FilteredTable.layOut(list, filterBarContainer, new JScrollPane(table), countLabel);
         support = new DataTablePanelSupport<>(tableServices, productId == null ? "constellations"
-                : "constellationsFor", model, table, filterBarContainer, countLabel, "constellations", this::rows);
+                : "constellationsFor", model, table, filterBarContainer, countLabel, "constellation", this::rows);
         support.setEmptyText("The map of New Eden couldn't be read from EVE's data - see the log.");
         support.init();
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)), this::choose);

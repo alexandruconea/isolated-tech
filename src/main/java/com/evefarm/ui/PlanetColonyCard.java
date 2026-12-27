@@ -52,7 +52,7 @@ final class PlanetColonyCard {
         ColonyDesign design = colony.design();
         Column body = new Column();
         body.stack(header(colony), PADDING);
-        section(body, "Extract", design.heads(), (raw, heads) -> line(raw, heads + (heads == 1 ? " head" : " heads"),
+        section(body, "Extract", design.heads(), (raw, heads) -> line(raw, Text.count(heads, "head"),
                 PlanetBuilding.EXTRACTOR_HEAD.counted(heads) + " on " + chains.name(raw)));
         section(body, "Make", design.factories(), this::factories);
         section(body, "Bring " + everyVisit(), design.brought(), this::carried);

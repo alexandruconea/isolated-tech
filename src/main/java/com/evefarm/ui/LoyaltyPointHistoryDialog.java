@@ -116,6 +116,6 @@ final class LoyaltyPointHistoryDialog extends JDialog {
                 });
         countLabel.setText(table.getRowCount() == 0
                 ? "No LP changes saved yet. They are saved each time LP is updated."
-                : table.getRowCount() + " changes");
+                : Text.count(table.getRowCount(), "change"));
     }
 }

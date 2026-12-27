@@ -9,6 +9,7 @@ import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.util.Text;
 
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -68,7 +69,7 @@ final class AbyssStatsPane {
         if (overall.runs() == 0) {
             overallLabel.setText(" ");
         } else {
-            overallLabel.setText(overall.runs() + (overall.runs() == 1 ? " run" : " runs")
+            overallLabel.setText(Text.count(overall.runs(), "run")
                     + (overall.deaths() == 0 ? "" : ", " + overall.deaths() + " lost")
                     + "  ·  Profit " + compact(overall.profit())
                     + "  ·  Average " + compact(overall.averageProfit()) + " per run"

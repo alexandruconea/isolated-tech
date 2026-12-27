@@ -7,6 +7,7 @@ import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -140,7 +141,7 @@ final class CloneCard {
     private JComponent jumpClone(long characterId, CloneService.CloneView clone) {
         String key = key(characterId, clone.cloneId());
         String implants = clone.implants().isEmpty() ? "No implants"
-                : clone.implants().size() + (clone.implants().size() == 1 ? " implant" : " implants")
+                : Text.count(clone.implants().size(), "implant")
                 + (clone.value() > 0 ? " · " + IskFormatter.format(clone.value()) : "");
         TileLine header = new TileLine(FontAwesome.icon("location-dot", UiColors::muted, STATUS_ICON),
                 clone.location().isEmpty() ? "Unknown place" : clone.location(),

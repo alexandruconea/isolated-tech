@@ -8,6 +8,7 @@ import com.evefarm.service.TableServices;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.IskFormatter;
+import com.evefarm.util.Text;
 
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
@@ -87,14 +88,10 @@ public final class MarketOrdersPanel extends TabPanel {
                 .mapToDouble(MarketOrderRow::brokerFee)
                 .sum();
         int closed = rows.size() - active.size();
-        String summary = count(active.size(), closed == 0 ? "order" : "active order")
+        String summary = Text.count(active.size(), closed == 0 ? "order" : "active order")
                 + "  ·  Total value: " + totalValue(active)
                 + "  ·  Total broker's fees: " + IskFormatter.format(totalBrokerFees);
-        return closed == 0 ? summary : summary + "  ·  " + count(closed, "closed order");
-    }
-
-    private static String count(int number, String noun) {
-        return number + " " + noun + (number == 1 ? "" : "s");
+        return closed == 0 ? summary : summary + "  ·  " + Text.count(closed, "closed order");
     }
 
     private static String totalValue(List<MarketOrderRow> rows) {

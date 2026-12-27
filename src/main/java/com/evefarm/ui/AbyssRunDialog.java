@@ -543,7 +543,7 @@ final class AbyssRunDialog extends JDialog {
         }
         long unpriced = items.stream().filter(item -> item.unitPrice() == null).count();
         StringBuilder status = new StringBuilder(items.isEmpty() ? "No loot."
-                : items.size() + " items worth " + IskFormatter.format(total));
+                : Text.count(items.size(), "item") + " worth " + IskFormatter.format(total));
         if (unpriced > 0) {
             status.append(", ").append(unpriced).append(" without a market price");
         }

@@ -60,7 +60,7 @@ public final class AbyssPanel extends TabPanel {
     public AbyssPanel(AppContext appContext, BiConsumer<String, String> notifier) {
         this.appContext = appContext;
         support = new DataTablePanelSupport<>(appContext.tableServices, PANEL_KEY, tableModel, table,
-                filterBarContainer, countLabel, "runs", appContext.abyssRunService::runs);
+                filterBarContainer, countLabel, "run", appContext.abyssRunService::runs);
         tracking = new AbyssTracking(appContext, notifier, this, support::reload);
         stats = new AbyssStatsPane(appContext.tableColumnStateDao);
         initComponents();

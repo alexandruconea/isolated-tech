@@ -31,7 +31,7 @@ final class RefiningYieldsTab extends JPanel {
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
         support = new DataTablePanelSupport<>(tableServices, "refiningYields", new RefiningYieldsTableModel(), table,
-                filterBarContainer, countLabel, "characters", this::rows);
+                filterBarContainer, countLabel, "character", this::rows);
         support.setEmptyText("Your characters' skills show up here once you run Update > Skills.");
         support.init();
         refinery.setForeground(UiColors.muted());

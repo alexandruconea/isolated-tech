@@ -24,7 +24,7 @@ public final class ContractsPanel extends DataTablePanel<ContractRow> {
 
     private ContractsPanel(TableServices tableServices, ContractService contractService,
                            CorporationService corporationService, ContractsTableModel tableModel) {
-        super(tableServices, "contracts", tableModel, "contracts",
+        super(tableServices, "contracts", tableModel, "contract",
                 "No contracts yet.\nRun Update > Contracts to read them from EVE.", () -> CorporationService.merged(
                         contractService.getContractRows(), corporationService.contractRows(),
                         ContractRow::contractId));

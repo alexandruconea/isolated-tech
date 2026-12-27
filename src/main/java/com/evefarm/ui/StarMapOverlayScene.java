@@ -7,6 +7,7 @@ import com.evefarm.model.SystemKills;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapOverlaySettings.Amount;
 import com.evefarm.ui.StarMapOverlaySettings.Part;
+import com.evefarm.util.Text;
 
 import java.awt.Color;
 import java.awt.geom.Point2D;
@@ -171,11 +172,11 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
     }
 
     static String jumps(int count) {
-        return count == 1 ? "1 jump" : count + " jumps";
+        return Text.count(count, "jump");
     }
 
     private static String ships(int count) {
-        return count == 1 ? "1 ship" : count + " ships";
+        return Text.count(count, "ship");
     }
 
     private Point2D shift(StarMapOverlayScene before) {

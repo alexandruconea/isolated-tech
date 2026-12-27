@@ -389,7 +389,7 @@ public final class LpStorePanel extends TabPanel {
     }
 
     private void updateOfferCountLabel() {
-        offerCountLabel.setText(offerCount < 0 ? "Failed to load offers" : offerCount + " offers");
+        offerCountLabel.setText(offerCount < 0 ? "Failed to load offers" : Text.count(offerCount, "offer"));
     }
 
     private void updateYourLpLabel() {

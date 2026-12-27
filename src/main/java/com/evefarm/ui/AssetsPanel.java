@@ -11,6 +11,7 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
@@ -112,7 +113,7 @@ public final class AssetsPanel extends TabPanel {
         totalLabel.setText((shownMonth == null ? "Total: " : "Total in " + monthName(shownMonth) + ": ")
                 + IskFormatter.format(assets.totalValue()));
         int count = stations.stations().size();
-        String where = count == 1 ? "in 1 location" : "in " + count + " locations";
+        String where = "in " + Text.count(count, "location");
         whereLabel.setText(count == 0 ? " " : !stations.isSearching() ? where
                 : "Found: " + IskFormatter.format(stations.stations().stream()
                         .mapToDouble(AssetCards.Station::value).sum()) + " " + where);

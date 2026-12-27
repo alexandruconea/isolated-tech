@@ -7,6 +7,7 @@ import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -199,7 +200,7 @@ final class StarMapSystemPane extends JPanel {
         }).toList());
         int stations = map.stationsIn(shown.id()).size();
         stationsTitle.setText(stations == 0 ? "No NPC stations"
-                : stations == 1 ? "1 NPC station" : stations + " NPC stations");
+                : Text.count(stations, "NPC station"));
         cards.show(this, DETAILS);
         if (system != newSystem) {
             system = newSystem;

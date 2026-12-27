@@ -75,7 +75,7 @@ class LoyaltyPointHistoryDialogTest {
         assertEquals(3, characters.getItemCount());
         runInTheWindow(() -> characters.setSelectedItem("Malpais Legate"));
 
-        until("1 changes");
+        until("1 change");
         assertEquals(List.of("400"), column("LP"));
         runInTheWindow(() -> characters.setSelectedItem("All characters"));
         until("3 changes");

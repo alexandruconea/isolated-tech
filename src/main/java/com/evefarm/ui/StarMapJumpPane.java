@@ -301,7 +301,7 @@ final class StarMapJumpPane extends JPanel {
     static String headline(Way way) {
         int jumps = way.stops().size() - 1;
         int gates = way.gates().size() - 1;
-        return Stream.of(jumps == 0 ? "" : jumps == 1 ? "1 jump" : jumps + " jumps", gates == 0 ? ""
+        return Stream.of(jumps == 0 ? "" : Text.count(jumps, "jump"), gates == 0 ? ""
                 : StarMapJumpSteps.gates(gates)).filter(part -> !part.isEmpty()).collect(Collectors.joining(", "));
     }
 

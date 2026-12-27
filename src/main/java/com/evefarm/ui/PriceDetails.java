@@ -281,7 +281,7 @@ final class PriceDetails extends JPanel {
     }
 
     private static String orders(int orders) {
-        return orders == 1 ? "1 order" : Text.count(orders) + " orders";
+        return Text.count(orders, "order");
     }
 
     private static String compact(double value) {

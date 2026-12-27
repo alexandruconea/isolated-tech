@@ -267,7 +267,7 @@ public final class OfficersPanel extends TabPanel {
         long killed = sightings.stream().filter(OfficerSighting::killed).count();
         double total = sightings.stream().mapToDouble(OfficerSighting::totalValue).sum();
         OfficerSighting latest = sightings.get(0);
-        summaryLabel.setText(sightings.size() + (sightings.size() == 1 ? " sighting" : " sightings")
+        summaryLabel.setText(Text.count(sightings.size(), "sighting")
                 + "  ·  " + killed + " killed  ·  bounties + drops: " + IskFormatter.format(total)
                 + "  ·  latest: " + latest.officerName() + ", " + DateUtil.formatEveTime(latest.firstSeenAt())
                 + " EVE");
@@ -346,7 +346,7 @@ public final class OfficersPanel extends TabPanel {
         String system = sighting.solarSystem() == null ? KillDayTypeRow.UNKNOWN_SYSTEM : sighting.solarSystem();
         String fight = "fight " + DateUtil.formatEveClock(sighting.fightStartedAt()) + "–"
                 + DateUtil.formatEveClock(sighting.fightEndedAt()) + " EVE";
-        String escort = sighting.escortKills() + " other NPC" + (sighting.escortKills() == 1 ? "" : "s")
+        String escort = Text.count(sighting.escortKills(), "other NPC")
                 + " killed in the same fight";
         Instant firstSeen = sighting.earliestSeenAt();
         if (!sighting.killed()) {

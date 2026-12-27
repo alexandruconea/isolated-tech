@@ -61,7 +61,7 @@ public final class AgentsPanel extends TabPanel {
         updateStatusLabel();
 
         support = new DataTablePanelSupport<>(tableServices, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "agents", agentService::all);
+                countLabel, "agent", agentService::all);
         support.setOnRowsShown(this::revealWanted);
         support.setEmptyText("No agents yet.\nClick Refresh Agent Data... to download the agents of EVE.");
         support.init();
