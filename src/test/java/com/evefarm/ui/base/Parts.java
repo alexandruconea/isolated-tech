@@ -14,6 +14,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
+import static com.evefarm.util.Elsewhere.runInTheWindow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class Parts {
@@ -34,6 +35,10 @@ public final class Parts {
     public static AbstractButton button(Container parent, String text) {
         return all(parent, AbstractButton.class).stream().filter(button -> text.equals(button.getText())).findFirst()
                 .orElseThrow(() -> new AssertionError("No button says " + text));
+    }
+
+    public static void press(Container parent, String text) {
+        runInTheWindow(() -> button(parent, text).doClick());
     }
 
     public static List<String> texts(Container parent) {

@@ -6,10 +6,10 @@ import org.mockito.invocation.InvocationOnMock;
 import javax.swing.JOptionPane;
 import java.awt.Container;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -21,7 +21,7 @@ import static org.mockito.Mockito.mockStatic;
 public final class Answers implements AutoCloseable {
 
     private final List<ScopedMock> mocks = new ArrayList<>();
-    private final Deque<Object> next = new ArrayDeque<>();
+    private final Deque<Object> next = new LinkedList<>();
     private final List<String> said = new CopyOnWriteArrayList<>();
 
     public Answers() {
@@ -67,8 +67,8 @@ public final class Answers implements AutoCloseable {
     }
 
     private Object chosen(InvocationOnMock call) throws Throwable {
-        return "ask".equals(call.getMethod().getName()) ? Optional.of(next.removeFirst()).filter(Path.class::isInstance)
-                : call.callRealMethod();
+        return "ask".equals(call.getMethod().getName())
+                ? Optional.ofNullable(next.removeFirst()).filter(Path.class::isInstance) : call.callRealMethod();
     }
 
     @Override

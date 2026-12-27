@@ -23,6 +23,13 @@ public final class Elsewhere {
         return resultOf(task);
     }
 
+    public static void runInTheWindow(Runnable work) {
+        inTheWindow(() -> {
+            work.run();
+            return null;
+        });
+    }
+
     private static <T> T resultOf(FutureTask<T> task) {
         try {
             return task.get(LONGEST_SECONDS, TimeUnit.SECONDS);

@@ -53,8 +53,7 @@ final class LoyaltyPointHistoryDialog extends JDialog {
     private final JComboBox<String> characterCombo = new JComboBox<>();
     private final JLabel countLabel = UiColors.mutedLabel("Loading...");
 
-    private LoyaltyPointHistoryDialog(Window owner, TableServices tableServices,
-                                      LoyaltyPointService loyaltyPointService) {
+    LoyaltyPointHistoryDialog(Window owner, TableServices tableServices, LoyaltyPointService loyaltyPointService) {
         super(owner, "LP History", ModalityType.MODELESS);
         this.tableServices = tableServices;
         this.loyaltyPointService = loyaltyPointService;
