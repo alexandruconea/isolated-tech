@@ -49,10 +49,8 @@ public final class EveSettingsService {
     }
 
     public Optional<Path> findSettingsDirectory() {
-        Optional<Path> configured = settingsDao.get(SettingsDao.EVE_SETTINGS_DIRECTORY)
-                .filter(value -> !value.isBlank())
-                .map(Path::of)
-                .flatMap(this::resolveTranquilityDirectory);
+        Optional<Path> configured = AppPaths.configuredPath(settingsDao.getOrDefault(
+                SettingsDao.EVE_SETTINGS_DIRECTORY, "")).flatMap(this::resolveTranquilityDirectory);
         if (configured.isPresent()) {
             return configured;
         }
