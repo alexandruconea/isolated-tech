@@ -73,65 +73,44 @@ public final class MarketOrderService {
     }
 
     public List<MarketOrderRow> getOrderRows(boolean includeClosed, List<MarketOrderRow> corporationRows) {
-        Map<Integer, Double> marketPrices = priceService.getUnitPrices();
-        Map<Integer, Double> sellMins = priceService.getUnitPrices(PriceMode.SELL_MIN);
-        Map<Integer, Double> buyMaxes = priceService.getUnitPrices(PriceMode.BUY_MAX);
-        Map<Long, OrderCompetition> competition = marketWatchService.latestResults();
+        Market market = new Market(priceService.getUnitPrices(), priceService.getUnitPrices(PriceMode.SELL_MIN),
+                priceService.getUnitPrices(PriceMode.BUY_MAX), marketWatchService.latestResults());
         List<MarketOrderRow> rows = CorporationService.merged(marketOrderDao.listRows(includeClosed),
-                        corporationRows, MarketOrderRow::orderId).stream()
-                .map(row -> row.active()
-                        ? withMarketPrice(row, marketPrices, sellMins, buyMaxes, competition.get(row.orderId()))
-                        : row)
+                corporationRows, MarketOrderRow::orderId);
+        Map<Long, Double> brokerFees = brokerFees(rows);
+        return rows.stream()
+                .map(row -> completed(row, row.active() ? market : Market.UNKNOWN, brokerFees.get(row.orderId())))
                 .toList();
-        return withBrokerFees(rows);
     }
 
-    private static MarketOrderRow withMarketPrice(MarketOrderRow row, Map<Integer, Double> marketPrices,
-                                                   Map<Integer, Double> sellMins, Map<Integer, Double> buyMaxes,
-                                                   OrderCompetition competition) {
-        Double marketPrice = marketPrices.get(row.typeId());
-        Double sellMin = sellMins.get(row.typeId());
-        Double buyMax = buyMaxes.get(row.typeId());
-        Double marginPercent = null;
-        Double profit = null;
-        if (marketPrice != null && marketPrice > 0) {
-            profit = row.price() - marketPrice;
-            marginPercent = (profit / marketPrice) * 100;
-        }
-        Boolean outbid = competition == null ? null : competition.outbid();
-        Double competitorPrice = competition == null ? null : competition.bestPrice();
-        return new MarketOrderRow(row.orderId(), row.characterId(), row.characterName(), row.typeId(),
-                row.typeName(), row.groupName(), row.categoryName(), row.isBuyOrder(), row.state(), row.price(),
-                row.volumeRemain(), row.volumeTotal(), row.escrow(), row.locationId(), row.locationName(),
-                row.issued(), row.duration(), row.range(), row.minVolume(), row.volume(), marketPrice, sellMin,
-                buyMax, marginPercent, profit, outbid, competitorPrice, null, null, row.corporation());
-    }
-
-    private List<MarketOrderRow> withBrokerFees(List<MarketOrderRow> rows) {
+    private Map<Long, Double> brokerFees(List<MarketOrderRow> rows) {
         Map<Long, List<MarketOrderRow>> byCharacter = rows.stream()
                 .filter(row -> !row.corporation())
                 .collect(Collectors.groupingBy(MarketOrderRow::characterId));
+        Map<Long, Double> fees = new HashMap<>();
+        byCharacter.forEach((characterId, orders) -> fees.putAll(brokerFeeMatcher.matchFees(characterId, orders)));
+        return fees;
+    }
 
-        Map<Long, Double> feesByOrderId = new HashMap<>();
-        for (Map.Entry<Long, List<MarketOrderRow>> entry : byCharacter.entrySet()) {
-            feesByOrderId.putAll(brokerFeeMatcher.matchFees(entry.getKey(), entry.getValue()));
-        }
+    private static MarketOrderRow completed(MarketOrderRow row, Market market, Double brokerFee) {
+        Double marketPrice = market.prices().get(row.typeId());
+        Double profit = marketPrice == null || marketPrice <= 0 ? null : row.price() - marketPrice;
+        Double marginPercent = profit == null ? null : profit / marketPrice * 100;
+        OrderCompetition competition = market.competition().get(row.orderId());
+        double orderValue = row.price() * row.volumeTotal();
+        Double feePercent = brokerFee == null || orderValue <= 0 ? null : brokerFee / orderValue * 100;
+        return new MarketOrderRow(row.orderId(), row.characterId(), row.characterName(), row.typeId(),
+                row.typeName(), row.groupName(), row.categoryName(), row.isBuyOrder(), row.state(), row.price(),
+                row.volumeRemain(), row.volumeTotal(), row.escrow(), row.locationId(), row.locationName(),
+                row.issued(), row.duration(), row.range(), row.minVolume(), row.volume(), marketPrice,
+                market.sellMins().get(row.typeId()), market.buyMaxes().get(row.typeId()), marginPercent, profit,
+                competition == null ? null : competition.outbid(),
+                competition == null ? null : competition.bestPrice(), brokerFee, feePercent, row.corporation());
+    }
 
-        List<MarketOrderRow> result = new ArrayList<>(rows.size());
-        for (MarketOrderRow row : rows) {
-            Double fee = feesByOrderId.get(row.orderId());
-            Double feePercent = null;
-            double orderValue = row.price() * row.volumeTotal();
-            if (fee != null && orderValue > 0) {
-                feePercent = (fee / orderValue) * 100;
-            }
-            result.add(new MarketOrderRow(row.orderId(), row.characterId(), row.characterName(), row.typeId(),
-                    row.typeName(), row.groupName(), row.categoryName(), row.isBuyOrder(), row.state(), row.price(),
-                    row.volumeRemain(), row.volumeTotal(), row.escrow(), row.locationId(), row.locationName(),
-                    row.issued(), row.duration(), row.range(), row.minVolume(), row.volume(), row.marketPrice(),
-                    row.marketSellMin(), row.marketBuyMax(), row.marketMarginPercent(), row.marketProfit(),
-                    row.outbid(), row.competitorPrice(), fee, feePercent, row.corporation()));
-        }
-        return result;
+    private record Market(Map<Integer, Double> prices, Map<Integer, Double> sellMins, Map<Integer, Double> buyMaxes,
+                          Map<Long, OrderCompetition> competition) {
+
+        static final Market UNKNOWN = new Market(Map.of(), Map.of(), Map.of(), Map.of());
     }
 }
