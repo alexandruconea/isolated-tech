@@ -8,14 +8,14 @@ import com.evefarm.model.ContractRow;
 import com.evefarm.model.MarketOrderEntry;
 import com.evefarm.model.MarketOrderRow;
 
-import java.sql.PreparedStatement;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 
 public final class CorporationMarketDao {
 
-    private static final String ITEMS_SAVED = "saved";
+    private static final String CONTRACTS = "corporation_contract";
+    private static final String OWNER = "corporation_id";
 
     public record Order(MarketOrderEntry entry, Integer walletDivision) {
     }
@@ -29,51 +29,26 @@ public final class CorporationMarketDao {
     }
 
     public void saveOrders(long corporationId, List<Order> orders) {
-        String closeSql = "UPDATE corporation_market_order SET state = ? WHERE corporation_id = ? AND state = ?";
         String insertSql = """
                 INSERT INTO corporation_market_order(
-                  corporation_id, order_id, wallet_division, type_id, is_buy_order, price, volume_remain,
-                  volume_total, escrow, location_id, issued, duration, state, range, min_volume, fetched_at)
+                  corporation_id, order_id, type_id, is_buy_order, price, volume_remain, volume_total,
+                  escrow, location_id, issued, duration, state, range, min_volume, fetched_at, wallet_division)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(corporation_id, order_id) DO UPDATE SET
-                  wallet_division = excluded.wallet_division, type_id = excluded.type_id,
-                  is_buy_order = excluded.is_buy_order, price = excluded.price,
+                  type_id = excluded.type_id, is_buy_order = excluded.is_buy_order, price = excluded.price,
                   volume_remain = excluded.volume_remain, volume_total = excluded.volume_total,
                   escrow = excluded.escrow, location_id = excluded.location_id, issued = excluded.issued,
                   duration = excluded.duration, state = excluded.state, range = excluded.range,
-                  min_volume = excluded.min_volume, fetched_at = excluded.fetched_at
+                  min_volume = excluded.min_volume, fetched_at = excluded.fetched_at,
+                  wallet_division = excluded.wallet_division
                 """;
         String now = clock.instant().toString();
         database.transaction("Failed to save the market orders of corporation " + corporationId, connection -> {
-            try (PreparedStatement close = connection.prepareStatement(closeSql)) {
-                close.setString(1, MarketOrderRow.CLOSED);
-                close.setLong(2, corporationId);
-                close.setString(3, MarketOrderRow.ACTIVE);
-                close.executeUpdate();
-            }
-            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-                for (Order order : orders) {
-                    MarketOrderEntry entry = order.entry();
-                    ps.setLong(1, corporationId);
-                    ps.setLong(2, entry.orderId());
-                    JdbcUtil.setNullable(ps, 3, order.walletDivision());
-                    ps.setInt(4, entry.typeId());
-                    ps.setInt(5, entry.isBuyOrder() ? 1 : 0);
-                    ps.setDouble(6, entry.price());
-                    ps.setLong(7, entry.volumeRemain());
-                    ps.setLong(8, entry.volumeTotal());
-                    JdbcUtil.setNullable(ps, 9, entry.escrow());
-                    ps.setLong(10, entry.locationId());
-                    ps.setString(11, entry.issued());
-                    JdbcUtil.setNullable(ps, 12, entry.duration());
-                    ps.setString(13, entry.state());
-                    ps.setString(14, entry.range());
-                    JdbcUtil.setNullable(ps, 15, entry.minVolume());
-                    ps.setString(16, now);
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
+            MarketOrderDao.close(connection, "corporation_market_order", OWNER, corporationId);
+            Queries.saveAll(connection, insertSql, orders, (ps, order) -> {
+                MarketOrderDao.bind(ps, corporationId, order.entry(), now);
+                JdbcUtil.setNullable(ps, 16, order.walletDivision());
+            });
         });
     }
 
@@ -99,17 +74,8 @@ public final class CorporationMarketDao {
             ps.setString(2, MarketOrderRow.ACTIVE);
         }, rs -> {
             Integer division = JdbcUtil.getNullableInt(rs, "wallet_division");
-            String owner = Queries.label(rs.getString("corporation_name"), rs.getString("ticker"))
-                    + (division == null ? "" : " · " + CorporationDao.walletName(division,
-                    rs.getString("division_name")));
-            return new MarketOrderRow(rs.getLong("order_id"), rs.getLong("corporation_id"), owner,
-                    rs.getInt("type_id"), rs.getString("type_name"), rs.getString("group_name"),
-                    rs.getString("category_name"), rs.getInt("is_buy_order") != 0, rs.getString("state"),
-                    rs.getDouble("price"), rs.getLong("volume_remain"), rs.getLong("volume_total"),
-                    JdbcUtil.getNullableDouble(rs, "escrow"), rs.getLong("location_id"), rs.getString("location_name"),
-                    rs.getString("issued"), JdbcUtil.getNullableInt(rs, "duration"), rs.getString("range"),
-                    JdbcUtil.getNullableLong(rs, "min_volume"), rs.getDouble("volume"), null, null, null, null, null,
-                    null, null, null, null, true);
+            return MarketOrderDao.row(rs, Owner.corporation(rs).and(division == null ? null
+                    : CorporationDao.walletName(division, rs.getString("division_name"))));
         });
     }
 
@@ -157,52 +123,13 @@ public final class CorporationMarketDao {
                 SET status = CASE WHEN status = 'outstanding' AND date_expired < ? THEN 'expired' ELSE 'closed' END
                 WHERE corporation_id = ? AND status IN ('outstanding', 'in_progress')
                 """;
-        String sql = """
-                INSERT INTO corporation_contract(
-                  corporation_id, contract_id, type, status, title, collateral, price, reward, volume,
-                  date_issued, date_expired, date_completed, issuer_id, assignee_id, acceptor_id,
-                  start_location_id, end_location_id, for_corporation)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(corporation_id, contract_id) DO UPDATE SET
-                  type = excluded.type, status = excluded.status, title = excluded.title,
-                  collateral = excluded.collateral, price = excluded.price, reward = excluded.reward,
-                  volume = excluded.volume, date_issued = excluded.date_issued,
-                  date_expired = excluded.date_expired, date_completed = excluded.date_completed,
-                  issuer_id = excluded.issuer_id, assignee_id = excluded.assignee_id,
-                  acceptor_id = excluded.acceptor_id, start_location_id = excluded.start_location_id,
-                  end_location_id = excluded.end_location_id, for_corporation = excluded.for_corporation
-                """;
         String now = clock.instant().toString();
         database.transaction("Failed to save the contracts of corporation " + corporationId, connection -> {
-            try (PreparedStatement close = connection.prepareStatement(closeSql)) {
-                close.setString(1, now);
-                close.setLong(2, corporationId);
-                close.executeUpdate();
-            }
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                for (ContractEntry entry : entries) {
-                    ps.setLong(1, corporationId);
-                    ps.setLong(2, entry.contractId());
-                    ps.setString(3, entry.type());
-                    ps.setString(4, entry.status());
-                    ps.setString(5, entry.title());
-                    JdbcUtil.setNullable(ps, 6, entry.collateral());
-                    JdbcUtil.setNullable(ps, 7, entry.price());
-                    JdbcUtil.setNullable(ps, 8, entry.reward());
-                    JdbcUtil.setNullable(ps, 9, entry.volume());
-                    ps.setString(10, entry.dateIssued());
-                    ps.setString(11, entry.dateExpired());
-                    ps.setString(12, entry.dateCompleted());
-                    JdbcUtil.setNullable(ps, 13, entry.issuerId());
-                    JdbcUtil.setNullable(ps, 14, entry.assigneeId());
-                    JdbcUtil.setNullable(ps, 15, entry.acceptorId());
-                    JdbcUtil.setNullable(ps, 16, entry.startLocationId());
-                    JdbcUtil.setNullable(ps, 17, entry.endLocationId());
-                    ps.setInt(18, entry.forCorporation() ? 1 : 0);
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
+            Queries.save(connection, closeSql, ps -> {
+                ps.setString(1, now);
+                ps.setLong(2, corporationId);
+            });
+            ContractDao.save(connection, CONTRACTS, OWNER, corporationId, entries);
         });
     }
 
@@ -232,68 +159,17 @@ public final class CorporationMarketDao {
                 LEFT JOIN location_cache el ON el.location_id = ct.end_location_id
                 ORDER BY ct.date_issued DESC
                 """;
-        return Queries.list(database, sql, "the corporation contracts", rs -> new ContractRow(
-                rs.getLong("corporation_id"),
-                Queries.label(rs.getString("corporation_name"), rs.getString("ticker")), rs.getLong("contract_id"),
-                rs.getString("type"), rs.getString("status"), rs.getString("title"),
-                JdbcUtil.getNullableDouble(rs, "collateral"), JdbcUtil.getNullableDouble(rs, "price"),
-                JdbcUtil.getNullableDouble(rs, "reward"), JdbcUtil.getNullableDouble(rs, "volume"),
-                rs.getString("date_issued"), rs.getString("date_expired"), rs.getString("date_completed"),
-                Queries.party(rs, "issuer"), Queries.party(rs, "assignee"), Queries.party(rs, "acceptor"),
-                rs.getString("start_location_name"), rs.getString("end_location_name"), true));
+        return Queries.list(database, sql, "the corporation contracts",
+                rs -> ContractDao.row(rs, Owner.corporation(rs)));
     }
 
     public Optional<List<ContractItemEntry>> findContractItems(long corporationId, long contractId) {
-        String what = "the items of corporation contract " + contractId;
-        Queries.Binder contract = ps -> {
-            ps.setLong(1, corporationId);
-            ps.setLong(2, contractId);
-        };
-        return database.read(what, ignored -> Queries.first(database,
-                        "SELECT items_status FROM corporation_contract WHERE corporation_id = ? AND contract_id = ?",
-                        what, contract, rs -> rs.getString(1))
-                .filter(ITEMS_SAVED::equals)
-                .map(saved -> Queries.list(database, """
-                        SELECT record_id, type_id, quantity, raw_quantity, is_included FROM corporation_contract_item
-                        WHERE corporation_id = ? AND contract_id = ?
-                        ORDER BY record_id
-                        """, what, contract, rs -> new ContractItemEntry(rs.getLong("record_id"), rs.getInt("type_id"),
-                        rs.getLong("quantity"), JdbcUtil.getNullableInt(rs, "raw_quantity"),
-                        rs.getInt("is_included") != 0))));
+        return ContractDao.findItems(database, "the items of corporation contract " + contractId, CONTRACTS, OWNER,
+                corporationId, contractId);
     }
 
     public void saveContractItems(long corporationId, long contractId, List<ContractItemEntry> items) {
-        database.transaction("Failed to save the items of corporation contract " + contractId, connection -> {
-            try (PreparedStatement del = connection.prepareStatement(
-                    "DELETE FROM corporation_contract_item WHERE corporation_id = ? AND contract_id = ?")) {
-                del.setLong(1, corporationId);
-                del.setLong(2, contractId);
-                del.executeUpdate();
-            }
-            try (PreparedStatement ps = connection.prepareStatement("""
-                    INSERT INTO corporation_contract_item(
-                      corporation_id, contract_id, record_id, type_id, quantity, raw_quantity, is_included)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """)) {
-                for (ContractItemEntry item : items) {
-                    ps.setLong(1, corporationId);
-                    ps.setLong(2, contractId);
-                    ps.setLong(3, item.recordId());
-                    ps.setInt(4, item.typeId());
-                    ps.setLong(5, item.quantity());
-                    JdbcUtil.setNullable(ps, 6, item.rawQuantity());
-                    ps.setInt(7, item.included() ? 1 : 0);
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
-            try (PreparedStatement ps = connection.prepareStatement(
-                    "UPDATE corporation_contract SET items_status = ? WHERE corporation_id = ? AND contract_id = ?")) {
-                ps.setString(1, ITEMS_SAVED);
-                ps.setLong(2, corporationId);
-                ps.setLong(3, contractId);
-                ps.executeUpdate();
-            }
-        });
+        database.transaction("Failed to save the items of corporation contract " + contractId, connection ->
+                ContractDao.saveItems(connection, CONTRACTS, OWNER, corporationId, contractId, items));
     }
 }

@@ -20,8 +20,9 @@ public final class CorporationSnapshotDao {
     public void save(TrackerSnapshot snapshot, LocalDate day) {
         String sql = """
                 INSERT INTO corporation_snapshot(
-                  corporation_id, day, captured_at, wallet_balance, assets_value, sell_orders_value, escrow_value,
-                  escrow_to_cover_value, manufacturing_value, contract_collateral_value, contracts_value, total_value)
+                  corporation_id, captured_at, wallet_balance, assets_value, sell_orders_value, escrow_value,
+                  escrow_to_cover_value, manufacturing_value, contract_collateral_value, contracts_value,
+                  total_value, day)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(corporation_id, day) DO UPDATE SET
                   captured_at = excluded.captured_at, wallet_balance = excluded.wallet_balance,
@@ -32,18 +33,8 @@ public final class CorporationSnapshotDao {
                   contracts_value = excluded.contracts_value, total_value = excluded.total_value
                 """;
         Queries.save(database, sql, "Failed to save the snapshot of corporation " + snapshot.characterId(), ps -> {
-            ps.setLong(1, snapshot.characterId());
-            ps.setString(2, day.toString());
-            ps.setString(3, snapshot.capturedAt().toString());
-            ps.setDouble(4, snapshot.walletBalance());
-            ps.setDouble(5, snapshot.assetsValue());
-            ps.setDouble(6, snapshot.sellOrdersValue());
-            ps.setDouble(7, snapshot.escrowValue());
-            ps.setDouble(8, snapshot.escrowToCoverValue());
-            ps.setDouble(9, snapshot.manufacturingValue());
-            ps.setDouble(10, snapshot.contractCollateralValue());
-            ps.setDouble(11, snapshot.contractsValue());
-            ps.setDouble(12, snapshot.totalValue());
+            SnapshotDao.bind(ps, snapshot);
+            ps.setString(12, day.toString());
         });
     }
 

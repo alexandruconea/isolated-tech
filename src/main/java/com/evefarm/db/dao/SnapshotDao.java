@@ -4,6 +4,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.TrackerSnapshot;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -22,10 +23,9 @@ public final class SnapshotDao {
     public void insert(TrackerSnapshot snapshot) {
         String sql = """
                 INSERT INTO tracker_snapshot(
-                  character_id, captured_at, wallet_balance, assets_value, implants_value,
-                  sell_orders_value, escrow_value, escrow_to_cover_value, manufacturing_value,
-                  contract_collateral_value, contracts_value, skill_points, skill_point_value,
-                  lp_value, total_value)
+                  character_id, captured_at, wallet_balance, assets_value, sell_orders_value, escrow_value,
+                  escrow_to_cover_value, manufacturing_value, contract_collateral_value, contracts_value,
+                  total_value, implants_value, skill_points, skill_point_value, lp_value)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(character_id, captured_at) DO UPDATE SET
                   wallet_balance = excluded.wallet_balance,
@@ -43,22 +43,26 @@ public final class SnapshotDao {
                   total_value = excluded.total_value
                 """;
         Queries.save(database, sql, "Failed to insert tracker snapshot for " + snapshot.characterId(), ps -> {
-            ps.setLong(1, snapshot.characterId());
-            ps.setString(2, snapshot.capturedAt().toString());
-            ps.setDouble(3, snapshot.walletBalance());
-            ps.setDouble(4, snapshot.assetsValue());
-            ps.setDouble(5, snapshot.implantsValue());
-            ps.setDouble(6, snapshot.sellOrdersValue());
-            ps.setDouble(7, snapshot.escrowValue());
-            ps.setDouble(8, snapshot.escrowToCoverValue());
-            ps.setDouble(9, snapshot.manufacturingValue());
-            ps.setDouble(10, snapshot.contractCollateralValue());
-            ps.setDouble(11, snapshot.contractsValue());
-            ps.setLong(12, snapshot.skillPoints());
-            ps.setDouble(13, snapshot.skillPointValue());
-            ps.setDouble(14, snapshot.lpValue());
-            ps.setDouble(15, snapshot.totalValue());
+            bind(ps, snapshot);
+            ps.setDouble(12, snapshot.implantsValue());
+            ps.setLong(13, snapshot.skillPoints());
+            ps.setDouble(14, snapshot.skillPointValue());
+            ps.setDouble(15, snapshot.lpValue());
         });
+    }
+
+    static void bind(PreparedStatement ps, TrackerSnapshot snapshot) throws SQLException {
+        ps.setLong(1, snapshot.characterId());
+        ps.setString(2, snapshot.capturedAt().toString());
+        ps.setDouble(3, snapshot.walletBalance());
+        ps.setDouble(4, snapshot.assetsValue());
+        ps.setDouble(5, snapshot.sellOrdersValue());
+        ps.setDouble(6, snapshot.escrowValue());
+        ps.setDouble(7, snapshot.escrowToCoverValue());
+        ps.setDouble(8, snapshot.manufacturingValue());
+        ps.setDouble(9, snapshot.contractCollateralValue());
+        ps.setDouble(10, snapshot.contractsValue());
+        ps.setDouble(11, snapshot.totalValue());
     }
 
     public void delete(List<TrackerSnapshot> snapshots) {

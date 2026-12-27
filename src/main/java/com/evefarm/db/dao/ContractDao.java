@@ -7,13 +7,15 @@ import com.evefarm.model.ContractItemEntry;
 import com.evefarm.model.ContractRow;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
 public final class ContractDao {
 
+    private static final String TABLE = "character_contract";
+    private static final String OWNER = "character_id";
     private static final String ITEMS_SAVED = "saved";
     private static final String ITEMS_UNAVAILABLE = "unavailable";
 
@@ -24,13 +26,19 @@ public final class ContractDao {
     }
 
     public void saveForCharacter(long characterId, List<ContractEntry> entries) {
-        String insertSql = """
-                INSERT INTO character_contract(
-                  character_id, contract_id, type, status, title, collateral, price, reward, volume,
+        database.transaction("Failed to save contracts for character " + characterId,
+                connection -> save(connection, TABLE, OWNER, characterId, entries));
+    }
+
+    static void save(Connection connection, String table, String owner, long ownerId, List<ContractEntry> entries)
+            throws SQLException {
+        Queries.saveAll(connection, """
+                INSERT INTO %1$s(
+                  %2$s, contract_id, type, status, title, collateral, price, reward, volume,
                   date_issued, date_expired, date_completed, for_corporation, issuer_id, assignee_id,
                   acceptor_id, start_location_id, end_location_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(character_id, contract_id) DO UPDATE SET
+                ON CONFLICT(%2$s, contract_id) DO UPDATE SET
                   type = excluded.type, status = excluded.status, title = excluded.title,
                   collateral = excluded.collateral, price = excluded.price, reward = excluded.reward,
                   volume = excluded.volume, date_issued = excluded.date_issued,
@@ -38,32 +46,25 @@ public final class ContractDao {
                   for_corporation = excluded.for_corporation, issuer_id = excluded.issuer_id,
                   assignee_id = excluded.assignee_id, acceptor_id = excluded.acceptor_id,
                   start_location_id = excluded.start_location_id, end_location_id = excluded.end_location_id
-                """;
-        database.transaction("Failed to save contracts for character " + characterId, connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-                for (ContractEntry entry : entries) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, entry.contractId());
-                    ps.setString(3, entry.type());
-                    ps.setString(4, entry.status());
-                    ps.setString(5, entry.title());
-                    JdbcUtil.setNullable(ps, 6, entry.collateral());
-                    JdbcUtil.setNullable(ps, 7, entry.price());
-                    JdbcUtil.setNullable(ps, 8, entry.reward());
-                    JdbcUtil.setNullable(ps, 9, entry.volume());
-                    ps.setString(10, entry.dateIssued());
-                    ps.setString(11, entry.dateExpired());
-                    ps.setString(12, entry.dateCompleted());
-                    ps.setInt(13, entry.forCorporation() ? 1 : 0);
-                    JdbcUtil.setNullable(ps, 14, entry.issuerId());
-                    JdbcUtil.setNullable(ps, 15, entry.assigneeId());
-                    JdbcUtil.setNullable(ps, 16, entry.acceptorId());
-                    JdbcUtil.setNullable(ps, 17, entry.startLocationId());
-                    JdbcUtil.setNullable(ps, 18, entry.endLocationId());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
+                """.formatted(table, owner), entries, (ps, entry) -> {
+            ps.setLong(1, ownerId);
+            ps.setLong(2, entry.contractId());
+            ps.setString(3, entry.type());
+            ps.setString(4, entry.status());
+            ps.setString(5, entry.title());
+            JdbcUtil.setNullable(ps, 6, entry.collateral());
+            JdbcUtil.setNullable(ps, 7, entry.price());
+            JdbcUtil.setNullable(ps, 8, entry.reward());
+            JdbcUtil.setNullable(ps, 9, entry.volume());
+            ps.setString(10, entry.dateIssued());
+            ps.setString(11, entry.dateExpired());
+            ps.setString(12, entry.dateCompleted());
+            ps.setInt(13, entry.forCorporation() ? 1 : 0);
+            JdbcUtil.setNullable(ps, 14, entry.issuerId());
+            JdbcUtil.setNullable(ps, 15, entry.assigneeId());
+            JdbcUtil.setNullable(ps, 16, entry.acceptorId());
+            JdbcUtil.setNullable(ps, 17, entry.startLocationId());
+            JdbcUtil.setNullable(ps, 18, entry.endLocationId());
         });
     }
 
@@ -78,68 +79,69 @@ public final class ContractDao {
     }
 
     public void saveItems(long characterId, long contractId, List<ContractItemEntry> items) {
-        database.transaction("Failed to save the items of contract " + contractId, connection -> {
-            try (PreparedStatement del = connection.prepareStatement(
-                    "DELETE FROM character_contract_item WHERE character_id = ? AND contract_id = ?")) {
-                del.setLong(1, characterId);
-                del.setLong(2, contractId);
-                del.executeUpdate();
-            }
-            try (PreparedStatement ps = connection.prepareStatement("""
-                    INSERT INTO character_contract_item(
-                      character_id, contract_id, record_id, type_id, quantity, raw_quantity, is_included)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """)) {
-                for (ContractItemEntry item : items) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, contractId);
-                    ps.setLong(3, item.recordId());
-                    ps.setInt(4, item.typeId());
-                    ps.setLong(5, item.quantity());
-                    JdbcUtil.setNullable(ps, 6, item.rawQuantity());
-                    ps.setInt(7, item.included() ? 1 : 0);
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
-            setItemsStatus(connection, characterId, contractId, ITEMS_SAVED);
+        database.transaction("Failed to save the items of contract " + contractId,
+                connection -> saveItems(connection, TABLE, OWNER, characterId, contractId, items));
+    }
+
+    static void saveItems(Connection connection, String table, String owner, long ownerId, long contractId,
+                          List<ContractItemEntry> items) throws SQLException {
+        Queries.save(connection, "DELETE FROM " + table + "_item WHERE " + owner + " = ? AND contract_id = ?", ps -> {
+            ps.setLong(1, ownerId);
+            ps.setLong(2, contractId);
         });
+        Queries.saveAll(connection, """
+                INSERT INTO %s_item(
+                  %s, contract_id, record_id, type_id, quantity, raw_quantity, is_included)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """.formatted(table, owner), items, (ps, item) -> {
+            ps.setLong(1, ownerId);
+            ps.setLong(2, contractId);
+            ps.setLong(3, item.recordId());
+            ps.setInt(4, item.typeId());
+            ps.setLong(5, item.quantity());
+            JdbcUtil.setNullable(ps, 6, item.rawQuantity());
+            ps.setInt(7, item.included() ? 1 : 0);
+        });
+        setItemsStatus(connection, table, owner, ownerId, contractId, ITEMS_SAVED);
     }
 
     public void markItemsUnavailable(long characterId, long contractId) {
         database.transaction("Failed to mark the items of contract " + contractId,
-                connection -> setItemsStatus(connection, characterId, contractId, ITEMS_UNAVAILABLE));
+                connection -> setItemsStatus(connection, TABLE, OWNER, characterId, contractId, ITEMS_UNAVAILABLE));
     }
 
     public Optional<List<ContractItemEntry>> findItems(long characterId, long contractId) {
-        String what = "the items of contract " + contractId;
+        return findItems(database, "the items of contract " + contractId, TABLE, OWNER, characterId, contractId);
+    }
+
+    static Optional<List<ContractItemEntry>> findItems(Database database, String what, String table, String owner,
+                                                       long ownerId, long contractId) {
         Queries.Binder contract = ps -> {
-            ps.setLong(1, characterId);
+            ps.setLong(1, ownerId);
             ps.setLong(2, contractId);
         };
         return database.read(what, ignored -> Queries.first(database,
-                        "SELECT items_status FROM character_contract WHERE character_id = ? AND contract_id = ?",
+                        "SELECT items_status FROM " + table + " WHERE " + owner + " = ? AND contract_id = ?",
                         what, contract, rs -> rs.getString(1))
                 .filter(ITEMS_SAVED::equals)
                 .map(saved -> Queries.list(database, """
                         SELECT record_id, type_id, quantity, raw_quantity, is_included
-                        FROM character_contract_item
-                        WHERE character_id = ? AND contract_id = ?
+                        FROM %s_item
+                        WHERE %s = ? AND contract_id = ?
                         ORDER BY record_id
-                        """, what, contract, rs -> new ContractItemEntry(rs.getLong("record_id"), rs.getInt("type_id"),
-                        rs.getLong("quantity"), JdbcUtil.getNullableInt(rs, "raw_quantity"),
-                        rs.getInt("is_included") != 0))));
+                        """.formatted(table, owner), what, contract, rs -> new ContractItemEntry(
+                        rs.getLong("record_id"), rs.getInt("type_id"), rs.getLong("quantity"),
+                        JdbcUtil.getNullableInt(rs, "raw_quantity"), rs.getInt("is_included") != 0))));
     }
 
-    private static void setItemsStatus(Connection connection, long characterId, long contractId, String status)
-            throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(
-                "UPDATE character_contract SET items_status = ? WHERE character_id = ? AND contract_id = ?")) {
+    private static void setItemsStatus(Connection connection, String table, String owner, long ownerId,
+                                       long contractId, String status) throws SQLException {
+        Queries.save(connection, "UPDATE " + table + " SET items_status = ? WHERE " + owner
+                + " = ? AND contract_id = ?", ps -> {
             ps.setString(1, status);
-            ps.setLong(2, characterId);
+            ps.setLong(2, ownerId);
             ps.setLong(3, contractId);
-            ps.executeUpdate();
-        }
+        });
     }
 
     public List<ContractRow> listRows() {
@@ -169,26 +171,16 @@ public final class ContractDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY ct.date_issued DESC
                 """;
+        return Queries.list(database, sql, "the contracts", rs -> row(rs, Owner.character(rs)));
+    }
 
-        return Queries.list(database, sql, "the contracts", rs -> new ContractRow(
-                rs.getLong("character_id"),
-                rs.getString("character_name"),
-                rs.getLong("contract_id"),
-                rs.getString("type"),
-                rs.getString("status"),
-                rs.getString("title"),
-                JdbcUtil.getNullableDouble(rs, "collateral"),
-                JdbcUtil.getNullableDouble(rs, "price"),
-                JdbcUtil.getNullableDouble(rs, "reward"),
-                JdbcUtil.getNullableDouble(rs, "volume"),
-                rs.getString("date_issued"),
-                rs.getString("date_expired"),
-                rs.getString("date_completed"),
-                Queries.party(rs, "issuer"),
-                Queries.party(rs, "assignee"),
-                Queries.party(rs, "acceptor"),
-                rs.getString("start_location_name"),
-                rs.getString("end_location_name"),
-                false));
+    static ContractRow row(ResultSet rs, Owner owner) throws SQLException {
+        return new ContractRow(owner.id(), owner.name(), rs.getLong("contract_id"), rs.getString("type"),
+                rs.getString("status"), rs.getString("title"), JdbcUtil.getNullableDouble(rs, "collateral"),
+                JdbcUtil.getNullableDouble(rs, "price"), JdbcUtil.getNullableDouble(rs, "reward"),
+                JdbcUtil.getNullableDouble(rs, "volume"), rs.getString("date_issued"), rs.getString("date_expired"),
+                rs.getString("date_completed"), Queries.party(rs, "issuer"), Queries.party(rs, "assignee"),
+                Queries.party(rs, "acceptor"), rs.getString("start_location_name"),
+                rs.getString("end_location_name"), owner.corporation());
     }
 }

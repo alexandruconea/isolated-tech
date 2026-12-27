@@ -8,6 +8,7 @@ import com.evefarm.model.AssetRow;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashMap;
@@ -25,39 +26,35 @@ public final class AssetDao {
     }
 
     public void replaceForCharacter(long characterId, List<AssetEntry> entries) {
-        String deleteSql = "DELETE FROM asset_current WHERE character_id = ?";
-        String insertSql = """
-                INSERT INTO asset_current(
-                  character_id, item_id, type_id, quantity, location_id, location_flag,
-                  is_singleton, is_blueprint_copy, name, container_name, unit_price, total_value, fetched_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """;
         String now = Instant.now().toString();
         database.transaction("Failed to replace assets for character " + characterId, connection -> {
-            try (PreparedStatement del = connection.prepareStatement(deleteSql)) {
-                del.setLong(1, characterId);
-                del.executeUpdate();
-            }
-            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-                for (AssetEntry entry : entries) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, entry.itemId());
-                    ps.setInt(3, entry.typeId());
-                    ps.setLong(4, entry.quantity());
-                    JdbcUtil.setNullable(ps, 5, entry.locationId());
-                    ps.setString(6, entry.locationFlag());
-                    ps.setInt(7, entry.isSingleton() ? 1 : 0);
-                    ps.setInt(8, entry.blueprintCopy() ? 1 : 0);
-                    ps.setString(9, entry.name());
-                    ps.setString(10, entry.containerName());
-                    ps.setDouble(11, entry.unitPrice());
-                    ps.setDouble(12, entry.totalValue());
-                    ps.setString(13, now);
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
+            replace(connection, "asset_current", "character_id", characterId, entries, now);
             archiveMonth(connection, characterId, now.substring(0, 7));
+        });
+    }
+
+    static void replace(Connection connection, String table, String owner, long ownerId, List<AssetEntry> entries,
+                        String now) throws SQLException {
+        Queries.save(connection, "DELETE FROM " + table + " WHERE " + owner + " = ?", ps -> ps.setLong(1, ownerId));
+        Queries.saveAll(connection, """
+                INSERT INTO %s(
+                  %s, item_id, type_id, quantity, location_id, location_flag, is_singleton, is_blueprint_copy,
+                  name, container_name, unit_price, total_value, fetched_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.formatted(table, owner), entries, (ps, entry) -> {
+            ps.setLong(1, ownerId);
+            ps.setLong(2, entry.itemId());
+            ps.setInt(3, entry.typeId());
+            ps.setLong(4, entry.quantity());
+            JdbcUtil.setNullable(ps, 5, entry.locationId());
+            ps.setString(6, entry.locationFlag());
+            ps.setInt(7, entry.isSingleton() ? 1 : 0);
+            ps.setInt(8, entry.blueprintCopy() ? 1 : 0);
+            ps.setString(9, entry.name());
+            ps.setString(10, entry.containerName());
+            ps.setDouble(11, entry.unitPrice());
+            ps.setDouble(12, entry.totalValue());
+            ps.setString(13, now);
         });
     }
 
@@ -192,22 +189,14 @@ public final class AssetDao {
             if (categoryName != null) {
                 ps.setString(index, categoryName);
             }
-        }, rs -> new AssetRow(
-                rs.getLong("item_id"),
-                rs.getLong("character_id"),
-                rs.getString("character_name"),
-                rs.getInt("type_id"),
-                rs.getString("type_name"),
-                rs.getString("group_name"),
-                rs.getString("category_name"),
-                rs.getLong("quantity"),
-                Queries.place(rs, places),
-                rs.getString("container_name"),
-                rs.getString("location_flag"),
-                rs.getInt("is_singleton") == 1,
-                rs.getDouble("volume"),
-                rs.getDouble("unit_price"),
-                rs.getDouble("total_value"),
-                false));
+        }, rs -> row(rs, Owner.character(rs), places));
+    }
+
+    static AssetRow row(ResultSet rs, Owner owner, Map<Long, AssetRow.Place> places) throws SQLException {
+        return new AssetRow(rs.getLong("item_id"), owner.id(), owner.name(), rs.getInt("type_id"),
+                rs.getString("type_name"), rs.getString("group_name"), rs.getString("category_name"),
+                rs.getLong("quantity"), Queries.place(rs, places), rs.getString("container_name"),
+                rs.getString("location_flag"), rs.getInt("is_singleton") == 1, rs.getDouble("volume"),
+                rs.getDouble("unit_price"), rs.getDouble("total_value"), owner.corporation());
     }
 }

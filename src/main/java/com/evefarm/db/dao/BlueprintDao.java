@@ -5,7 +5,9 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.BlueprintEntry;
 import com.evefarm.model.BlueprintRow;
 
-import java.sql.PreparedStatement;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 
 public final class BlueprintDao {
@@ -17,37 +19,32 @@ public final class BlueprintDao {
     }
 
     public void replaceForCharacter(long characterId, List<BlueprintEntry> blueprints) {
-        String insertSql = """
-                INSERT INTO character_blueprint(character_id, item_id, type_id, location_id, location_flag,
+        database.transaction("Failed to save the blueprints of character " + characterId,
+                connection -> replace(connection, "character_blueprint", "character_id", characterId, blueprints));
+    }
+
+    static void replace(Connection connection, String table, String owner, long ownerId,
+                        List<BlueprintEntry> blueprints) throws SQLException {
+        Queries.save(connection, "DELETE FROM " + table + " WHERE " + owner + " = ?", ps -> ps.setLong(1, ownerId));
+        Queries.saveAll(connection, """
+                INSERT INTO %1$s(%2$s, item_id, type_id, location_id, location_flag,
                   quantity, material_efficiency, time_efficiency, runs)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(character_id, item_id) DO UPDATE SET
+                ON CONFLICT(%2$s, item_id) DO UPDATE SET
                   type_id = excluded.type_id, location_id = excluded.location_id,
                   location_flag = excluded.location_flag, quantity = excluded.quantity,
                   material_efficiency = excluded.material_efficiency, time_efficiency = excluded.time_efficiency,
                   runs = excluded.runs
-                """;
-        database.transaction("Failed to save the blueprints of character " + characterId, connection -> {
-            try (PreparedStatement del = connection.prepareStatement(
-                    "DELETE FROM character_blueprint WHERE character_id = ?")) {
-                del.setLong(1, characterId);
-                del.executeUpdate();
-            }
-            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-                for (BlueprintEntry blueprint : blueprints) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, blueprint.itemId());
-                    ps.setInt(3, blueprint.typeId());
-                    JdbcUtil.setNullable(ps, 4, blueprint.locationId());
-                    ps.setString(5, blueprint.locationFlag());
-                    ps.setInt(6, blueprint.quantity());
-                    ps.setInt(7, blueprint.materialEfficiency());
-                    ps.setInt(8, blueprint.timeEfficiency());
-                    ps.setInt(9, blueprint.runs());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
+                """.formatted(table, owner), blueprints, (ps, blueprint) -> {
+            ps.setLong(1, ownerId);
+            ps.setLong(2, blueprint.itemId());
+            ps.setInt(3, blueprint.typeId());
+            JdbcUtil.setNullable(ps, 4, blueprint.locationId());
+            ps.setString(5, blueprint.locationFlag());
+            ps.setInt(6, blueprint.quantity());
+            ps.setInt(7, blueprint.materialEfficiency());
+            ps.setInt(8, blueprint.timeEfficiency());
+            ps.setInt(9, blueprint.runs());
         });
     }
 
@@ -70,11 +67,14 @@ public final class BlueprintDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY type_name, b.material_efficiency DESC, b.time_efficiency DESC
                 """;
-        return Queries.list(database, sql, "the blueprints", rs -> new BlueprintRow(rs.getLong("character_id"),
-                rs.getString("character_name"), rs.getLong("item_id"), rs.getInt("type_id"),
+        return Queries.list(database, sql, "the blueprints", rs -> row(rs, Owner.character(rs)));
+    }
+
+    static BlueprintRow row(ResultSet rs, Owner owner) throws SQLException {
+        return new BlueprintRow(owner.id(), owner.name(), rs.getLong("item_id"), rs.getInt("type_id"),
                 rs.getString("type_name"), rs.getString("group_name"), rs.getInt("quantity"),
                 rs.getInt("material_efficiency"), rs.getInt("time_efficiency"), rs.getInt("runs"),
                 rs.getString("location_name"), rs.getString("container_name"), rs.getString("location_flag"),
-                false));
+                owner.corporation());
     }
 }

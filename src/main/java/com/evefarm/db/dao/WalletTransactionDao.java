@@ -6,6 +6,8 @@ import com.evefarm.model.TransactionEntry;
 import com.evefarm.model.TransactionRow;
 
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -23,7 +25,7 @@ public final class WalletTransactionDao {
         String insertSql = """
                 INSERT INTO wallet_transaction(
                   character_id, transaction_id, date, type_id, quantity, price, client_id,
-                  location_id, is_buy, is_personal, journal_ref_id)
+                  location_id, is_buy, journal_ref_id, is_personal)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(character_id, transaction_id) DO UPDATE SET
                   date = excluded.date,
@@ -33,28 +35,27 @@ public final class WalletTransactionDao {
                   client_id = excluded.client_id,
                   location_id = excluded.location_id,
                   is_buy = excluded.is_buy,
-                  is_personal = excluded.is_personal,
-                  journal_ref_id = excluded.journal_ref_id
+                  journal_ref_id = excluded.journal_ref_id,
+                  is_personal = excluded.is_personal
                 """;
-        database.transaction("Failed to save wallet transactions for character " + characterId, connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-                for (TransactionEntry entry : entries) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, entry.transactionId());
-                    ps.setString(3, entry.date());
-                    ps.setInt(4, entry.typeId());
-                    ps.setLong(5, entry.quantity());
-                    ps.setDouble(6, entry.price());
-                    JdbcUtil.setNullable(ps, 7, entry.clientId());
-                    ps.setLong(8, entry.locationId());
-                    ps.setInt(9, entry.isBuy() ? 1 : 0);
-                    ps.setInt(10, entry.isPersonal() ? 1 : 0);
-                    ps.setLong(11, entry.journalRefId());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
-        });
+        database.transaction("Failed to save wallet transactions for character " + characterId, connection ->
+                Queries.saveAll(connection, insertSql, entries, (ps, entry) -> {
+                    bind(ps, characterId, entry);
+                    ps.setInt(11, entry.isPersonal() ? 1 : 0);
+                }));
+    }
+
+    static void bind(PreparedStatement ps, long ownerId, TransactionEntry entry) throws SQLException {
+        ps.setLong(1, ownerId);
+        ps.setLong(2, entry.transactionId());
+        ps.setString(3, entry.date());
+        ps.setInt(4, entry.typeId());
+        ps.setLong(5, entry.quantity());
+        ps.setDouble(6, entry.price());
+        JdbcUtil.setNullable(ps, 7, entry.clientId());
+        ps.setLong(8, entry.locationId());
+        ps.setInt(9, entry.isBuy() ? 1 : 0);
+        ps.setLong(10, entry.journalRefId());
     }
 
     public List<TransactionRow> listRows() {
@@ -75,20 +76,14 @@ public final class WalletTransactionDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY t.date DESC
                 """;
+        return Queries.list(database, sql, "the wallet transactions", rs -> row(rs, Owner.character(rs)));
+    }
 
-        return Queries.list(database, sql, "the wallet transactions", rs -> new TransactionRow(
-                rs.getLong("character_id"),
-                rs.getString("character_name"),
-                rs.getString("date"),
-                rs.getInt("type_id"),
-                rs.getString("type_name"),
-                rs.getString("group_name"),
-                rs.getLong("quantity"),
-                rs.getDouble("price"),
-                Queries.party(rs, "client"),
-                rs.getString("location_name"),
-                rs.getInt("is_buy") != 0,
-                false));
+    static TransactionRow row(ResultSet rs, Owner owner) throws SQLException {
+        return new TransactionRow(owner.id(), owner.name(), rs.getString("date"), rs.getInt("type_id"),
+                rs.getString("type_name"), rs.getString("group_name"), rs.getLong("quantity"), rs.getDouble("price"),
+                Queries.party(rs, "client"), rs.getString("location_name"), rs.getInt("is_buy") != 0,
+                owner.corporation());
     }
 
     public record Sale(long transactionId, Instant date, int typeId, long quantity, double price, long characterId) {

@@ -3,7 +3,6 @@ package com.evefarm.db.dao;
 import com.evefarm.db.Database;
 import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.AssetRow;
-import com.evefarm.model.Corporation;
 import com.evefarm.model.Party;
 import com.evefarm.util.Chunks;
 
@@ -178,9 +177,5 @@ final class Queries {
             read.put(id, place);
         }
         return place;
-    }
-
-    static String label(String name, String ticker) {
-        return new Corporation(0, name, ticker).label();
     }
 }

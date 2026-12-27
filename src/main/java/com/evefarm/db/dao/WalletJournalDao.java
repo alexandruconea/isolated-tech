@@ -9,6 +9,8 @@ import com.evefarm.model.LpStorePayment;
 import com.evefarm.model.MissionAgent;
 
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -39,26 +41,25 @@ public final class WalletJournalDao {
                   tax = excluded.tax,
                   tax_receiver_id = excluded.tax_receiver_id
                 """;
-        database.transaction("Failed to save wallet journal for character " + characterId, connection -> {
-            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-                for (JournalEntry entry : entries) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, entry.entryId());
-                    ps.setString(3, entry.date());
-                    ps.setString(4, entry.refType());
-                    ps.setDouble(5, entry.amount());
-                    ps.setDouble(6, entry.balance());
-                    ps.setString(7, entry.description());
-                    ps.setString(8, entry.reason());
-                    JdbcUtil.setNullable(ps, 9, entry.firstPartyId());
-                    JdbcUtil.setNullable(ps, 10, entry.secondPartyId());
+        database.transaction("Failed to save wallet journal for character " + characterId, connection ->
+                Queries.saveAll(connection, insertSql, entries, (ps, entry) -> {
+                    bind(ps, characterId, entry);
                     ps.setDouble(11, entry.tax());
                     JdbcUtil.setNullable(ps, 12, entry.taxReceiverId());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
-        });
+                }));
+    }
+
+    static void bind(PreparedStatement ps, long ownerId, JournalEntry entry) throws SQLException {
+        ps.setLong(1, ownerId);
+        ps.setLong(2, entry.entryId());
+        ps.setString(3, entry.date());
+        ps.setString(4, entry.refType());
+        ps.setDouble(5, entry.amount());
+        ps.setDouble(6, entry.balance());
+        ps.setString(7, entry.description());
+        ps.setString(8, entry.reason());
+        JdbcUtil.setNullable(ps, 9, entry.firstPartyId());
+        JdbcUtil.setNullable(ps, 10, entry.secondPartyId());
     }
 
     public List<JournalRow> listRows() {
@@ -77,18 +78,13 @@ public final class WalletJournalDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY j.date DESC
                 """;
+        return Queries.list(database, sql, "the wallet journal", rs -> row(rs, Owner.character(rs)));
+    }
 
-        return Queries.list(database, sql, "the wallet journal", rs -> new JournalRow(
-                rs.getLong("character_id"),
-                rs.getString("character_name"),
-                rs.getString("date"),
-                rs.getString("ref_type"),
-                rs.getDouble("amount"),
-                rs.getDouble("balance"),
-                rs.getString("description"),
-                Queries.party(rs, "first_party"),
-                Queries.party(rs, "second_party"),
-                false));
+    static JournalRow row(ResultSet rs, Owner owner) throws SQLException {
+        return new JournalRow(owner.id(), owner.name(), rs.getString("date"), rs.getString("ref_type"),
+                rs.getDouble("amount"), rs.getDouble("balance"), rs.getString("description"),
+                Queries.party(rs, "first_party"), Queries.party(rs, "second_party"), owner.corporation());
     }
 
     public record DatedAmount(String date, double amount) {

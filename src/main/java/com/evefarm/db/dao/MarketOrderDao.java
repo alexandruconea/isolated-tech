@@ -5,7 +5,10 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.MarketOrderEntry;
 import com.evefarm.model.MarketOrderRow;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -21,7 +24,6 @@ public final class MarketOrderDao {
     }
 
     public void saveForCharacter(long characterId, List<MarketOrderEntry> entries) {
-        String closeSql = "UPDATE market_order_current SET state = ? WHERE character_id = ? AND state = ?";
         String insertSql = """
                 INSERT INTO market_order_current(
                   character_id, order_id, type_id, is_buy_order, price, volume_remain, volume_total,
@@ -36,34 +38,35 @@ public final class MarketOrderDao {
                 """;
         String now = Instant.now().toString();
         database.transaction("Failed to save market orders for character " + characterId, connection -> {
-            try (PreparedStatement close = connection.prepareStatement(closeSql)) {
-                close.setString(1, MarketOrderRow.CLOSED);
-                close.setLong(2, characterId);
-                close.setString(3, MarketOrderRow.ACTIVE);
-                close.executeUpdate();
-            }
-            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-                for (MarketOrderEntry entry : entries) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, entry.orderId());
-                    ps.setInt(3, entry.typeId());
-                    ps.setInt(4, entry.isBuyOrder() ? 1 : 0);
-                    ps.setDouble(5, entry.price());
-                    ps.setLong(6, entry.volumeRemain());
-                    ps.setLong(7, entry.volumeTotal());
-                    JdbcUtil.setNullable(ps, 8, entry.escrow());
-                    ps.setLong(9, entry.locationId());
-                    ps.setString(10, entry.issued());
-                    JdbcUtil.setNullable(ps, 11, entry.duration());
-                    ps.setString(12, entry.state());
-                    ps.setString(13, entry.range());
-                    JdbcUtil.setNullable(ps, 14, entry.minVolume());
-                    ps.setString(15, now);
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
+            close(connection, "market_order_current", "character_id", characterId);
+            Queries.saveAll(connection, insertSql, entries, (ps, entry) -> bind(ps, characterId, entry, now));
         });
+    }
+
+    static void close(Connection connection, String table, String owner, long ownerId) throws SQLException {
+        Queries.save(connection, "UPDATE " + table + " SET state = ? WHERE " + owner + " = ? AND state = ?", ps -> {
+            ps.setString(1, MarketOrderRow.CLOSED);
+            ps.setLong(2, ownerId);
+            ps.setString(3, MarketOrderRow.ACTIVE);
+        });
+    }
+
+    static void bind(PreparedStatement ps, long ownerId, MarketOrderEntry entry, String now) throws SQLException {
+        ps.setLong(1, ownerId);
+        ps.setLong(2, entry.orderId());
+        ps.setInt(3, entry.typeId());
+        ps.setInt(4, entry.isBuyOrder() ? 1 : 0);
+        ps.setDouble(5, entry.price());
+        ps.setLong(6, entry.volumeRemain());
+        ps.setLong(7, entry.volumeTotal());
+        JdbcUtil.setNullable(ps, 8, entry.escrow());
+        ps.setLong(9, entry.locationId());
+        ps.setString(10, entry.issued());
+        JdbcUtil.setNullable(ps, 11, entry.duration());
+        ps.setString(12, entry.state());
+        ps.setString(13, entry.range());
+        JdbcUtil.setNullable(ps, 14, entry.minVolume());
+        ps.setString(15, now);
     }
 
     public Set<Long> openOrderIds(long characterId) {
@@ -93,28 +96,18 @@ public final class MarketOrderDao {
         }
         sql.append(" ORDER BY o.issued DESC");
 
-        return Queries.list(database, sql.toString(), "the market orders", rs -> new MarketOrderRow(
-                rs.getLong("order_id"),
-                rs.getLong("character_id"),
-                rs.getString("character_name"),
-                rs.getInt("type_id"),
-                rs.getString("type_name"),
-                rs.getString("group_name"),
-                rs.getString("category_name"),
-                rs.getInt("is_buy_order") != 0,
-                rs.getString("state"),
-                rs.getDouble("price"),
-                rs.getLong("volume_remain"),
-                rs.getLong("volume_total"),
-                JdbcUtil.getNullableDouble(rs, "escrow"),
-                rs.getLong("location_id"),
-                rs.getString("location_name"),
-                rs.getString("issued"),
-                JdbcUtil.getNullableInt(rs, "duration"),
-                rs.getString("range"),
-                JdbcUtil.getNullableLong(rs, "min_volume"),
-                rs.getDouble("volume"),
-                null, null, null, null, null, null, null, null, null, false));
+        return Queries.list(database, sql.toString(), "the market orders", rs -> row(rs, Owner.character(rs)));
+    }
+
+    static MarketOrderRow row(ResultSet rs, Owner owner) throws SQLException {
+        return new MarketOrderRow(rs.getLong("order_id"), owner.id(), owner.name(), rs.getInt("type_id"),
+                rs.getString("type_name"), rs.getString("group_name"), rs.getString("category_name"),
+                rs.getInt("is_buy_order") != 0, rs.getString("state"), rs.getDouble("price"),
+                rs.getLong("volume_remain"), rs.getLong("volume_total"), JdbcUtil.getNullableDouble(rs, "escrow"),
+                rs.getLong("location_id"), rs.getString("location_name"), rs.getString("issued"),
+                JdbcUtil.getNullableInt(rs, "duration"), rs.getString("range"),
+                JdbcUtil.getNullableLong(rs, "min_volume"), rs.getDouble("volume"), null, null, null, null, null,
+                null, null, null, null, owner.corporation());
     }
 
     public Map<Integer, Long> listedForSale(Instant from, Instant to) {
