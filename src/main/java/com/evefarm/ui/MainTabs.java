@@ -118,12 +118,7 @@ final class MainTabs {
         strip.repaint();
         content.revalidate();
         content.repaint();
-        if (next == null || next == previous) {
-            return;
-        }
-        if (previous == null) {
-            next.onOpenedAtStart();
-        } else {
+        if (next != null && next != previous) {
             onSelected.accept(next);
         }
     }

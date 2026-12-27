@@ -99,7 +99,7 @@ final class PlanetPlannerPanel extends TabPanel implements Planning {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 

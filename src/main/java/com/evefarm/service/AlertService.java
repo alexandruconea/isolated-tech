@@ -14,6 +14,7 @@ public final class AlertService {
 
     private static final Logger LOG = Logger.getLogger(AlertService.class.getName());
     private static final String WATCH_USER = "alerts";
+    private static final String AGGRO_VOICE_USER = "aggro voice";
     private static final Pattern SHIP = Pattern.compile("\\(([^()]*)\\)\\s*$");
 
     private final AggroWatchService watch;
@@ -24,6 +25,7 @@ public final class AlertService {
     public AlertService(AggroWatchService watch, SettingsDao settingsDao, VoiceService voiceService,
                         IntelService intelService) {
         this(watch, settingsDao, voiceService::say);
+        voiceService.setVolume(settingsDao.getInt(SettingsDao.VOICE_VOLUME, 100));
         intelService.addAlertListener(this::onIntel);
     }
 
@@ -31,6 +33,7 @@ public final class AlertService {
         this.watch = watch;
         this.settingsDao = settingsDao;
         this.voice = voice;
+        watch.addListener(this::onAggro);
         watch.addThreatListener(this::onThreat);
     }
 
@@ -43,6 +46,7 @@ public final class AlertService {
                 || isOn(SettingsDao.ALERT_DECLOAK);
         boolean somehow = isOn(SettingsDao.ALERT_DESKTOP) || isOn(SettingsDao.ALERT_VOICE);
         watch.want(WATCH_USER, something && somehow);
+        watch.want(AGGRO_VOICE_USER, saysAggro());
     }
 
     public boolean isOn(String key) {
@@ -63,6 +67,12 @@ public final class AlertService {
         }
     }
 
+    void onAggro(AggroWatchService.Alert alert) {
+        if (saysAggro()) {
+            voice.accept("Aggro on " + alert.characterName());
+        }
+    }
+
     void onThreat(AggroWatchService.Threat threat) {
         if (!isOn(switch (threat.kind()) {
             case PLAYER_ATTACK -> SettingsDao.ALERT_PLAYER_ATTACK;
@@ -71,10 +81,13 @@ public final class AlertService {
         })) {
             return;
         }
-        boolean alreadySaid = threat.kind() == AggroWatchService.Kind.NPC_ATTACK
-                && "true".equals(settingsDao.getOrDefault(SettingsDao.ABYSS_AGGRO_VOICE, "false"));
+        boolean alreadySaid = threat.kind() == AggroWatchService.Kind.NPC_ATTACK && saysAggro();
         deliver(notification(threat), spoken(threat), isOn(SettingsDao.ALERT_DESKTOP),
                 isOn(SettingsDao.ALERT_VOICE) && !alreadySaid);
+    }
+
+    private boolean saysAggro() {
+        return "true".equals(settingsDao.getOrDefault(SettingsDao.ABYSS_AGGRO_VOICE, "false"));
     }
 
     private void deliver(NotificationService.Notification notification, String words, boolean desktop,

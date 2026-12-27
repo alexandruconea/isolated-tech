@@ -169,7 +169,7 @@ final class WhatToBuildPanel extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 

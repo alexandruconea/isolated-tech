@@ -8,7 +8,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +20,8 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class AlertServiceTest {
 
@@ -43,6 +48,7 @@ class AlertServiceTest {
     @AfterEach
     void tearDown() {
         watch.want("alerts", false);
+        watch.want("aggro voice", false);
         database.close();
     }
 
@@ -118,6 +124,43 @@ class AlertServiceTest {
         alerts.apply();
         assertFalse(watch.isRunning());
 
+        settings.set(SettingsDao.ABYSS_AGGRO_VOICE, "true");
+        alerts.apply();
+        assertTrue(watch.isRunning());
+
+        settings.set(SettingsDao.ABYSS_AGGRO_VOICE, "false");
+        alerts.apply();
+        assertFalse(watch.isRunning());
+    }
+
+    @Test
+    void whoGetsAggroIsSaidEvenIfTheAbyssPageWasNeverOpened() throws IOException {
+        AggroWatchService combat = new AggroWatchService(() -> logs, () -> Map.of(1L, "Mara Voss", 2L, "Tark Oren"),
+                Clock.systemUTC());
+        new AlertService(combat, settings, said::add);
+        Path first = Files.writeString(logs.resolve("20260928_111429_1.txt"), "");
+        Path second = Files.writeString(logs.resolve("20260928_111429_2.txt"), "");
+        String hit = "[ 2026.09.28 11:21:43 ] (combat) 13 from Lucifer Dramiel - Hits\r\n";
+        combat.tick();
+
+        Files.writeString(first, hit, StandardOpenOption.APPEND);
+        combat.tick();
+        assertEquals(List.of(), said);
+
+        settings.set(SettingsDao.ABYSS_AGGRO_VOICE, "true");
+        Files.writeString(second, hit, StandardOpenOption.APPEND);
+        combat.tick();
+        assertEquals(List.of("Aggro on Tark Oren"), said);
+    }
+
+    @Test
+    void theVoiceIsAsLoudAsYouChoseFromTheStart() {
+        settings.set(SettingsDao.VOICE_VOLUME, "40");
+        VoiceService voice = mock(VoiceService.class);
+
+        new AlertService(watch, settings, voice, mock(IntelService.class));
+
+        verify(voice).setVolume(40);
     }
 
     @Test

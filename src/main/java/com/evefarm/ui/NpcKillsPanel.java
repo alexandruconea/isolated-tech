@@ -1,40 +1,36 @@
 package com.evefarm.ui;
 
 import com.evefarm.AppContext;
+import com.evefarm.db.dao.SettingsDao;
 
 import javax.swing.SwingUtilities;
 
 public final class NpcKillsPanel extends SubTabs {
 
-    private final OfficersPanel officersPanel;
-    private final SpawnsPanel spawnsPanel;
-    private final KillsPanel killsPanel;
+    private final LazyPage<OfficersPanel> officers;
+    private final LazyPage<SpawnsPanel> spawns;
+    private final LazyPage<KillsPanel> kills;
 
     public NpcKillsPanel(AppContext appContext) {
-        this(appContext, new OfficersPanel(appContext), new SpawnsPanel(appContext), new KillsPanel(appContext));
+        this(appContext.settingsDao, new LazyPage<>(() -> new OfficersPanel(appContext)),
+                new LazyPage<>(() -> new SpawnsPanel(appContext)), new LazyPage<>(() -> new KillsPanel(appContext)));
         appContext.killService.addLogChangeListener(() -> SwingUtilities.invokeLater(this::refreshAfterScan));
     }
 
-    private NpcKillsPanel(AppContext appContext, OfficersPanel officersPanel, SpawnsPanel spawnsPanel,
-                          KillsPanel killsPanel) {
-        super(appContext.settingsDao, "kills",
-                new Page("officers", "Officers", FontAwesome.menu("crown"), officersPanel),
-                new Page("spawns", "Spawns", FontAwesome.menu("users"), spawnsPanel),
-                new Page("allKills", "All Kills", FontAwesome.menu("skull"), killsPanel));
-        this.officersPanel = officersPanel;
-        this.spawnsPanel = spawnsPanel;
-        this.killsPanel = killsPanel;
+    private NpcKillsPanel(SettingsDao settingsDao, LazyPage<OfficersPanel> officers, LazyPage<SpawnsPanel> spawns,
+                          LazyPage<KillsPanel> kills) {
+        super(settingsDao, "kills",
+                new Page("officers", "Officers", FontAwesome.menu("crown"), officers),
+                new Page("spawns", "Spawns", FontAwesome.menu("users"), spawns),
+                new Page("allKills", "All Kills", FontAwesome.menu("skull"), kills));
+        this.officers = officers;
+        this.spawns = spawns;
+        this.kills = kills;
     }
 
     private void refreshAfterScan() {
-        if (officersPanel.isShowing()) {
-            officersPanel.onShown();
-        }
-        if (spawnsPanel.isShowing()) {
-            spawnsPanel.onShown();
-        }
-        if (killsPanel.isShowing()) {
-            killsPanel.refreshKills();
-        }
+        officers.ifShowing(OfficersPanel::onShown);
+        spawns.ifShowing(SpawnsPanel::onShown);
+        kills.ifShowing(KillsPanel::refreshKills);
     }
 }

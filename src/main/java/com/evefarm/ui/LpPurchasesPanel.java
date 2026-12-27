@@ -53,7 +53,7 @@ public final class LpPurchasesPanel extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 

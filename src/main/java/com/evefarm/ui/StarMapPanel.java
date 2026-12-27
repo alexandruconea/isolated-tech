@@ -356,7 +356,7 @@ public final class StarMapPanel extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 

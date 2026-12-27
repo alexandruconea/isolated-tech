@@ -203,7 +203,7 @@ public final class ForecastPage extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 

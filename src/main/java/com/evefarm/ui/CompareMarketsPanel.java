@@ -101,7 +101,7 @@ final class CompareMarketsPanel extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 

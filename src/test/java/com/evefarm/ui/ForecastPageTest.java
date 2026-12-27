@@ -76,7 +76,7 @@ class ForecastPageTest {
                 settingsDao, corporations, clock);
         SwingUtilities.invokeAndWait(() -> {
             page = new ForecastPage(characterService, corporations, combinations, settings);
-            page.onOpenedAtStart();
+            page.onFirstShown();
         });
     }
 

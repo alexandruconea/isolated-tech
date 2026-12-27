@@ -4,6 +4,10 @@ import com.evefarm.AppContext;
 import com.evefarm.model.IndustryJobRow;
 import com.evefarm.service.BuildRankingService;
 import com.evefarm.service.CorporationService;
+import com.evefarm.service.MarketPlaces;
+import com.evefarm.service.OreFacts;
+import com.evefarm.service.StructureRigs;
+import com.evefarm.util.Threads;
 
 import javax.swing.Icon;
 import javax.swing.JMenuItem;
@@ -17,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 final class MainPages {
@@ -47,47 +52,44 @@ final class MainPages {
     private final AppContext appContext;
     private final Map<String, Group> groups = new LinkedHashMap<>();
     private final MainTabs tabs = new MainTabs(TabPanel::onShown, this::showTabMenu);
-    private final MarketOrdersPanel marketOrdersPanel;
-    private final StandingsPanel standingsPanel;
-    private final AgentsPanel agentsPanel;
-    private final StarMapPanel starMapPanel;
-    private final IndustryPanel industryPanel;
-    private final PlanetPlannerPanel planetPlannerPanel;
-    private final PriceHistoryPanel priceHistoryPanel;
+    private final LazyPage<MarketOrdersPanel> marketOrders;
+    private final LazyPage<StandingsPanel> standings;
+    private final LazyPage<AgentsPanel> agents;
+    private final LazyPage<StarMapPanel> map;
+    private final LazyPage<IndustryPanel> calculator;
+    private final LazyPage<PlanetPlannerPanel> planetPlanner;
+    private final LazyPage<PriceHistoryPanel> priceHistory;
 
     MainPages(Frame owner, AppContext appContext, BiConsumer<String, String> notifier) {
         this.owner = owner;
         this.appContext = appContext;
-        marketOrdersPanel = new MarketOrdersPanel(appContext);
-        standingsPanel = new StandingsPanel(appContext, this::showOnMap);
-        agentsPanel = new AgentsPanel(appContext, this::showOnMap);
-        starMapPanel = new StarMapPanel(appContext, this::showInAgents);
-        industryPanel = new IndustryPanel(appContext);
-        planetPlannerPanel = new PlanetPlannerPanel(appContext);
-        priceHistoryPanel = new PriceHistoryPanel(appContext);
+        marketOrders = new LazyPage<>(() -> new MarketOrdersPanel(appContext));
+        standings = new LazyPage<>(() -> new StandingsPanel(appContext, this::showOnMap));
+        agents = new LazyPage<>(() -> new AgentsPanel(appContext, this::showOnMap));
+        map = new LazyPage<>(() -> new StarMapPanel(appContext, this::showInAgents));
+        calculator = new LazyPage<>(() -> new IndustryPanel(appContext));
+        planetPlanner = new LazyPage<>(() -> new PlanetPlannerPanel(appContext));
+        priceHistory = new LazyPage<>(() -> new PriceHistoryPanel(appContext));
 
         addValues();
         addWallet();
         tab("lpStore", "LP Store", FontAwesome.bar("star", "lp-store"),
                 new LpStoreTabs(appContext, this::showStandings));
         tab("kills", "NPC Kills", "crosshairs", new NpcKillsPanel(appContext));
-        tab("abyss", "Abyss", "hurricane", new AbyssPanel(appContext, notifier));
-        tab(MAP_PAGE, "Map", "map", starMapPanel);
+        tab("abyss", "Abyss", "hurricane", new LazyPage<>(() -> new AbyssPanel(appContext, notifier)));
+        tab(MAP_PAGE, "Map", "map", map);
         addIndustry();
         addPlanets();
         addMining();
         group(STANDINGS_GROUP, "Standings", "scale-balanced",
-                page(STANDINGS_PAGE, "Standings", "ranking-star", standingsPanel),
-                page(AGENTS_PAGE, "Agents", "id-badge", agentsPanel));
+                page(STANDINGS_PAGE, "Standings", "ranking-star", standings),
+                page(AGENTS_PAGE, "Agents", "id-badge", agents));
         group("skills", "Skills", "brain",
-                page("skills", "Planner", "brain", new SkillsPanel(appContext)),
-                page("clones", "Clones", "dna", new ClonesPanel(appContext)));
+                page("skills", "Planner", "brain", () -> new SkillsPanel(appContext)),
+                page("clones", "Clones", "dna", () -> new ClonesPanel(appContext)));
 
-        appContext.marketWatchService.addListener(() -> SwingUtilities.invokeLater(() -> {
-            if (marketOrdersPanel.isShowing()) {
-                marketOrdersPanel.onShown();
-            }
-        }));
+        appContext.marketWatchService.addListener(() -> SwingUtilities.invokeLater(
+                () -> marketOrders.ifShowing(MarketOrdersPanel::onShown)));
     }
 
     MainTabs tabs() {
@@ -95,8 +97,12 @@ final class MainPages {
     }
 
     void open() {
+        Threads.start("bundled-lists", MainPages::readBundledLists);
+        if (new StarMapOverlaySettings(appContext.settingsDao).isOn()) {
+            map.page();
+        }
         rebuildTabs();
-        SwingUtilities.invokeLater(starMapPanel::startOverlay);
+        SwingUtilities.invokeLater(() -> map.ifMade(StarMapPanel::startOverlay));
     }
 
     void onCharactersChanged() {
@@ -118,43 +124,50 @@ final class MainPages {
         dialog.setVisible(true);
     }
 
+    private static void readBundledLists() {
+        MarketPlaces.all();
+        StructureRigs.byId(0);
+        OreFacts.oldName(0);
+    }
+
     private void addValues() {
         group("group.values", "Values", "chart-column",
-                page("values", "Values", "chart-pie", new ValuesPanel(appContext)),
-                page("tracker", "Tracker", "chart-line", new TrackerPanel(appContext)),
-                page("forecast", "Forecast", "arrow-trend-up", new ForecastPage(appContext)),
-                page("assets", "Assets", FontAwesome.menu("box", "assets"), new AssetsPanel(appContext)));
+                page("values", "Values", "chart-pie", () -> new ValuesPanel(appContext)),
+                page("tracker", "Tracker", "chart-line", () -> new TrackerPanel(appContext)),
+                page("forecast", "Forecast", "arrow-trend-up", () -> new ForecastPage(appContext)),
+                page("assets", "Assets", FontAwesome.menu("box", "assets"), () -> new AssetsPanel(appContext)));
     }
 
     private void addWallet() {
         group("group.wallet", "Wallet", "wallet",
-                page("journal", "Journal", "book", new DataTablePanel<>(appContext, "journal",
+                page("journal", "Journal", "book", () -> new DataTablePanel<>(appContext, "journal",
                         new JournalTableModel(), "entries",
                         "Nothing in the journal yet.\nRun Update > Journal to read it from EVE.", () -> Stream.concat(
                                 appContext.journalService.getJournalRows().stream(),
                                 appContext.corporationService.journalRows().stream()).toList())),
-                page("transactions", "Transactions", "right-left", new DataTablePanel<>(appContext,
+                page("transactions", "Transactions", "right-left", () -> new DataTablePanel<>(appContext,
                         "transactions", new TransactionsTableModel(), "transactions",
                         "No transactions yet.\nRun Update > Transactions to read them from EVE.", () -> Stream.concat(
                                 appContext.transactionService.getTransactionRows().stream(),
                                 appContext.corporationService.transactionRows().stream()).toList())),
-                page("marketOrders", "Market Orders", "tag", marketOrdersPanel),
-                page("contracts", "Contracts", "handshake", new ContractsPanel(appContext)));
+                page("marketOrders", "Market Orders", "tag", marketOrders),
+                page("contracts", "Contracts", "handshake", () -> new ContractsPanel(appContext)));
     }
 
     private void addIndustry() {
         group(INDUSTRY_GROUP, "Industry", "industry",
-                page(CALCULATOR_PAGE, "Calculator", "calculator", industryPanel),
+                page(CALCULATOR_PAGE, "Calculator", "calculator", calculator),
                 page("whatToBuild", "What to Build", FontAwesome.menu("arrow-trend-up", "what-to-build"),
-                        new WhatToBuildPanel(appContext, industryPanel::rankingSettings, this::showInCalculator)),
-                page("industryJobs", "Jobs", "hammer", new DataTablePanel<>(appContext, "industryJobs",
+                        () -> new WhatToBuildPanel(appContext, () -> calculator.page().rankingSettings(),
+                                this::showInCalculator)),
+                page("industryJobs", "Jobs", "hammer", () -> new DataTablePanel<>(appContext, "industryJobs",
                         new IndustryJobsTableModel(), "jobs",
                         "No industry jobs yet.\nRun Update > Industry Jobs to read them from EVE.",
                         () -> CorporationService.merged(
                                 appContext.industryJobService.getJobRows(null),
                                 appContext.corporationService.jobRows(), IndustryJobRow::jobId))),
-                page("blueprints", "Blueprints", FontAwesome.menu("file-lines", "blueprints"), new DataTablePanel<>(
-                        appContext, "blueprints", new BlueprintsTableModel(), "blueprints",
+                page("blueprints", "Blueprints", FontAwesome.menu("file-lines", "blueprints"),
+                        () -> new DataTablePanel<>(appContext, "blueprints", new BlueprintsTableModel(), "blueprints",
                         "No blueprints yet.\nRun Update > Blueprints to read them from EVE.", () -> Stream.concat(
                                 appContext.blueprintService.getBlueprintRows().stream(),
                                 appContext.corporationService.blueprintRows().stream()).toList())));
@@ -162,20 +175,22 @@ final class MainPages {
 
     private void addPlanets() {
         group(PLANETS_GROUP, "Planets", "earth-europe",
-                page("planetary", "Colonies", "earth-europe", new PlanetaryPanel(appContext)),
-                page(PLANET_PLANNER_PAGE, "Planner", "calculator", planetPlannerPanel),
+                page("planetary", "Colonies", "earth-europe", () -> new PlanetaryPanel(appContext)),
+                page(PLANET_PLANNER_PAGE, "Planner", "calculator", planetPlanner),
                 page("planetSchema", "Schematics", "sitemap",
-                        new PlanetSchemaPanel(appContext, this::planOnPlanets, this::showPriceHistory)));
+                        () -> new PlanetSchemaPanel(appContext, this::planOnPlanets, this::showPriceHistory)));
     }
 
     private void addMining() {
         group(MINING_GROUP, "Mining", "gem",
-                page("oreValues", "What to Mine", "gem", new OreValuesPanel(appContext, this::showPriceHistory)),
-                page("refining", "Refining", "recycle", new RefiningPanel(appContext, this::showPriceHistory)),
-                page(PRICE_HISTORY_PAGE, "Price History", "chart-line", priceHistoryPanel),
+                page("oreValues", "What to Mine", "gem",
+                        () -> new OreValuesPanel(appContext, this::showPriceHistory)),
+                page("refining", "Refining", "recycle",
+                        () -> new RefiningPanel(appContext, this::showPriceHistory)),
+                page(PRICE_HISTORY_PAGE, "Price History", "chart-line", priceHistory),
                 page("compareMarkets", "Compare Markets", "right-left",
-                        new CompareMarketsPanel(appContext, this::showPriceHistory)),
-                page("mining", "Ledger", "book", new MiningPanel(appContext)));
+                        () -> new CompareMarketsPanel(appContext, this::showPriceHistory)),
+                page("mining", "Ledger", "book", () -> new MiningPanel(appContext)));
     }
 
     private void rebuildTabs() {
@@ -190,7 +205,7 @@ final class MainPages {
         }
         tabs.setTabs(shown);
         if (hidden.contains(MAP_PAGE)) {
-            starMapPanel.closeOverlay();
+            map.ifMade(StarMapPanel::closeOverlay);
         }
     }
 
@@ -231,33 +246,33 @@ final class MainPages {
 
     private void showStandings(StandingTarget target) {
         open(STANDINGS_GROUP, STANDINGS_PAGE);
-        standingsPanel.reveal(target);
+        standings.page().reveal(target);
     }
 
     private void showInCalculator(BuildRankingService.Ranked ranked) {
         open(INDUSTRY_GROUP, CALCULATOR_PAGE);
-        industryPanel.open(ranked.choice().blueprintId(), ranked.source() == BuildRankingService.Source.INVENTED,
-                ranked.me(), ranked.te());
+        calculator.page().open(ranked.choice().blueprintId(),
+                ranked.source() == BuildRankingService.Source.INVENTED, ranked.me(), ranked.te());
     }
 
     private void planOnPlanets(int typeId) {
         open(PLANETS_GROUP, PLANET_PLANNER_PAGE);
-        planetPlannerPanel.plan(typeId);
+        planetPlanner.page().plan(typeId);
     }
 
-    private void showPriceHistory(int typeId) {
+    void showPriceHistory(int typeId) {
         open(MINING_GROUP, PRICE_HISTORY_PAGE);
-        priceHistoryPanel.open(typeId);
+        priceHistory.page().open(typeId);
     }
 
     private void showInAgents(long agentId) {
         open(STANDINGS_GROUP, AGENTS_PAGE);
-        agentsPanel.reveal(agentId);
+        agents.page().reveal(agentId);
     }
 
     private void showOnMap(long agentId) {
         open(MAP_PAGE, MAP_PAGE);
-        starMapPanel.showAgent(agentId);
+        map.page().showAgent(agentId);
     }
 
     private void open(String groupKey, String pageKey) {
@@ -267,13 +282,13 @@ final class MainPages {
             rebuildTabs();
         }
         TabPanel panel = groups.get(groupKey).panel();
-        tabs.select(panel);
         if (panel instanceof SubTabs subTabs) {
             subTabs.pages().stream()
                     .filter(page -> page.key().equals(pageKey))
                     .findFirst()
-                    .ifPresent(subTabs::select);
+                    .ifPresent(panel == tabs.selected() ? subTabs::select : subTabs::choose);
         }
+        tabs.select(panel);
     }
 
     private void group(String key, String label, String icon, SubTabs.Page... pages) {
@@ -290,11 +305,15 @@ final class MainPages {
                 List.of(new SubTabs.Page(key, label, barIcon, panel))));
     }
 
-    private static SubTabs.Page page(String key, String title, String icon, TabPanel panel) {
-        return page(key, title, FontAwesome.menu(icon), panel);
+    private static SubTabs.Page page(String key, String title, String icon, Supplier<TabPanel> maker) {
+        return page(key, title, FontAwesome.menu(icon), maker);
     }
 
-    private static SubTabs.Page page(String key, String title, Icon icon, TabPanel panel) {
-        return new SubTabs.Page(key, title, icon, panel);
+    private static SubTabs.Page page(String key, String title, Icon icon, Supplier<TabPanel> maker) {
+        return new SubTabs.Page(key, title, icon, new LazyPage<>(maker));
+    }
+
+    private static SubTabs.Page page(String key, String title, String icon, LazyPage<?> page) {
+        return new SubTabs.Page(key, title, FontAwesome.menu(icon), page);
     }
 }

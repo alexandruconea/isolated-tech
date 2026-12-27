@@ -51,7 +51,7 @@ final class AbyssVoicePanel extends JPanel {
                 volumeSample.restart();
             }
         });
-        updateLogWatch();
+        updateAggroLabel();
     }
 
     void reload() {
@@ -77,15 +77,14 @@ final class AbyssVoicePanel extends JPanel {
 
     private void aggroToggled() {
         appContext.settingsDao.set(SettingsDao.ABYSS_AGGRO_VOICE, String.valueOf(aggroCheck.isSelected()));
-        updateLogWatch();
+        appContext.alertService.apply();
+        updateAggroLabel();
     }
 
-    private void updateLogWatch() {
-        boolean wanted = aggroCheck.isSelected();
-        boolean folderFound = appContext.killService.hasGameLogDirectory();
-        appContext.aggroWatchService.want("aggro voice", wanted && folderFound);
+    private void updateAggroLabel() {
         aggroLabel.setText(!aggroCheck.isSelected() ? "Off"
-                : !folderFound ? "EVE's Gamelogs folder wasn't found - set it in Options > Settings"
+                : !appContext.killService.hasGameLogDirectory()
+                ? "EVE's Gamelogs folder wasn't found - set it in Options > Settings"
                 : !appContext.voiceService.isAvailable() ? "No speech program found - install speech-dispatcher "
                 + "or espeak-ng"
                 : "Listening for NPCs shooting at your characters");
@@ -93,7 +92,6 @@ final class AbyssVoicePanel extends JPanel {
 
     private void showAggro(AggroWatchService.Alert alert) {
         if (aggroCheck.isSelected()) {
-            appContext.voiceService.say("Aggro on " + alert.characterName());
             aggroLabel.setText("Last: " + alert.characterName() + ", from " + alert.attacker() + " at "
                     + AGGRO_TIME.format(alert.at()));
         }

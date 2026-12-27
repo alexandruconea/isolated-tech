@@ -31,11 +31,6 @@ class SubTabsTest {
         void onShown() {
             shown.add(name);
         }
-
-        @Override
-        void onOpenedAtStart() {
-            shown.add(name + " at start");
-        }
     }
 
     @BeforeEach
@@ -71,7 +66,7 @@ class SubTabsTest {
     }
 
     @Test
-    void thePageTheAppOpensOnIsToldSo() {
+    void thePageTheAppOpensOnIsShownOnce() {
         SubTabs wallet = wallet();
         wallet.select(wallet.pages().get(1));
         shown.clear();
@@ -83,15 +78,15 @@ class SubTabsTest {
         MainTabs.Tab second = new MainTabs.Tab("Skills", Icons.CHART, skills);
 
         tabs.setTabs(List.of(first, second));
-        assertEquals(List.of("transactions at start"), shown);
+        assertEquals(List.of("transactions"), shown);
 
         tabs.setTabs(List.of(second, first));
-        assertEquals(List.of("transactions at start"), shown, "it is still the one you see");
+        assertEquals(List.of("transactions"), shown, "it is still the one you see");
 
         tabs.setTabs(List.of(second));
         tabs.setTabs(List.of(second, first));
         tabs.select(reopened);
-        assertEquals(List.of("transactions at start", "skills", "transactions"), shown);
+        assertEquals(List.of("transactions", "skills", "transactions"), shown);
     }
 
     @Test
