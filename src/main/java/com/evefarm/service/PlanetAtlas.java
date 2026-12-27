@@ -2,13 +2,8 @@ package com.evefarm.service;
 
 import com.evefarm.model.Planet;
 import com.evefarm.model.PlanetType;
+import com.evefarm.util.Bundled;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -25,10 +20,10 @@ public final class PlanetAtlas {
         }
     }
 
-    private static final Map<Long, String> PLANETS = read("/planets/planets.txt").stream()
+    private static final Map<Long, String> PLANETS = Bundled.text("/planets/planets.txt").lines()
             .map(line -> line.split(" ", 2))
             .collect(Collectors.toUnmodifiableMap(parts -> Long.valueOf(parts[0]), parts -> parts[1]));
-    private static final List<Wormhole> WORMHOLES = read("/planets/wormholes.txt").stream()
+    private static final List<Wormhole> WORMHOLES = Bundled.text("/planets/wormholes.txt").lines()
             .map(line -> line.split("\t"))
             .map(parts -> new Wormhole(Long.parseLong(parts[0]), parts[1], parts[2]))
             .toList();
@@ -62,17 +57,6 @@ public final class PlanetAtlas {
                     new Planet(systemId, number, type, Integer.parseInt(planet.substring(1)) * 10)));
         }
         return planets;
-    }
-
-    private static List<String> read(String resource) {
-        try (InputStream in = PlanetAtlas.class.getResourceAsStream(resource)) {
-            if (in == null) {
-                throw new IllegalStateException(resource + " is missing");
-            }
-            return new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).lines().toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Couldn't read the planets of New Eden", e);
-        }
     }
 
     private PlanetAtlas() {

@@ -1,7 +1,7 @@
 package com.evefarm.db;
 
-import java.io.IOException;
-import java.io.InputStream;
+import com.evefarm.util.Bundled;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -115,7 +115,7 @@ public final class MigrationRunner {
 
         for (String resourcePath : MIGRATIONS) {
             int version = parseVersion(resourcePath);
-            String sql = readResource(resourcePath);
+            String sql = Bundled.text("/" + resourcePath);
             String checksum = checksum(sql);
             AppliedMigration applied = findApplied(connection, version);
             if (applied.exists()) {
@@ -319,17 +319,6 @@ public final class MigrationRunner {
             throw new IllegalStateException("Migration filename does not match V<n>__*.sql: " + fileName);
         }
         return Integer.parseInt(matcher.group(1));
-    }
-
-    private static String readResource(String resourcePath) {
-        try (InputStream in = MigrationRunner.class.getClassLoader().getResourceAsStream(resourcePath)) {
-            if (in == null) {
-                throw new IllegalStateException("Missing migration resource: " + resourcePath);
-            }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to read migration resource: " + resourcePath, e);
-        }
     }
 
     private MigrationRunner() {

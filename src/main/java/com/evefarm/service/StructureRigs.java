@@ -2,12 +2,10 @@ package com.evefarm.service;
 
 import com.evefarm.model.StructureRig;
 import com.evefarm.service.IndustryCalculator.Structure;
+import com.evefarm.util.Bundled;
+import com.evefarm.util.Json;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -19,7 +17,9 @@ import java.util.stream.Collectors;
 public final class StructureRigs {
 
     private static final String RESOURCE = "/industry/structure-rigs.json";
-    private static final List<StructureRig> ALL = load();
+    private static final List<StructureRig> ALL = List.copyOf(Json.read(Bundled.text(RESOURCE),
+            new TypeReference<List<StructureRig>>() {
+            }, "the structure rigs"));
     private static final Map<Integer, StructureRig> BY_ID = ALL.stream()
             .collect(Collectors.toUnmodifiableMap(StructureRig::typeId, Function.identity()));
 
@@ -47,18 +47,6 @@ public final class StructureRigs {
 
     public static String format(List<StructureRig> rigs) {
         return rigs.stream().map(rig -> String.valueOf(rig.typeId())).collect(Collectors.joining(","));
-    }
-
-    private static List<StructureRig> load() {
-        try (InputStream in = StructureRigs.class.getResourceAsStream(RESOURCE)) {
-            if (in == null) {
-                throw new IllegalStateException(RESOURCE + " is missing");
-            }
-            return List.copyOf(new ObjectMapper().readValue(in, new TypeReference<List<StructureRig>>() {
-            }));
-        } catch (IOException e) {
-            throw new UncheckedIOException("Couldn't read the structure rigs", e);
-        }
     }
 
     private StructureRigs() {

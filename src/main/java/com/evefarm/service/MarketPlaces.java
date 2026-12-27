@@ -2,12 +2,10 @@ package com.evefarm.service;
 
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.TradeHub;
+import com.evefarm.util.Bundled;
+import com.evefarm.util.Json;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -43,19 +41,12 @@ public final class MarketPlaces {
     }
 
     private static List<MarketPlace> loadRegions() {
-        try (InputStream in = MarketPlaces.class.getResourceAsStream(RESOURCE)) {
-            if (in == null) {
-                throw new IllegalStateException(RESOURCE + " is missing");
-            }
-            Map<Long, String> names = new ObjectMapper().readValue(in, new TypeReference<Map<Long, String>>() {
-            });
-            return names.entrySet().stream()
-                    .map(region -> MarketPlace.region(region.getKey(), region.getValue()))
-                    .sorted(Comparator.comparing(MarketPlace::name))
-                    .toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Couldn't read the list of regions", e);
-        }
+        Map<Long, String> names = Json.read(Bundled.text(RESOURCE), new TypeReference<Map<Long, String>>() {
+        }, "the list of regions");
+        return names.entrySet().stream()
+                .map(region -> MarketPlace.region(region.getKey(), region.getValue()))
+                .sorted(Comparator.comparing(MarketPlace::name))
+                .toList();
     }
 
     private MarketPlaces() {

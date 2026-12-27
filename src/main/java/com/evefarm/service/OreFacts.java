@@ -2,11 +2,9 @@ package com.evefarm.service;
 
 import com.evefarm.model.Ore;
 import com.evefarm.model.OrePlace;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.evefarm.util.Bundled;
+import com.evefarm.util.Json;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,7 +14,8 @@ import java.util.stream.Collectors;
 public final class OreFacts {
 
     private static final String RESOURCE = "/mining/ores.json";
-    private static final Contents CONTENTS = load();
+    private static final Contents CONTENTS = Json.read(Bundled.text(RESOURCE), Contents.class,
+            "what is known about the ores");
     private static final Map<Integer, Family> FAMILIES = CONTENTS.families().stream()
             .collect(Collectors.toUnmodifiableMap(Family::groupId, Function.identity()));
     private static final Map<Integer, Type> TYPES = CONTENTS.types().stream()
@@ -69,17 +68,6 @@ public final class OreFacts {
 
     public static boolean isLeftOut(int typeId) {
         return CONTENTS.leftOut().contains(typeId);
-    }
-
-    private static Contents load() {
-        try (InputStream in = OreFacts.class.getResourceAsStream(RESOURCE)) {
-            if (in == null) {
-                throw new IllegalStateException(RESOURCE + " is missing");
-            }
-            return new ObjectMapper().readValue(in, Contents.class);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Couldn't read what is known about the ores", e);
-        }
     }
 
     private OreFacts() {
