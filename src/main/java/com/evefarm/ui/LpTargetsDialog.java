@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.EntityNameCacheService;
+import com.evefarm.service.LpTargetSettings;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.LpTargets;
 import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.ui.column.ColumnDef;
@@ -42,7 +44,9 @@ final class LpTargetsDialog extends JDialog {
                     row -> row.iskPerLp() > 0 ? IskFormatter.formatPlain(row.iskPerLp()) : "None",
                     "The ISK per LP you aim for. None: its offers have no colors and its LP counts for nothing"));
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final LpTargetSettings lpTargetSettings;
+    private final EntityNameCacheService entityNameCacheService;
     private final List<NpcCorporationRow> corporations;
     private final long shownCorporationId;
     private final Runnable onChanged;
@@ -53,10 +57,13 @@ final class LpTargetsDialog extends JDialog {
     private final JButton editButton = new JButton("Edit...", Icons.EDIT);
     private final JButton removeButton = new JButton("Remove", Icons.REMOVE);
 
-    LpTargetsDialog(Window owner, AppContext appContext, List<NpcCorporationRow> corporations,
+    LpTargetsDialog(Window owner, TableServices tableServices, LpTargetSettings lpTargetSettings,
+                    EntityNameCacheService entityNameCacheService, List<NpcCorporationRow> corporations,
                     long shownCorporationId, Runnable onChanged) {
         super(owner, "ISK/LP Targets", ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.lpTargetSettings = lpTargetSettings;
+        this.entityNameCacheService = entityNameCacheService;
         this.corporations = corporations;
         this.shownCorporationId = shownCorporationId;
         this.onChanged = onChanged;
@@ -75,8 +82,8 @@ final class LpTargetsDialog extends JDialog {
     }
 
     private void buildUi() {
-        SortableTables.withWidths(table, model, "lpTargets", appContext.tableColumnStateDao);
-        EveEntityCells.install(table, appContext.itemIconService);
+        SortableTables.withWidths(table, model, "lpTargets", tableServices.columns());
+        EveEntityCells.install(table, tableServices.icons());
         EmptyHint.in(table, "No corporation has a target of its own yet.\nAdd... sets the first one.");
         table.getSelectionModel().addListSelectionListener(e -> updateButtons());
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)), this::edit);
@@ -108,8 +115,8 @@ final class LpTargetsDialog extends JDialog {
     }
 
     private void reload() {
-        LpTargets targets = appContext.lpTargetSettings.targets();
-        Map<Long, String> names = appContext.entityNameCacheService.savedNames(targets.own().keySet());
+        LpTargets targets = lpTargetSettings.targets();
+        Map<Long, String> names = entityNameCacheService.savedNames(targets.own().keySet());
         model.setRows(rows(targets, id -> names.getOrDefault(id, "Corporation #" + id)));
         othersLabel.setText("Every other corporation: " + (targets.byDefault() > 0
                 ? LpTargetText.of(targets.byDefault()) : "no target"));
@@ -129,7 +136,7 @@ final class LpTargetsDialog extends JDialog {
     }
 
     private List<NpcCorporationRow> withoutTarget() {
-        LpTargets targets = appContext.lpTargetSettings.targets();
+        LpTargets targets = lpTargetSettings.targets();
         return corporations.stream()
                 .filter(corporation -> !targets.own().containsKey(corporation.corporationId()))
                 .toList();
@@ -150,18 +157,18 @@ final class LpTargetsDialog extends JDialog {
 
     private void add() {
         LpTargetDialog.forNewOne(this, withoutTarget(), shownCorporationId,
-                appContext.lpTargetSettings.targets().byDefault(),
+                lpTargetSettings.targets().byDefault(),
                 (corporation, target) -> set(corporation.corporationId(), target)).setVisible(true);
     }
 
     private void edit(Row row) {
-        LpTargetDialog.forCorporation(this, appContext.itemIconService,
+        LpTargetDialog.forCorporation(this, tableServices.icons(),
                 new NpcCorporationRow(row.corporationId(), row.corporationName()), row.iskPerLp(), null,
                 target -> set(row.corporationId(), target)).setVisible(true);
     }
 
     private void set(long corporationId, double iskPerLp) {
-        appContext.lpTargetSettings.set(corporationId, iskPerLp);
+        lpTargetSettings.set(corporationId, iskPerLp);
         changed();
         select(corporationId);
     }
@@ -169,14 +176,14 @@ final class LpTargetsDialog extends JDialog {
     private void remove() {
         List<Row> chosen = Arrays.stream(table.getSelectedRows()).mapToObj(row -> model.shownAt(table, row)).toList();
         if (!chosen.isEmpty()) {
-            chosen.forEach(row -> appContext.lpTargetSettings.remove(row.corporationId()));
+            chosen.forEach(row -> lpTargetSettings.remove(row.corporationId()));
             changed();
         }
     }
 
     private void changeOthers() {
-        LpTargetDialog.forTheOthers(this, appContext.lpTargetSettings.targets().byDefault(), target -> {
-            appContext.lpTargetSettings.setDefault(target);
+        LpTargetDialog.forTheOthers(this, lpTargetSettings.targets().byDefault(), target -> {
+            lpTargetSettings.setDefault(target);
             changed();
         }).setVisible(true);
     }

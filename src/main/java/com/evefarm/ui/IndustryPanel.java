@@ -83,7 +83,8 @@ public final class IndustryPanel extends TabPanel {
         characterCombo = new CharacterCombo(appContext.characterService);
         facility = new IndustryFacilityForm(appContext.settingsDao, appContext.industryCatalogService,
                 this::changed);
-        production = new IndustryProductionTabs(appContext, this::changed, this::showOption, this::hint);
+        production = new IndustryProductionTabs(appContext.tableServices, appContext.settingsDao,
+                appContext.tradeHubService, this::changed, this::showOption, this::hint);
         buildUi();
         postInit();
     }

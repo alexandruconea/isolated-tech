@@ -66,7 +66,8 @@ final class OreValuesPanel extends TabPanel {
         super(new BorderLayout());
         this.appContext = appContext;
         this.settings = appContext.settingsDao;
-        this.bar = new OreTermsBar(appContext, this::load, this::changed, this::refiningChanged);
+        this.bar = new OreTermsBar(appContext.settingsDao, appContext.characterService, appContext.refiningService,
+                this::load, this::changed, this::refiningChanged);
         this.market = OreMarket.ofOres(appContext, this::show, text -> {
             oreStatus = text;
             showStatus();
@@ -80,7 +81,7 @@ final class OreValuesPanel extends TabPanel {
         }
         readChoices();
         for (OreKind kind : OreKind.values()) {
-            OreValuesTab page = new OreValuesTab(appContext, kind, () -> lines(kind), openHistory);
+            OreValuesTab page = new OreValuesTab(appContext.tableServices, kind, () -> lines(kind), openHistory);
             pages.add(page);
             tabs.addTab(title(kind), null, page, toolTip(kind));
         }

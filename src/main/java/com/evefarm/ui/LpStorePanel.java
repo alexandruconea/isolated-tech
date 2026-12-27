@@ -114,7 +114,8 @@ public final class LpStorePanel extends TabPanel {
         setTargetButton.addActionListener(e -> setTarget());
         allTargetsButton.setIcon(FontAwesome.menu("layer-group"));
         allTargetsButton.setToolTipText("Every corporation that has its own target, to add, change or remove them");
-        allTargetsButton.addActionListener(e -> new LpTargetsDialog(SwingUtilities.getWindowAncestor(this), appContext,
+        allTargetsButton.addActionListener(e -> new LpTargetsDialog(SwingUtilities.getWindowAncestor(this),
+                appContext.tableServices, appContext.lpTargetSettings, appContext.entityNameCacheService,
                 allCorporations, selectedCorporationId, this::showTarget).setVisible(true));
         recordButton.setIcon(Icons.PACKAGE);
         recordButton.setEnabled(false);
@@ -124,7 +125,7 @@ public final class LpStorePanel extends TabPanel {
         table.getSelectionModel().addListSelectionListener(e -> recordButton.setEnabled(table.getSelectedRow() >= 0));
         historyButton.setIcon(Icons.CHART);
         historyButton.addActionListener(e -> LoyaltyPointHistoryDialog.open(
-                SwingUtilities.getWindowAncestor(this), appContext));
+                SwingUtilities.getWindowAncestor(this), appContext.tableServices, appContext.loyaltyPointService));
 
         showTarget();
         reloadCharacters(true);
@@ -426,7 +427,8 @@ public final class LpStorePanel extends TabPanel {
                 + "orders in Jita 4-4");
         severalTimes.setEnabled(selectedRows.size() == 1);
         severalTimes.addActionListener(e -> LpSeveralTimesDialog.open(SwingUtilities.getWindowAncestor(this),
-                appContext, selectedRows.getFirst(), sellingFees, yourLp,
+                appContext.tableServices, appContext.lpOfferDepthService, appContext.typeNameCacheService,
+                selectedRows.getFirst(), sellingFees, yourLp,
                 selectedRows.getFirst().usesPriceOfAny(averagePricedTypeIds)));
         menu.addSeparator();
         menu.add(severalTimes);

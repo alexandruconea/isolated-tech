@@ -57,15 +57,16 @@ final class PlanetPlannerPanel extends TabPanel implements Planning {
         this.setup = service.setup();
         SettingsDao settings = appContext.settingsDao;
         priceTerms = new PriceTerms(settings, PRICE_KEYS, this::load, this::analyse);
-        market = new PlanetMarket(appContext, this::show, status::setText);
+        market = new PlanetMarket(appContext.marketPriceService, appContext.planetPlanService,
+                appContext.sellingFeesService, this::show, status::setText);
         placeField = new PlanetPlaceField(service.places(), (place, jumps) -> change(now -> now.in(place, jumps)),
                 this::browse);
         productField = new PlanetProductField(appContext.itemIconService,
                 (typeId, perDay) -> change(now -> now.making(typeId, perDay)));
-        workFields = new PlanetWorkFields(appContext, this);
-        productsTab = new PlanetProductsTab(appContext, this::plan);
-        planTab = new PlanetPlanTab(appContext, this);
-        placeTab = new PlanetPlaceTab(appContext, this);
+        workFields = new PlanetWorkFields(appContext.tableServices, appContext.planetPlanService, this);
+        productsTab = new PlanetProductsTab(appContext.tableServices, appContext.settingsDao, this::plan);
+        planTab = new PlanetPlanTab(appContext.tableServices, appContext.settingsDao, this);
+        placeTab = new PlanetPlaceTab(appContext.tableServices, appContext.settingsDao, this);
         tabs.addTab("What you can make", null, productsTab, "Everything your characters can make there, and what it "
                 + "brings");
         tabs.addTab("The plan", null, planTab, "Which character builds what on which planet, for the product you "
@@ -212,7 +213,8 @@ final class PlanetPlannerPanel extends TabPanel implements Planning {
 
     private void browse() {
         if (!loaded.isEmpty()) {
-            new ConstellationsDialog(SwingUtilities.getWindowAncestor(this), appContext, loaded.situation(), setup,
+            new ConstellationsDialog(SwingUtilities.getWindowAncestor(this), appContext.tableServices,
+                    appContext.settingsDao, appContext.planetPlanService, loaded.situation(), setup,
                     loaded.selling(priceTerms.terms()), place -> change(now -> now.in(place, 0))).setVisible(true);
         }
     }

@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.util.Text;
 
@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 final class DataTablePanelSupport<R> {
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
     private final String panelKey;
     private final ColumnTableModel<R> tableModel;
     private final JTable table;
@@ -29,10 +29,10 @@ final class DataTablePanelSupport<R> {
     };
     private String emptyText = "";
 
-    DataTablePanelSupport(AppContext appContext, String panelKey, ColumnTableModel<R> tableModel, JTable table,
-                           JPanel filterBarContainer, JLabel countLabel, String countNoun,
-                           Supplier<List<R>> rowsSupplier) {
-        this.appContext = appContext;
+    DataTablePanelSupport(TableServices tableServices, String panelKey, ColumnTableModel<R> tableModel, JTable table,
+                          JPanel filterBarContainer, JLabel countLabel, String countNoun,
+                          Supplier<List<R>> rowsSupplier) {
+        this.tableServices = tableServices;
         this.panelKey = panelKey;
         this.tableModel = tableModel;
         this.table = table;
@@ -44,7 +44,7 @@ final class DataTablePanelSupport<R> {
     }
 
     void init() {
-        filteredTable = new FilteredTable<>(appContext, panelKey, tableModel, table, filterBarContainer,
+        filteredTable = new FilteredTable<>(tableServices, panelKey, tableModel, table, filterBarContainer,
                 () -> onRowsShown.run());
         filteredTable.setEmptyText(emptyText);
         reload();

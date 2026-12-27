@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.LpTargetSettings;
+import com.evefarm.service.LoyaltyPointService;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.LoyaltyPointCheck;
 import com.evefarm.model.LpGain;
 import com.evefarm.model.LpTargets;
@@ -49,7 +51,9 @@ public final class LpProductionPanel extends TabPanel {
                           LpTargets targets) {
     }
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final LoyaltyPointService loyaltyPointService;
+    private final LpTargetSettings lpTargetSettings;
     private final ZoneId zone = ZoneId.systemDefault();
     private final JComboBox<String> characterCombo = new JComboBox<>();
     private final JComboBox<String> corporationCombo = new JComboBox<>();
@@ -67,11 +71,14 @@ public final class LpProductionPanel extends TabPanel {
     private LocalDate selected;
     private boolean updatingFilters;
 
-    public LpProductionPanel(AppContext appContext) {
+    public LpProductionPanel(TableServices tableServices, LoyaltyPointService loyaltyPointService,
+                             LpTargetSettings lpTargetSettings) {
         super(new BorderLayout());
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.loyaltyPointService = loyaltyPointService;
+        this.lpTargetSettings = lpTargetSettings;
         buildUi();
-        appContext.loyaltyPointService.addChangeListener(() -> SwingUtilities.invokeLater(() -> {
+        loyaltyPointService.addChangeListener(() -> SwingUtilities.invokeLater(() -> {
             if (isShowing()) {
                 onShown();
             }
@@ -84,9 +91,9 @@ public final class LpProductionPanel extends TabPanel {
     }
 
     public void onShown() {
-        BackgroundLoader.load(generation, () -> new Loaded(appContext.loyaltyPointService.gains(),
-                        appContext.loyaltyPointService.firstRecorded(), appContext.loyaltyPointService.checks(),
-                        appContext.lpTargetSettings.targets()),
+        BackgroundLoader.load(generation, () -> new Loaded(loyaltyPointService.gains(),
+                        loyaltyPointService.firstRecorded(), loyaltyPointService.checks(),
+                        lpTargetSettings.targets()),
                 this::apply, "the LP earned per day",
                 failure -> summaryLabel.setText("Couldn't load the LP history - see the log."));
     }
@@ -124,8 +131,8 @@ public final class LpProductionPanel extends TabPanel {
                 + "and counts it at the time EVE's data is from");
         overview.add(summaryLines, BorderLayout.CENTER);
 
-        SortableTables.withColumnChooser(gainsTable, gainsModel, "lpGains", appContext.tableColumnStateDao);
-        EveEntityCells.install(gainsTable, appContext.itemIconService);
+        SortableTables.withColumnChooser(gainsTable, gainsModel, "lpGains", tableServices.columns());
+        EveEntityCells.install(gainsTable, tableServices.icons());
         JPanel dayPanel = new JPanel(new BorderLayout(0, 4));
         dayPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
         dayPanel.add(dayLabel, BorderLayout.NORTH);

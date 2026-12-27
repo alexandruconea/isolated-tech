@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.RefiningService;
+import com.evefarm.service.CharacterService;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.service.Refining;
@@ -26,10 +27,11 @@ final class OreTermsBar extends JPanel {
     private final JPanel second = new JPanel(new WrapFlowLayout(0, 4));
     private final JLabel status = new ClippedLabel();
 
-    OreTermsBar(AppContext appContext, PriceTerms.Loading loading, Runnable onChanged, Runnable onRefining) {
+    OreTermsBar(SettingsDao settingsDao, CharacterService characterService, RefiningService refiningService,
+                PriceTerms.Loading loading, Runnable onChanged, Runnable onRefining) {
         super(new BorderLayout());
-        priceTerms = new PriceTerms(appContext.settingsDao, KEYS, loading, onChanged);
-        refiningButton = new RefiningSetupButton(appContext, onRefining);
+        priceTerms = new PriceTerms(settingsDao, KEYS, loading, onChanged);
+        refiningButton = new RefiningSetupButton(characterService, refiningService, onRefining);
         refiningPart = part("Refining", refiningButton);
         first.add(part("Market", priceTerms.market()));
         first.add(part("Price", priceTerms.price()));

@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.RefiningService;
+import com.evefarm.service.CharacterService;
 import com.evefarm.model.OreKind;
 import com.evefarm.model.RefiningSetup;
 import com.evefarm.service.Refining;
@@ -10,18 +11,19 @@ import javax.swing.SwingUtilities;
 
 final class RefiningSetupButton extends JButton {
 
-    private final transient AppContext appContext;
+    private final transient CharacterService characterService;
 
-    RefiningSetupButton(AppContext appContext, Runnable onChanged) {
+    RefiningSetupButton(CharacterService characterService, RefiningService refiningService, Runnable onChanged) {
         super(" ", Icons.EDIT);
-        this.appContext = appContext;
+        this.characterService = characterService;
         setToolTipText("Set your refining yield: one for everything, or worked out from a character's skills, the "
                 + "structure, its rigs and the implant");
-        addActionListener(e -> new RefiningSetupDialog(SwingUtilities.getWindowAncestor(this), appContext, () -> {
-            show(appContext.refiningService.refining());
+        addActionListener(e -> new RefiningSetupDialog(SwingUtilities.getWindowAncestor(this), characterService,
+                refiningService, () -> {
+            show(refiningService.refining());
             onChanged.run();
         }).setVisible(true));
-        show(new Refining(appContext.refiningService.setup(), skill -> 5));
+        show(new Refining(refiningService.setup(), skill -> 5));
     }
 
     void show(Refining refining) {
@@ -29,7 +31,7 @@ final class RefiningSetupButton extends JButton {
     }
 
     private String nameOf(Long characterId) {
-        return characterId == null ? null : appContext.characterService.listCharacters().stream()
+        return characterId == null ? null : characterService.listCharacters().stream()
                 .filter(character -> character.characterId() == characterId)
                 .map(character -> character.characterName()).findFirst().orElse(null);
     }

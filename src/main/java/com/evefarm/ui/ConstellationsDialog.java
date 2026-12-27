@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.OrePlace.Space;
 import com.evefarm.model.PlanetPlanSetup;
@@ -67,11 +67,12 @@ final class ConstellationsDialog extends JDialog {
     private volatile String from;
     private volatile Space space;
 
-    ConstellationsDialog(Window owner, AppContext appContext, Situation situation, PlanetPlanSetup setup,
+    ConstellationsDialog(Window owner, TableServices tableServices, SettingsDao settings,
+                         PlanetPlanService planetPlanService, Situation situation, PlanetPlanSetup setup,
                          Selling selling, Consumer<Place> onChosen) {
         super(owner, "Constellations", ModalityType.APPLICATION_MODAL);
-        this.settings = appContext.settingsDao;
-        this.service = appContext.planetPlanService;
+        this.settings = settings;
+        this.service = planetPlanService;
         this.places = service.places();
         this.chains = situation.chains();
         this.productId = setup.productId();
@@ -85,7 +86,7 @@ final class ConstellationsDialog extends JDialog {
         JLabel countLabel = new JLabel(" ");
         JPanel list = new JPanel();
         FilteredTable.layOut(list, filterBarContainer, new JScrollPane(table), countLabel);
-        support = new DataTablePanelSupport<>(appContext, productId == null ? "constellations"
+        support = new DataTablePanelSupport<>(tableServices, productId == null ? "constellations"
                 : "constellationsFor", model, table, filterBarContainer, countLabel, "constellations", this::rows);
         support.setEmptyText("The map of New Eden couldn't be read from EVE's data - see the log.");
         support.init();

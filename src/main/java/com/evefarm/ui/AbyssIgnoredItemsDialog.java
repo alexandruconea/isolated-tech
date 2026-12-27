@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.service.AbyssRunService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
@@ -29,12 +28,12 @@ final class AbyssIgnoredItemsDialog extends JDialog {
     private final JList<Item> list;
     private final JButton stopButton = new JButton("Stop Ignoring", Icons.REMOVE);
 
-    private AbyssIgnoredItemsDialog(Window owner, AppContext appContext, Map<Integer, String> items,
-                                    Runnable onChanged) {
+    private AbyssIgnoredItemsDialog(Window owner, AbyssRunService abyssRunService, ItemIconService itemIconService,
+                                    Map<Integer, String> items, Runnable onChanged) {
         super(owner, TITLE, ModalityType.APPLICATION_MODAL);
-        this.runs = appContext.abyssRunService;
+        this.runs = abyssRunService;
         this.onChanged = onChanged;
-        list = TileList.of(model, item -> new TileList.Look(appContext.itemIconService.liveImage(
+        list = TileList.of(model, item -> new TileList.Look(itemIconService.liveImage(
                 EveImage.item(item.typeId()), ItemIconService.RENDER_SIZE), item.name()));
         items.forEach((typeId, name) -> model.addElement(new Item(typeId, name)));
         buildUi();
@@ -42,10 +41,11 @@ final class AbyssIgnoredItemsDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
-    static void open(Window owner, AppContext appContext, Runnable onChanged) {
-        BackgroundLoader.loadToOpen(owner, TITLE, appContext.abyssRunService::ignoredItems,
-                items -> new AbyssIgnoredItemsDialog(owner, appContext, items, onChanged).setVisible(true),
-                "the items ignored as loot");
+    static void open(Window owner, AbyssRunService abyssRunService, ItemIconService itemIconService,
+                     Runnable onChanged) {
+        BackgroundLoader.loadToOpen(owner, TITLE, abyssRunService::ignoredItems,
+                items -> new AbyssIgnoredItemsDialog(owner, abyssRunService, itemIconService, items, onChanged)
+                        .setVisible(true), "the items ignored as loot");
     }
 
     private void buildUi() {

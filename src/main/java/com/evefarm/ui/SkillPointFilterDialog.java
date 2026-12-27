@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.CharacterService;
+import com.evefarm.service.TrackerHistoryService;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.SkillPointFilter;
 import com.evefarm.service.ItemIconService;
@@ -31,36 +32,42 @@ public final class SkillPointFilterDialog extends JDialog {
     private static final String TITLE = "Skill Point Filters";
     private static final int SCROLL_BAR_ROOM = 24;
 
-    private final AppContext appContext;
+    private final TrackerHistoryService trackerHistoryService;
+    private final CharacterService characterService;
+    private final ItemIconService itemIconService;
     private final Map<Long, JCheckBox> enabledBoxes = new LinkedHashMap<>();
     private final Map<Long, JSpinner> minimumSpinners = new LinkedHashMap<>();
 
-    static void open(Window owner, AppContext appContext) {
-        BackgroundLoader.loadToOpen(owner, TITLE, appContext.trackerHistoryService::skillPointFilters,
-                filters -> new SkillPointFilterDialog(owner, appContext, filters).setVisible(true),
-                "the skill point filters");
+    static void open(Window owner, TrackerHistoryService trackerHistoryService, CharacterService characterService,
+                     ItemIconService itemIconService) {
+        BackgroundLoader.loadToOpen(owner, TITLE, trackerHistoryService::skillPointFilters,
+                filters -> new SkillPointFilterDialog(owner, trackerHistoryService, characterService,
+                        itemIconService, filters).setVisible(true), "the skill point filters");
     }
 
-    SkillPointFilterDialog(Window owner, AppContext appContext, Map<Long, SkillPointFilter> filters) {
+    SkillPointFilterDialog(Window owner, TrackerHistoryService trackerHistoryService, CharacterService characterService,
+                           ItemIconService itemIconService, Map<Long, SkillPointFilter> filters) {
         super(owner, TITLE, ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.trackerHistoryService = trackerHistoryService;
+        this.characterService = characterService;
+        this.itemIconService = itemIconService;
         buildUi(filters);
         pack();
         setLocationRelativeTo(owner);
     }
 
     private void buildUi(Map<Long, SkillPointFilter> filters) {
-        Long mainCharacterId = appContext.characterService.mainCharacterId().orElse(null);
+        Long mainCharacterId = characterService.mainCharacterId().orElse(null);
         JPanel rows = new JPanel(new GridBagLayout());
         JLabel extraHeader = UiColors.mutedLabel("Extra SP kept");
         extraHeader.setToolTipText("Skill points above 5,000,000 that you never want to extract");
         addRow(rows, 0, UiColors.mutedLabel("Character"), UiColors.mutedLabel("Tracked"), extraHeader);
 
-        for (EveCharacter character : appContext.characterService.listCharactersMainFirst()) {
+        for (EveCharacter character : characterService.listCharactersMainFirst()) {
             long characterId = character.characterId();
             SkillPointFilter filter = filters.getOrDefault(characterId, SkillPointFilter.AT_FIRST);
             JLabel name = new JLabel(character.characterName(), MainCharacterMarks.portrait(
-                    appContext.itemIconService, mainCharacterId, characterId, ItemIconService.RENDER_SIZE),
+                    itemIconService, mainCharacterId, characterId, ItemIconService.RENDER_SIZE),
                     SwingConstants.LEADING);
             name.setIconTextGap(8);
             name.putClientProperty("html.disable", Boolean.TRUE);
@@ -98,6 +105,6 @@ public final class SkillPointFilterDialog extends JDialog {
         enabledBoxes.forEach((characterId, enabledBox) -> filters.put(characterId, new SkillPointFilter(
                 enabledBox.isSelected(), ((Number) minimumSpinners.get(characterId).getValue()).longValue())));
         BackgroundSaver.save(this, TITLE, "save the filters",
-                () -> appContext.trackerHistoryService.saveSkillPointFilters(filters), this::dispose);
+                () -> trackerHistoryService.saveSkillPointFilters(filters), this::dispose);
     }
 }

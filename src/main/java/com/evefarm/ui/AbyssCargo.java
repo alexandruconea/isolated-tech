@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AbyssalCargo;
 import com.evefarm.model.AbyssalRun;
@@ -58,10 +57,11 @@ final class AbyssCargo {
     private Instant beforeCopiedAt;
     private String note;
 
-    AbyssCargo(AppContext appContext, BiConsumer<String, String> notifier, Component near, Page page) {
-        lootService = appContext.abyssLootService;
-        runService = appContext.abyssRunService;
-        settingsDao = appContext.settingsDao;
+    AbyssCargo(AbyssLootService lootService, AbyssRunService runService, SettingsDao settingsDao,
+               BiConsumer<String, String> notifier, Component near, Page page) {
+        this.lootService = lootService;
+        this.runService = runService;
+        this.settingsDao = settingsDao;
         this.notifier = notifier;
         this.near = near;
         this.page = page;

@@ -12,8 +12,12 @@ public final class NpcKillsPanel extends SubTabs {
     private final LazyPage<KillsPanel> kills;
 
     public NpcKillsPanel(AppContext appContext) {
-        this(appContext.settingsDao, new LazyPage<>(() -> new OfficersPanel(appContext)),
-                new LazyPage<>(() -> new SpawnsPanel(appContext)), new LazyPage<>(() -> new KillsPanel(appContext)));
+        this(appContext.settingsDao,
+                new LazyPage<>(() -> new OfficersPanel(appContext.tableServices, appContext.officerService,
+                        appContext.killService)),
+                new LazyPage<>(() -> new SpawnsPanel(appContext.tableServices, appContext.officerService)),
+                new LazyPage<>(() -> new KillsPanel(appContext.tableServices, appContext.characterService,
+                        appContext.killService, appContext.killsReportService)));
         appContext.killService.addLogChangeListener(() -> SwingUtilities.invokeLater(this::refreshAfterScan));
     }
 

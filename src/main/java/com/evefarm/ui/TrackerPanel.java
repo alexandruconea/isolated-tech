@@ -116,7 +116,8 @@ public final class TrackerPanel extends TabPanel {
         showButton.addActionListener(e -> reloadChart());
         JButton skillPointFiltersButton = new JButton("Skill Point Filters...", Icons.TARGET);
         skillPointFiltersButton.addActionListener(e ->
-                SkillPointFilterDialog.open(SwingUtilities.getWindowAncestor(this), appContext));
+                SkillPointFilterDialog.open(SwingUtilities.getWindowAncestor(this), appContext.trackerHistoryService,
+                        appContext.characterService, appContext.itemIconService));
         JButton manageSnapshotsButton = new JButton("Manage Snapshots...", Icons.ARCHIVE);
         manageSnapshotsButton.addActionListener(e -> openSnapshotManager());
 
@@ -401,7 +402,9 @@ public final class TrackerPanel extends TabPanel {
 
     private void openSnapshotManager() {
         BackgroundLoader.loadToOpen(this, "Manage Snapshots", chosenSnapshots(),
-                snapshots -> new SnapshotManagerDialog(SwingUtilities.getWindowAncestor(this), appContext, snapshots,
-                        this::reloadChart).setVisible(true), "the snapshots");
+                snapshots -> new SnapshotManagerDialog(SwingUtilities.getWindowAncestor(this),
+                        appContext.tableServices, appContext.characterService, appContext.corporationService,
+                        appContext.trackerHistoryService, snapshots, this::reloadChart).setVisible(true),
+                "the snapshots");
     }
 }

@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.CorporationService;
+import com.evefarm.service.MarketOrderService;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketOrderRow;
 import com.evefarm.util.IskFormatter;
@@ -18,24 +20,31 @@ public final class MarketOrdersPanel extends TabPanel {
 
     private static final String PANEL_KEY = "marketOrders";
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final SettingsDao settingsDao;
+    private final MarketOrderService marketOrderService;
+    private final CorporationService corporationService;
     private final MarketOrdersTableModel tableModel = new MarketOrdersTableModel();
     private final AtomicInteger loadGeneration = new AtomicInteger();
     private FilteredTable<MarketOrderRow> filteredTable;
 
-    public MarketOrdersPanel(AppContext appContext) {
+    public MarketOrdersPanel(TableServices tableServices, SettingsDao settingsDao,
+                             MarketOrderService marketOrderService, CorporationService corporationService) {
         initComponents();
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.settingsDao = settingsDao;
+        this.marketOrderService = marketOrderService;
+        this.corporationService = corporationService;
         postInit();
     }
 
     private void postInit() {
-        filteredTable = new FilteredTable<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer);
+        filteredTable = new FilteredTable<>(tableServices, PANEL_KEY, tableModel, table, filterBarContainer);
 
         showClosedCheckBox.setSelected(Boolean.parseBoolean(
-                appContext.settingsDao.getOrDefault(SettingsDao.MARKET_ORDERS_SHOW_CLOSED, "false")));
+                settingsDao.getOrDefault(SettingsDao.MARKET_ORDERS_SHOW_CLOSED, "false")));
         showClosedCheckBox.addActionListener(e -> {
-            appContext.settingsDao.set(SettingsDao.MARKET_ORDERS_SHOW_CLOSED,
+            settingsDao.set(SettingsDao.MARKET_ORDERS_SHOW_CLOSED,
                     String.valueOf(showClosedCheckBox.isSelected()));
             loadRowsFromDatabase();
         });
@@ -58,8 +67,8 @@ public final class MarketOrdersPanel extends TabPanel {
         filteredTable.setEmptyText(includeClosed ? "No market orders yet.\nRun Update > Market Orders to read them "
                 + "from EVE." : "No open market orders.\nRun Update > Market Orders to read them from EVE, or tick "
                 + "Show closed orders to see the old ones.");
-        BackgroundLoader.load(loadGeneration, () -> appContext.marketOrderService.getOrderRows(includeClosed,
-                        appContext.corporationService.orderRows(includeClosed)),
+        BackgroundLoader.load(loadGeneration, () -> marketOrderService.getOrderRows(includeClosed,
+                        corporationService.orderRows(includeClosed)),
                 this::applyRows, "market orders",
                 failure -> orderCountLabel.setText("Couldn't load market orders - see the log"));
     }

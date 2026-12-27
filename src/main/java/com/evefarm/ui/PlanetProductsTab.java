@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.PlanetChains;
 import com.evefarm.service.PlanetOption;
@@ -31,9 +31,8 @@ final class PlanetProductsTab extends JPanel {
     private transient volatile List<Row> rows = List.of();
     private volatile boolean onlyHere;
 
-    PlanetProductsTab(AppContext appContext, IntConsumer choose) {
+    PlanetProductsTab(TableServices tableServices, SettingsDao settings, IntConsumer choose) {
         super(new BorderLayout());
-        SettingsDao settings = appContext.settingsDao;
         onlyHere = !"false".equals(settings.getOrDefault(SettingsDao.PLANET_ONLY_HERE, ""));
         onlyHereBox.setSelected(onlyHere);
         onlyHereBox.setToolTipText("Leave out the products that need a raw resource none of these planets has");
@@ -42,7 +41,7 @@ final class PlanetProductsTab extends JPanel {
         JLabel countLabel = new JLabel(" ");
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
-        support = new DataTablePanelSupport<>(appContext, "planetProducts", model, table, filterBarContainer,
+        support = new DataTablePanelSupport<>(tableServices, "planetProducts", model, table, filterBarContainer,
                 countLabel, "products", () -> rows.stream().filter(row -> !onlyHere || row.option().isAllHere())
                 .toList());
         support.init();

@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.auth.OAuthConfig;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
@@ -91,9 +90,9 @@ public final class PlanetaryPanel extends TabPanel {
     private final Timer settle = new Timer(SETTLE_MILLIS, e -> showColonies());
     private Loaded loaded;
 
-    public PlanetaryPanel(AppContext appContext) {
-        this(appContext.planetaryService, appContext.characterService, appContext.settingsDao,
-                appContext.itemIconService, Clock.systemUTC());
+    public PlanetaryPanel(PlanetaryService planetaryService, CharacterService characterService, SettingsDao settingsDao,
+                          ItemIconService itemIconService) {
+        this(planetaryService, characterService, settingsDao, itemIconService, Clock.systemUTC());
     }
 
     PlanetaryPanel(PlanetaryService planetaryService, CharacterService characterService, SettingsDao settingsDao,

@@ -56,7 +56,8 @@ class AgentsPanelTest {
         new AgentDao(database).replaceAll(LongStream.rangeClosed(3_000_000L, LAST)
                 .mapToObj(AgentsPanelTest::agent).toList());
         SwingUtilities.invokeAndWait(() -> {
-            page = new AgentsPanel(context, agent -> {
+            page = new AgentsPanel(context.tableServices, context.agentService, context.agentImportService,
+                    context.settingsDao, agent -> {
             });
             table = all(page, JTable.class).getFirst();
         });
@@ -144,7 +145,8 @@ class AgentsPanelTest {
         String advice = " - click Refresh Agent Data once to add the zKillboard links.";
 
         try (BusyDatabase ignored = new BusyDatabase(database)) {
-            page = inTheWindow(() -> new AgentsPanel(context, agent -> {
+            page = inTheWindow(() -> new AgentsPanel(context.tableServices, context.agentService,
+                    context.agentImportService, context.settingsDao, agent -> {
             }));
             assertTrue(Parts.texts(page).stream().anyMatch(text -> text.startsWith("Last imported: ")
                     && !text.endsWith(advice)));

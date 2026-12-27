@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.RefiningService;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.Refinery;
 import com.evefarm.model.RefiningSetup;
 import com.evefarm.service.RefiningService.Refiner;
@@ -16,19 +17,19 @@ import java.util.Locale;
 
 final class RefiningYieldsTab extends JPanel {
 
-    private final transient AppContext appContext;
+    private final transient RefiningService refiningService;
     private final transient DataTablePanelSupport<Refiner> support;
     private final JLabel refinery = new ClippedLabel();
 
-    RefiningYieldsTab(AppContext appContext) {
+    RefiningYieldsTab(TableServices tableServices, RefiningService refiningService) {
         super(new BorderLayout());
-        this.appContext = appContext;
+        this.refiningService = refiningService;
         JTable table = new WideTable();
         JPanel filterBarContainer = new JPanel();
         JLabel countLabel = new JLabel(" ");
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
-        support = new DataTablePanelSupport<>(appContext, "refiningYields", new RefiningYieldsTableModel(), table,
+        support = new DataTablePanelSupport<>(tableServices, "refiningYields", new RefiningYieldsTableModel(), table,
                 filterBarContainer, countLabel, "characters", this::rows);
         support.setEmptyText("Your characters' skills show up here once you run Update > Skills.");
         support.init();
@@ -40,11 +41,11 @@ final class RefiningYieldsTab extends JPanel {
     }
 
     private List<Refiner> rows() {
-        return appContext.refiningService.refiners(appContext.refiningService.setup());
+        return refiningService.refiners(refiningService.setup());
     }
 
     void reload() {
-        refinery.setText(describe(appContext.refiningService.setup()));
+        refinery.setText(describe(refiningService.setup()));
         support.reload();
     }
 

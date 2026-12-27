@@ -43,7 +43,8 @@ class RefiningSetupDialogTest {
 
     private void withDialog(Consumer<RefiningSetupDialog> check) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            RefiningSetupDialog dialog = new RefiningSetupDialog(null, context, () -> saved++);
+            RefiningSetupDialog dialog = new RefiningSetupDialog(null, context.characterService,
+                    context.refiningService, () -> saved++);
             try {
                 check.accept(dialog);
             } finally {

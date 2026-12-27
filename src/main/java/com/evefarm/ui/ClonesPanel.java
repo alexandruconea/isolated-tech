@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.CloneService;
@@ -43,8 +42,8 @@ public final class ClonesPanel extends TabPanel {
     private final Set<String> opened = new HashSet<>();
     private Loaded loaded;
 
-    public ClonesPanel(AppContext appContext) {
-        this(appContext.cloneService, appContext.characterService, appContext.itemIconService, Clock.systemUTC());
+    public ClonesPanel(CloneService cloneService, CharacterService characterService, ItemIconService itemIconService) {
+        this(cloneService, characterService, itemIconService, Clock.systemUTC());
     }
 
     ClonesPanel(CloneService cloneService, CharacterService characterService, ItemIconService icons, Clock clock) {

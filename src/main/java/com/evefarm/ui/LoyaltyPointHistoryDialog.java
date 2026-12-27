@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.LoyaltyPointService;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.LoyaltyPointHistoryRow;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
@@ -38,24 +39,27 @@ final class LoyaltyPointHistoryDialog extends JDialog {
             new ColumnDef<>("change", "Change", String.class, r -> formatChange(r.change()),
                     "How much the LP went up or down since the line before"));
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final LoyaltyPointService loyaltyPointService;
     private final ColumnTableModel<LoyaltyPointHistoryRow> tableModel = new ColumnTableModel<>(COLUMNS);
     private final JTable table = new JTable(tableModel);
     private TableRowSorter<ColumnTableModel<LoyaltyPointHistoryRow>> sorter;
     private final JComboBox<String> characterCombo = new JComboBox<>();
     private final JLabel countLabel = UiColors.mutedLabel("Loading...");
 
-    private LoyaltyPointHistoryDialog(Window owner, AppContext appContext) {
+    private LoyaltyPointHistoryDialog(Window owner, TableServices tableServices,
+                                      LoyaltyPointService loyaltyPointService) {
         super(owner, "LP History", ModalityType.MODELESS);
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.loyaltyPointService = loyaltyPointService;
         buildUi();
         pack();
         setLocationRelativeTo(owner);
         load();
     }
 
-    static void open(Window owner, AppContext appContext) {
-        new LoyaltyPointHistoryDialog(owner, appContext).setVisible(true);
+    static void open(Window owner, TableServices tableServices, LoyaltyPointService loyaltyPointService) {
+        new LoyaltyPointHistoryDialog(owner, tableServices, loyaltyPointService).setVisible(true);
     }
 
     static String formatChange(Long change) {
@@ -66,8 +70,8 @@ final class LoyaltyPointHistoryDialog extends JDialog {
     }
 
     private void buildUi() {
-        sorter = SortableTables.withWidths(table, tableModel, "lpHistory", appContext.tableColumnStateDao);
-        EveEntityCells.install(table, appContext.itemIconService);
+        sorter = SortableTables.withWidths(table, tableModel, "lpHistory", tableServices.columns());
+        EveEntityCells.install(table, tableServices.icons());
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(720, 380));
 
@@ -82,7 +86,7 @@ final class LoyaltyPointHistoryDialog extends JDialog {
     }
 
     private void load() {
-        BackgroundLoader.load(appContext.loyaltyPointService::getHistory, this::show, "the LP history",
+        BackgroundLoader.load(loyaltyPointService::getHistory, this::show, "the LP history",
                 failure -> countLabel.setText("Couldn't load the LP history - see the log"));
     }
 

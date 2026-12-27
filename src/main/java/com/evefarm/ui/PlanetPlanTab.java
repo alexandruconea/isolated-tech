@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.service.ItemIconService;
@@ -54,14 +54,13 @@ final class PlanetPlanTab extends JPanel {
     private final PlanetAdviceList adviceList;
     private final JSplitPane split;
 
-    PlanetPlanTab(AppContext appContext, Planning planning) {
+    PlanetPlanTab(TableServices tableServices, SettingsDao settings, Planning planning) {
         super(new BorderLayout());
-        SettingsDao settings = appContext.settingsDao;
-        icons = appContext.itemIconService;
+        icons = tableServices.icons();
         needsModel = new PlanetNeedsTableModel((typeId, buy) -> planning.change(setup -> setup.buying(typeId, buy)));
         adviceList = new PlanetAdviceList(change -> planning.change(setup -> with(setup, change)));
-        SortableTables.withColumnChooser(needsTable, needsModel, "planetNeeds", appContext.tableColumnStateDao);
-        RefiningParts.finish(appContext, needsTable, needsModel);
+        SortableTables.withColumnChooser(needsTable, needsModel, "planetNeeds", tableServices.columns());
+        RefiningParts.finish(tableServices.icons(), needsTable, needsModel);
 
         FillViewportPanel page = new FillViewportPanel(new BorderLayout(0, GAP));
         page.setBorder(BorderFactory.createEmptyBorder(8, 12, 12, 12));

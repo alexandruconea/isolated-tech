@@ -93,7 +93,8 @@ class WindowsThatSaveTest {
     void theSkillPointFiltersAreSavedAndThenTheirWindowCloses() throws Exception {
         SkillPointFilterDao filters = new SkillPointFilterDao(database);
         filters.save(Map.of(ALT, new SkillPointFilter(false, 6_000_000)));
-        SkillPointFilterDialog dialog = inTheWindow(() -> new SkillPointFilterDialog(null, context,
+        SkillPointFilterDialog dialog = inTheWindow(() -> new SkillPointFilterDialog(null,
+                context.trackerHistoryService, context.characterService, context.itemIconService,
                 context.trackerHistoryService.skillPointFilters()));
         List<JCheckBox> tracked = Parts.all(dialog, JCheckBox.class);
         assertEquals(List.of(true, false), tracked.stream().map(JCheckBox::isSelected).toList());
@@ -111,7 +112,8 @@ class WindowsThatSaveTest {
 
     @Test
     void theChosenSnapshotsAreDeletedWithoutMakingTheWindowWait() throws Exception {
-        SnapshotManagerDialog dialog = inTheWindow(() -> new SnapshotManagerDialog(null, context, SNAPSHOTS,
+        SnapshotManagerDialog dialog = inTheWindow(() -> new SnapshotManagerDialog(null, context.tableServices,
+                context.characterService, context.corporationService, context.trackerHistoryService, SNAPSHOTS,
                 changes::incrementAndGet));
         inTheWindow(() -> {
             tableOf(dialog).selectAll();

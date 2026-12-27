@@ -159,7 +159,8 @@ class LpWindowsTest {
 
     private LpPaymentsDialog payments(AtomicInteger changes) throws Exception {
         LpPaymentsDialog dialog = inTheWindow(() -> {
-            LpPaymentsDialog made = new LpPaymentsDialog(null, context, changes::incrementAndGet);
+            LpPaymentsDialog made = new LpPaymentsDialog(null, context.tableServices, context.lpPurchaseService,
+                    changes::incrementAndGet);
             made.pack();
             return made;
         });
@@ -214,7 +215,7 @@ class LpWindowsTest {
     void aPurchaseIsChangedAndDeletedWithoutMakingTheWindowWait() throws Exception {
         doAnswer(later(null)).when(purchases).update(any());
         LpPurchasesPanel page = inTheWindow(() -> {
-            LpPurchasesPanel made = new LpPurchasesPanel(context);
+            LpPurchasesPanel made = new LpPurchasesPanel(context.tableServices, context.lpPurchaseService);
             made.onShown();
             return made;
         });

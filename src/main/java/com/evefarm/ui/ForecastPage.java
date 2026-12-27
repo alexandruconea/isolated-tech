@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CharacterService;
@@ -84,13 +83,8 @@ public final class ForecastPage extends TabPanel {
     private String shownGoal = "";
     private boolean filling;
 
-    public ForecastPage(AppContext appContext) {
-        this(appContext.characterService, appContext.corporationTracker, appContext.trackerCombinationService,
-                appContext.forecastSettings);
-    }
-
-    ForecastPage(CharacterService characterService, CorporationTracker corporationTracker,
-                 TrackerCombinationService combinations, ForecastSettings settings) {
+    public ForecastPage(CharacterService characterService, CorporationTracker corporationTracker,
+                        TrackerCombinationService combinations, ForecastSettings settings) {
         super(new BorderLayout(0, 2));
         this.characterService = characterService;
         this.corporationTracker = corporationTracker;

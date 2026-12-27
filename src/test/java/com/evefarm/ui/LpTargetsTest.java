@@ -127,7 +127,8 @@ class LpTargetsTest {
         context.lpTargetSettings.set(SISTERS, 1_250);
         AtomicInteger changes = new AtomicInteger();
         SwingUtilities.invokeAndWait(() -> {
-            LpTargetsDialog dialog = new LpTargetsDialog(null, context, List.of(
+            LpTargetsDialog dialog = new LpTargetsDialog(null, context.tableServices, context.lpTargetSettings,
+                    context.entityNameCacheService, List.of(
                     new NpcCorporationRow(CALDARI_NAVY, "Caldari Navy"),
                     new NpcCorporationRow(SISTERS, "Sisters of EVE")), SISTERS, changes::incrementAndGet);
             JTable table = all(dialog, JTable.class).getFirst();

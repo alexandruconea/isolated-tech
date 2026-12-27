@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.service.PlanetPlanService.Situation;
 
@@ -25,7 +25,7 @@ final class PlanetCharactersDialog extends JDialog {
     private final JCheckBox startOverBox = new JCheckBox("Count the colonies I have as free, to build everything anew");
     private final JSpinner newSpinner = Inputs.whole(new SpinnerNumberModel(0, 0, MOST_NEW, 1));
 
-    PlanetCharactersDialog(Window owner, AppContext appContext, Situation situation, Planning planning) {
+    PlanetCharactersDialog(Window owner, TableServices tableServices, Situation situation, Planning planning) {
         super(owner, "Characters for Colonies", ModalityType.APPLICATION_MODAL);
         this.planning = planning;
         PlanetPlanSetup setup = planning.setup();
@@ -37,8 +37,8 @@ final class PlanetCharactersDialog extends JDialog {
                 + "at V");
 
         JTable table = new JTable();
-        SortableTables.withWidths(table, model, "planetCharacters", appContext.tableColumnStateDao);
-        EveEntityCells.install(table, appContext.itemIconService);
+        SortableTables.withWidths(table, model, "planetCharacters", tableServices.columns());
+        EveEntityCells.install(table, tableServices.icons());
         EmptyHint.in(table, "You have no characters yet.\nThe plan is for a new one.");
         TableStyler.packColumns(table);
         JScrollPane scroll = new JScrollPane(table);

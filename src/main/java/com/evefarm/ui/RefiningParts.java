@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.ItemIconService;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.ColumnTableModel;
@@ -19,9 +19,9 @@ final class RefiningParts {
 
     private static final int BOX_WIDTH = 330;
 
-    static void finish(AppContext appContext, JTable table, ColumnTableModel<?> model) {
+    static void finish(ItemIconService itemIconService, JTable table, ColumnTableModel<?> model) {
         ColumnCopySupport.install(table, model);
-        EveEntityCells.install(table, appContext.itemIconService);
+        EveEntityCells.install(table, itemIconService);
     }
 
     static JPanel titled(String title, JTable table, JLabel note, JComponent... controls) {

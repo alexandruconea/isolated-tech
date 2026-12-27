@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.update.UpdateService;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.update.ReleaseInfo;
 import com.evefarm.update.UpdateInstaller;
@@ -27,15 +27,20 @@ final class UpdateChecks {
     private enum Check { MENU, STARTUP, DAILY }
 
     private final JFrame frame;
-    private final AppContext appContext;
+    private final SettingsDao settingsDao;
+    private final UpdateService updateService;
+    private final UpdateInstaller updateInstaller;
     private final BiConsumer<String, String> notifier;
     private final Runnable exit;
     private final UpdateNotice notice = new UpdateNotice(this::showAvailableRelease);
     private ReleaseInfo availableRelease;
 
-    UpdateChecks(JFrame frame, AppContext appContext, BiConsumer<String, String> notifier, Runnable exit) {
+    UpdateChecks(JFrame frame, SettingsDao settingsDao, UpdateService updateService, UpdateInstaller updateInstaller,
+                 BiConsumer<String, String> notifier, Runnable exit) {
         this.frame = frame;
-        this.appContext = appContext;
+        this.settingsDao = settingsDao;
+        this.updateService = updateService;
+        this.updateInstaller = updateInstaller;
         this.notifier = notifier;
         this.exit = exit;
     }
@@ -70,8 +75,8 @@ final class UpdateChecks {
 
     private void announceIfJustUpdated() {
         String current = AppInfo.version();
-        String previous = appContext.settingsDao.get(SettingsDao.LAST_RUN_VERSION).orElse(null);
-        appContext.settingsDao.set(SettingsDao.LAST_RUN_VERSION, current);
+        String previous = settingsDao.get(SettingsDao.LAST_RUN_VERSION).orElse(null);
+        settingsDao.set(SettingsDao.LAST_RUN_VERSION, current);
         if (previous != null && !AppInfo.isDevBuild() && AppInfo.compareVersions(current, previous) > 0) {
             SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(frame, updated(previous, current),
                     "Updated", JOptionPane.INFORMATION_MESSAGE));
@@ -87,13 +92,13 @@ final class UpdateChecks {
 
     private void check(Check check) {
         boolean userAsked = check == Check.MENU;
-        if (!userAsked && !appContext.updateService.isAutoCheckEnabled()) {
+        if (!userAsked && !updateService.isAutoCheckEnabled()) {
             return;
         }
         new SwingWorker<Optional<ReleaseInfo>, Void>() {
             @Override
             protected Optional<ReleaseInfo> doInBackground() throws Exception {
-                return appContext.updateService.findNewerRelease(AppInfo.version());
+                return updateService.findNewerRelease(AppInfo.version());
             }
 
             @Override
@@ -118,7 +123,7 @@ final class UpdateChecks {
                     }
                     return;
                 }
-                if (!userAsked && appContext.updateService.isSkipped(release.get())) {
+                if (!userAsked && updateService.isSkipped(release.get())) {
                     return;
                 }
                 availableRelease = release.get();
@@ -135,8 +140,8 @@ final class UpdateChecks {
 
     private void showAvailableRelease() {
         ReleaseInfo release = availableRelease;
-        new AppUpdateDialog(frame, appContext, release, exit).setVisible(true);
-        if (appContext.updateService.isSkipped(release)) {
+        new AppUpdateDialog(frame, updateInstaller, updateService, release, exit).setVisible(true);
+        if (updateService.isSkipped(release)) {
             notice.setVisible(false);
         }
     }

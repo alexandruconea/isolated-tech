@@ -331,7 +331,7 @@ final class AbyssRunDialog extends JDialog {
     }
 
     private void manageIgnoredItems() {
-        AbyssIgnoredItemsDialog.open(this, appContext, () -> {
+        AbyssIgnoredItemsDialog.open(this, appContext.abyssRunService, appContext.itemIconService, () -> {
             if (!afterArea.getText().isBlank()) {
                 calculateLoot();
             }

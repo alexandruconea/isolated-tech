@@ -21,12 +21,14 @@ final class RefiningPanel extends TabPanel {
         super(new BorderLayout());
         this.appContext = appContext;
         SettingsDao settings = appContext.settingsDao;
-        bar = new OreTermsBar(appContext, this::load, this::showLoaded, this::refiningChanged);
+        bar = new OreTermsBar(appContext.settingsDao, appContext.characterService, appContext.refiningService,
+                this::load, this::showLoaded, this::refiningChanged);
         bar.addFeesHere();
         market = OreMarket.ofOres(appContext, this::show, bar::say);
-        pile = new RefiningPileTab(appContext, openHistory);
-        needs = new RefiningNeedsTab(appContext, openHistory);
-        yields = new RefiningYieldsTab(appContext);
+        pile = new RefiningPileTab(appContext.tableServices, appContext.settingsDao, appContext.assetService,
+                appContext.corporationService, openHistory);
+        needs = new RefiningNeedsTab(appContext.tableServices, appContext.settingsDao, openHistory);
+        yields = new RefiningYieldsTab(appContext.tableServices, appContext.refiningService);
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("What you have", null, pile, "What your ore, ice and gas bring refined, raw or compressed");
         tabs.addTab("What you need", null, needs, "The cheapest ore to buy for the minerals you need");

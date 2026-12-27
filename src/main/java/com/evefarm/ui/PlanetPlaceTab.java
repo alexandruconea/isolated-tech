@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.Planet;
 import com.evefarm.model.PlanetPlanSetup;
@@ -31,16 +31,16 @@ final class PlanetPlaceTab extends JPanel {
     private final JLabel resourcesNote = UiColors.mutedLabel(" ");
     private final transient EmptyHint hint;
 
-    PlanetPlaceTab(AppContext appContext, Planning planning) {
+    PlanetPlaceTab(TableServices tableServices, SettingsDao settingsDao, Planning planning) {
         super(new BorderLayout());
         systemsModel = new PlanetSystemsTableModel((systemId, use) ->
                 planning.change(setup -> setup.leavingOut(systemId, !use)));
         SortableTables.withColumnChooser(systemsTable, systemsModel, "planetSystems",
-                appContext.tableColumnStateDao);
+                tableServices.columns());
         SortableTables.withColumnChooser(resourcesTable, resourcesModel, "planetResources",
-                appContext.tableColumnStateDao);
-        RefiningParts.finish(appContext, systemsTable, systemsModel);
-        RefiningParts.finish(appContext, resourcesTable, resourcesModel);
+                tableServices.columns());
+        RefiningParts.finish(tableServices.icons(), systemsTable, systemsModel);
+        RefiningParts.finish(tableServices.icons(), resourcesTable, resourcesModel);
         hint = EmptyHint.in(systemsTable);
         JPanel systems = RefiningParts.titled("Systems", systemsTable, systemsNote);
         JPanel resources = RefiningParts.titled("Raw resources", resourcesTable, resourcesNote);
@@ -48,7 +48,7 @@ final class PlanetPlaceTab extends JPanel {
         resources.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, systems, resources);
         split.setBorder(BorderFactory.createEmptyBorder());
-        DividerMemory.install(split, appContext.settingsDao, SettingsDao.PLANET_PLACE_DIVIDER, SYSTEMS_HEIGHT);
+        DividerMemory.install(split, settingsDao, SettingsDao.PLANET_PLACE_DIVIDER, SYSTEMS_HEIGHT);
         add(split, BorderLayout.CENTER);
     }
 

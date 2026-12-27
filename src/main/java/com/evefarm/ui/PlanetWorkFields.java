@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.PlanetPlanService;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.model.PlanetTier;
 import com.evefarm.service.PlanetPlan.Colonist;
@@ -19,7 +20,7 @@ final class PlanetWorkFields {
 
     static final int MOST_DAYS = 14;
 
-    private final AppContext appContext;
+    private final PlanetPlanService planetPlanService;
     private final Planning planning;
     private final JButton charactersButton = new JButton(" ", FontAwesome.menu("users"));
     private final JSpinner visitSpinner = Inputs.whole(new SpinnerNumberModel(1, 1, MOST_DAYS, 1));
@@ -53,13 +54,14 @@ final class PlanetWorkFields {
         }
     }
 
-    PlanetWorkFields(AppContext appContext, Planning planning) {
-        this.appContext = appContext;
+    PlanetWorkFields(TableServices tableServices, PlanetPlanService planetPlanService, Planning planning) {
+        this.planetPlanService = planetPlanService;
         this.planning = planning;
         charactersButton.setToolTipText("Choose which of your characters build the colonies, and whether the "
                 + "colonies you have can be replaced");
         charactersButton.addActionListener(e -> new PlanetCharactersDialog(
-                SwingUtilities.getWindowAncestor(charactersButton), appContext, situation, planning).setVisible(true));
+                SwingUtilities.getWindowAncestor(charactersButton), tableServices, situation, planning)
+                .setVisible(true));
         visitSpinner.setToolTipText("How often you restart the extractors and empty the colonies. Long programs "
                 + "extract less an hour, and more storage has to fit");
         visitSpinner.addChangeListener(e -> changed());
@@ -84,7 +86,7 @@ final class PlanetWorkFields {
         situation = newSituation;
         filling = true;
         try {
-            charactersButton.setText(describe(appContext.planetPlanService.colonists(situation, setup)));
+            charactersButton.setText(describe(planetPlanService.colonists(situation, setup)));
             visitSpinner.setValue(Math.clamp(setup.visitDays(), 1, MOST_DAYS));
             daysLabel.setText(setup.visitDays() == 1 ? "day" : "days");
             startCombo.setSelectedItem(Start.of(setup.startFrom()));

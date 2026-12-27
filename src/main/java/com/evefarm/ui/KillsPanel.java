@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.KillService;
+import com.evefarm.service.CharacterService;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.KillDayTypeRow;
 import com.evefarm.service.KillsReportService;
 
@@ -34,7 +36,9 @@ public final class KillsPanel extends TabPanel {
     private static final Logger LOG = Logger.getLogger(KillsPanel.class.getName());
     private static final String ALL_SYSTEMS = "All Systems";
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final KillService killService;
+    private final KillsReportService killsReportService;
     private final DefaultComboBoxModel<String> factionComboModel = new DefaultComboBoxModel<>();
     private final DefaultComboBoxModel<String> systemComboModel = new DefaultComboBoxModel<>();
     private final Map<String, JCheckBox> shipTypeCheckBoxes = new LinkedHashMap<>();
@@ -54,9 +58,12 @@ public final class KillsPanel extends TabPanel {
     private boolean populatingFactionOptions;
     private boolean populatingSystemOptions;
 
-    public KillsPanel(AppContext appContext) {
-        this.appContext = appContext;
-        characters = new CharacterSelection(appContext.characterService, appContext.itemIconService,
+    public KillsPanel(TableServices tableServices, CharacterService characterService, KillService killService,
+                      KillsReportService killsReportService) {
+        this.tableServices = tableServices;
+        this.killService = killService;
+        this.killsReportService = killsReportService;
+        characters = new CharacterSelection(characterService, tableServices.icons(),
                 this::reloadFactionOptions);
         dates = new DateRangeControls(this::reloadTable);
         buildUi();
@@ -67,7 +74,7 @@ public final class KillsPanel extends TabPanel {
     private void buildUi() {
         setLayout(new BorderLayout());
 
-        SortableTables.withWidths(killsTable, killsTableModel, "kills", appContext.tableColumnStateDao);
+        SortableTables.withWidths(killsTable, killsTableModel, "kills", tableServices.columns());
         EmptyHint.in(killsTable, "No NPC kills here.\nChoose other dates or another faction, or run Update > "
                 + "NPC Kills to read your Gamelogs.");
         JPanel list = new JPanel(new BorderLayout());
@@ -143,7 +150,7 @@ public final class KillsPanel extends TabPanel {
         Set<Long> characterIds = characters.selectedIds();
         String previouslySelected = (String) factionCombo.getSelectedItem();
         BackgroundLoader.load(generation, reloadGeneration,
-                () -> appContext.killService.listFactionOptions(characterIds),
+                () -> killService.listFactionOptions(characterIds),
                 factions -> applyFactionOptions(factions, previouslySelected, generation), "kill factions");
     }
 
@@ -170,7 +177,7 @@ public final class KillsPanel extends TabPanel {
         Set<String> factionLabels = selectedFactionLabels();
         String previouslySelected = (String) systemCombo.getSelectedItem();
         BackgroundLoader.load(generation, reloadGeneration,
-                () -> appContext.killService.listSystemOptions(characterIds, factionLabels),
+                () -> killService.listSystemOptions(characterIds, factionLabels),
                 systems -> applySystemOptions(systems, previouslySelected, generation), "kill systems");
     }
 
@@ -198,7 +205,7 @@ public final class KillsPanel extends TabPanel {
         Set<String> factionLabels = selectedFactionLabels();
         String systemFilter = selectedSystemFilter();
         BackgroundLoader.load(generation, reloadGeneration,
-                () -> appContext.killService.listShipTypeOptions(characterIds, factionLabels, systemFilter),
+                () -> killService.listShipTypeOptions(characterIds, factionLabels, systemFilter),
                 npcNames -> applyShipTypeOptions(npcNames, generation), "kill ship types");
     }
 
@@ -229,7 +236,7 @@ public final class KillsPanel extends TabPanel {
         Instant from = dates.from();
         Instant to = dates.to();
         BackgroundLoader.load(generation, reloadGeneration,
-                () -> appContext.killService.listDayTypeRows(characterIds, factionLabels, npcNames, systemFilter,
+                () -> killService.listDayTypeRows(characterIds, factionLabels, npcNames, systemFilter,
                         from, to), rows -> {
                     killsTableModel.setRows(rows);
                     TableStyler.packColumns(killsTable);
@@ -266,7 +273,7 @@ public final class KillsPanel extends TabPanel {
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
-                appContext.killsReportService.generateReport(finalTarget.toPath(), filters, rows);
+                killsReportService.generateReport(finalTarget.toPath(), filters, rows);
                 return null;
             }
 

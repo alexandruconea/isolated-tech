@@ -41,7 +41,8 @@ class FilteredTableTest {
     @BeforeEach
     void setUp() throws Exception {
         AppContext context = context();
-        SwingUtilities.invokeAndWait(() -> filtered = new FilteredTable<>(context, "test", new ColumnTableModel<>(
+        SwingUtilities.invokeAndWait(() -> filtered = new FilteredTable<>(context.tableServices, "test",
+                new ColumnTableModel<>(
                 List.of(new ColumnDef<>("name", "Name", String.class, name -> name, "The name"))), table, filters));
     }
 

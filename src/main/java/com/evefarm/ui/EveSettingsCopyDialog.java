@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.EntityNameCacheService;
 import com.evefarm.service.EveSettingsService;
@@ -94,11 +93,6 @@ public final class EveSettingsCopyDialog extends JDialog {
     private SwingWorker<Map<Long, String>, Void> nameWorker;
     private boolean updating;
     private boolean reading;
-
-    public EveSettingsCopyDialog(Window owner, AppContext appContext, Long preferredSourceId) {
-        this(owner, appContext.eveSettingsService, appContext.entityNameCacheService,
-                appContext.characterService.listCharacters(), preferredSourceId);
-    }
 
     EveSettingsCopyDialog(Window owner, EveSettingsService settingsService, EntityNameCacheService names,
                           List<EveCharacter> characters, Long preferredSourceId) {

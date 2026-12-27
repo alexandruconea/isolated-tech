@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.OfficerService;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.CharacterContribution;
 import com.evefarm.model.SpawnRow;
 import com.evefarm.ui.column.ColumnWidthMemory;
@@ -30,7 +31,8 @@ public final class SpawnsPanel extends TabPanel {
     private static final String SAVE_TITLE = "Save Spawns Report";
     private static final String NONE_SELECTED = "Select a spawn above to see its NPCs.";
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final OfficerService officerService;
     private final SpawnsTableModel tableModel = new SpawnsTableModel();
     private final JTable table = new JTable();
     private final JPanel filterBarContainer = new JPanel();
@@ -44,11 +46,12 @@ public final class SpawnsPanel extends TabPanel {
     private final AtomicInteger detailGeneration = new AtomicInteger();
     private final DataTablePanelSupport<SpawnRow> support;
 
-    public SpawnsPanel(AppContext appContext) {
-        this.appContext = appContext;
+    public SpawnsPanel(TableServices tableServices, OfficerService officerService) {
+        this.tableServices = tableServices;
+        this.officerService = officerService;
         buildUi();
-        support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "spawns", appContext.officerService::listAllSpawns);
+        support = new DataTablePanelSupport<>(tableServices, PANEL_KEY, tableModel, table, filterBarContainer,
+                countLabel, "spawns", officerService::listAllSpawns);
         support.setOnRowsShown(() -> saveButton.setEnabled(table.getRowCount() > 0));
         support.setEmptyText("No spawns yet.\nIsolated Tech reads them from your Gamelogs. Run Update > NPC Kills to "
                 + "read them now.");
@@ -90,7 +93,7 @@ public final class SpawnsPanel extends TabPanel {
         headerPanel.add(detailHeader);
         headerPanel.add(fightersLabel);
         TableStyler.style(detailTable);
-        ColumnWidthMemory.install(detailTable, "spawnMembers", appContext.tableColumnStateDao);
+        ColumnWidthMemory.install(detailTable, "spawnMembers", tableServices.columns());
         JPanel detailPanel = new JPanel(new BorderLayout());
         detailPanel.add(headerPanel, BorderLayout.NORTH);
         detailPanel.add(new JScrollPane(detailTable), BorderLayout.CENTER);
@@ -132,7 +135,7 @@ public final class SpawnsPanel extends TabPanel {
             return;
         }
         TextReportSaver.save(this, SAVE_TITLE, "spawns-" + LocalDate.now() + ".txt",
-                () -> SpawnReport.lines(spawns, spawn -> appContext.officerService.listSpawn(spawn.encounterIds()),
+                () -> SpawnReport.lines(spawns, spawn -> officerService.listSpawn(spawn.encounterIds()),
                         Instant.now()),
                 busy -> saveButton.setEnabled(!busy && table.getRowCount() > 0));
     }
@@ -156,7 +159,7 @@ public final class SpawnsPanel extends TabPanel {
         fightersLabel.setVisible(spawn.contributions().size() > 1);
         detailHeader.setText(headline(spawn));
         BackgroundLoader.load(generation, detailGeneration,
-                () -> appContext.officerService.listSpawn(spawn.encounterIds()), members -> {
+                () -> officerService.listSpawn(spawn.encounterIds()), members -> {
                     detailModel.setRows(members);
                     TableStyler.packColumns(detailTable);
                 }, "the NPCs of a spawn");

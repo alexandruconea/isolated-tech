@@ -53,7 +53,8 @@ class WhatToBuildPanelTest {
                      }))) {
             AppContext context = new AppContext(database);
             SwingUtilities.invokeAndWait(() -> {
-                panel = new WhatToBuildPanel(context, () -> SETTINGS, row -> {
+                panel = new WhatToBuildPanel(context.tableServices, context.settingsDao, context.buildRankingService,
+                        context.characterService, () -> SETTINGS, row -> {
                 });
                 panel.onShown();
             });

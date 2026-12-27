@@ -1,6 +1,9 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TrackerHistoryService;
+import com.evefarm.service.CorporationService;
+import com.evefarm.service.CharacterService;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.ui.column.ColumnDescriptions;
@@ -26,22 +29,25 @@ import java.util.stream.Collectors;
 
 public final class SnapshotManagerDialog extends JDialog {
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final TrackerHistoryService trackerHistoryService;
     private final List<TrackerSnapshot> snapshots;
     private final Map<Long, String> characterNames;
     private final SnapshotTableModel tableModel;
     private final Runnable onChanged;
     private final JLabel countLabel = UiColors.mutedLabel(" ");
 
-    public SnapshotManagerDialog(Window owner, AppContext appContext, List<TrackerSnapshot> snapshots,
-                                  Runnable onChanged) {
+    public SnapshotManagerDialog(Window owner, TableServices tableServices, CharacterService characterService,
+                                 CorporationService corporationService, TrackerHistoryService trackerHistoryService,
+                                 List<TrackerSnapshot> snapshots, Runnable onChanged) {
         super(owner, "Manage Snapshots", ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.trackerHistoryService = trackerHistoryService;
         this.snapshots = new ArrayList<>(snapshots);
         this.onChanged = onChanged;
-        this.characterNames = new HashMap<>(appContext.characterService.listCharacters().stream()
+        this.characterNames = new HashMap<>(characterService.listCharacters().stream()
                 .collect(Collectors.toMap(EveCharacter::characterId, EveCharacter::characterName)));
-        appContext.corporationService.corporations().forEach((id, corporation) ->
+        corporationService.corporations().forEach((id, corporation) ->
                 characterNames.put(id, corporation.label()));
         this.tableModel = new SnapshotTableModel();
         buildUi();
@@ -53,9 +59,9 @@ public final class SnapshotManagerDialog extends JDialog {
         JTable table = new JTable(tableModel);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         TableStyler.style(table);
-        EveEntityCells.install(table, appContext.itemIconService);
+        EveEntityCells.install(table, tableServices.icons());
         EmptyHint.in(table, "No snapshots in the dates chosen in the Tracker.");
-        ColumnWidthMemory.install(table, "snapshots", appContext.tableColumnStateDao);
+        ColumnWidthMemory.install(table, "snapshots", tableServices.columns());
         TableStyler.packColumns(table);
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setPreferredSize(new Dimension(520, 320));
@@ -89,7 +95,7 @@ public final class SnapshotManagerDialog extends JDialog {
             toDelete.add(snapshots.get(table.convertRowIndexToModel(row)));
         }
         BackgroundSaver.save(this, "Delete Snapshots", "delete the snapshots",
-                () -> appContext.trackerHistoryService.delete(toDelete), () -> {
+                () -> trackerHistoryService.delete(toDelete), () -> {
                     snapshots.removeAll(toDelete);
                     tableModel.fireTableDataChanged();
                     showCount();

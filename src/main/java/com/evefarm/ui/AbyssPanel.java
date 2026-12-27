@@ -52,8 +52,8 @@ public final class AbyssPanel extends TabPanel {
 
     public AbyssPanel(AppContext appContext, BiConsumer<String, String> notifier) {
         this.appContext = appContext;
-        support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "runs", appContext.abyssRunService::runs);
+        support = new DataTablePanelSupport<>(appContext.tableServices, PANEL_KEY, tableModel, table,
+                filterBarContainer, countLabel, "runs", appContext.abyssRunService::runs);
         tracking = new AbyssTracking(appContext, notifier, this, support::reload);
         stats = new AbyssStatsPane(appContext.tableColumnStateDao);
         initComponents();
@@ -66,7 +66,7 @@ public final class AbyssPanel extends TabPanel {
         deleteButton.addActionListener(e -> deleteSelected());
         ignoredButton.setToolTipText("Items that are never counted as loot, such as your own ammo");
         ignoredButton.addActionListener(e -> AbyssIgnoredItemsDialog.open(SwingUtilities.getWindowAncestor(this),
-                appContext, () -> {
+                appContext.abyssRunService, appContext.itemIconService, () -> {
                 }));
 
         support.setOnRowsShown(() -> stats.show(support.visibleRows()));

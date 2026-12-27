@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.CorporationService;
+import com.evefarm.service.AssetService;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AssetRow;
 import com.evefarm.model.OreCatalog;
@@ -36,7 +38,8 @@ final class RefiningPileTab extends JPanel {
 
     private static final int MOST_PLACES = 25;
 
-    private final transient AppContext appContext;
+    private final transient AssetService assetService;
+    private final transient CorporationService corporationService;
     private final JButton assetsButton = new JButton("From Assets", Icons.PACKAGE);
     private final PasteBox box;
     private final Figures figures = new Figures();
@@ -78,20 +81,21 @@ final class RefiningPileTab extends JPanel {
         }
     }
 
-    RefiningPileTab(AppContext appContext, IntConsumer openHistory) {
+    RefiningPileTab(TableServices tableServices, SettingsDao settings, AssetService assetService,
+                    CorporationService corporationService, IntConsumer openHistory) {
         super(new BorderLayout());
-        this.appContext = appContext;
-        SettingsDao settings = appContext.settingsDao;
+        this.assetService = assetService;
+        this.corporationService = corporationService;
         assetsButton.setToolTipText("Take the ore, the ice and the gas you have somewhere, from your assets");
         assetsButton.addActionListener(e -> choosePlace());
         box = new PasteBox(settings, SettingsDao.REFINING_PILE, "What you have",
                 "Copy the ore in your hangar in EVE\nand paste it here, or type it:\n10,000 Veldspar",
                 text -> recompute(), assetsButton);
-        SortableTables.withColumnChooser(table, model, "refiningPile", appContext.tableColumnStateDao);
+        SortableTables.withColumnChooser(table, model, "refiningPile", tableServices.columns());
         SortableTables.withColumnChooser(materialsTable, materialsModel, "refiningMaterials",
-                appContext.tableColumnStateDao);
-        RefiningParts.finish(appContext, table, model);
-        RefiningParts.finish(appContext, materialsTable, materialsModel);
+                tableServices.columns());
+        RefiningParts.finish(tableServices.icons(), table, model);
+        RefiningParts.finish(tableServices.icons(), materialsTable, materialsModel);
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)),
                 line -> openHistory.accept(line.stack().typeId()));
         Clicks.twice(materialsTable, point -> materialsModel.shownAt(materialsTable,
@@ -184,8 +188,8 @@ final class RefiningPileTab extends JPanel {
     private void choosePlace() {
         OreCatalog catalog = loaded.catalog();
         BackgroundLoader.load(placesGeneration, () -> {
-            List<AssetRow> assets = Stream.concat(appContext.assetService.getAssetRows().stream(),
-                    appContext.corporationService.assetRows().stream()).toList();
+            List<AssetRow> assets = Stream.concat(assetService.getAssetRows().stream(),
+                    corporationService.assetRows().stream()).toList();
             return OreAssets.of(assets, catalog);
         }, this::offer, "the ore in your assets");
     }

@@ -63,9 +63,12 @@ final class MainPages {
     MainPages(Frame owner, AppContext appContext, BiConsumer<String, String> notifier) {
         this.owner = owner;
         this.appContext = appContext;
-        marketOrders = new LazyPage<>(() -> new MarketOrdersPanel(appContext));
-        standings = new LazyPage<>(() -> new StandingsPanel(appContext, this::showOnMap));
-        agents = new LazyPage<>(() -> new AgentsPanel(appContext, this::showOnMap));
+        marketOrders = new LazyPage<>(() -> new MarketOrdersPanel(appContext.tableServices, appContext.settingsDao,
+                appContext.marketOrderService, appContext.corporationService));
+        standings = new LazyPage<>(() -> new StandingsPanel(appContext.tableServices, appContext.settingsDao,
+                appContext.agentImportService, appContext.standingService, this::showOnMap));
+        agents = new LazyPage<>(() -> new AgentsPanel(appContext.tableServices, appContext.agentService,
+                appContext.agentImportService, appContext.settingsDao, this::showOnMap));
         map = new LazyPage<>(() -> new StarMapPanel(appContext, this::showInAgents));
         calculator = new LazyPage<>(() -> new IndustryPanel(appContext));
         planetPlanner = new LazyPage<>(() -> new PlanetPlannerPanel(appContext));
@@ -86,7 +89,8 @@ final class MainPages {
                 page(AGENTS_PAGE, "Agents", "id-badge", agents));
         group("skills", "Skills", "brain",
                 page("skills", "Planner", "brain", () -> new SkillsPanel(appContext)),
-                page("clones", "Clones", "dna", () -> new ClonesPanel(appContext)));
+                page("clones", "Clones", "dna", () -> new ClonesPanel(appContext.cloneService,
+                        appContext.characterService, appContext.itemIconService)));
 
         appContext.marketWatchService.addListener(() -> SwingUtilities.invokeLater(
                 () -> marketOrders.ifShowing(MarketOrdersPanel::onShown)));
@@ -134,48 +138,58 @@ final class MainPages {
         group("group.values", "Values", "chart-column",
                 page("values", "Values", "chart-pie", () -> new ValuesPanel(appContext)),
                 page("tracker", "Tracker", "chart-line", () -> new TrackerPanel(appContext)),
-                page("forecast", "Forecast", "arrow-trend-up", () -> new ForecastPage(appContext)),
-                page("assets", "Assets", FontAwesome.menu("box", "assets"), () -> new AssetsPanel(appContext)));
+                page("forecast", "Forecast", "arrow-trend-up", () -> new ForecastPage(appContext.characterService,
+                        appContext.corporationTracker, appContext.trackerCombinationService,
+                        appContext.forecastSettings)),
+                page("assets", "Assets", FontAwesome.menu("box", "assets"),
+                        () -> new AssetsPanel(appContext.tableServices, appContext.assetService,
+                                appContext.corporationService)));
     }
 
     private void addWallet() {
         group("group.wallet", "Wallet", "wallet",
-                page("journal", "Journal", "book", () -> new DataTablePanel<>(appContext, "journal",
+                page("journal", "Journal", "book", () -> new DataTablePanel<>(appContext.tableServices, "journal",
                         new JournalTableModel(), "entries",
                         "Nothing in the journal yet.\nRun Update > Journal to read it from EVE.", () -> Stream.concat(
                                 appContext.journalService.getJournalRows().stream(),
                                 appContext.corporationService.journalRows().stream()).toList())),
-                page("transactions", "Transactions", "right-left", () -> new DataTablePanel<>(appContext,
+                page("transactions", "Transactions", "right-left", () -> new DataTablePanel<>(appContext.tableServices,
                         "transactions", new TransactionsTableModel(), "transactions",
                         "No transactions yet.\nRun Update > Transactions to read them from EVE.", () -> Stream.concat(
                                 appContext.transactionService.getTransactionRows().stream(),
                                 appContext.corporationService.transactionRows().stream()).toList())),
                 page("marketOrders", "Market Orders", "tag", marketOrders),
-                page("contracts", "Contracts", "handshake", () -> new ContractsPanel(appContext)));
+                page("contracts", "Contracts", "handshake",
+                        () -> new ContractsPanel(appContext.tableServices, appContext.contractService,
+                                appContext.corporationService)));
     }
 
     private void addIndustry() {
         group(INDUSTRY_GROUP, "Industry", "industry",
                 page(CALCULATOR_PAGE, "Calculator", "calculator", calculator),
                 page("whatToBuild", "What to Build", FontAwesome.menu("arrow-trend-up", "what-to-build"),
-                        () -> new WhatToBuildPanel(appContext, () -> calculator.page().rankingSettings(),
-                                this::showInCalculator)),
-                page("industryJobs", "Jobs", "hammer", () -> new DataTablePanel<>(appContext, "industryJobs",
-                        new IndustryJobsTableModel(), "jobs",
-                        "No industry jobs yet.\nRun Update > Industry Jobs to read them from EVE.",
-                        () -> CorporationService.merged(
-                                appContext.industryJobService.getJobRows(null),
-                                appContext.corporationService.jobRows(), IndustryJobRow::jobId))),
+                        () -> new WhatToBuildPanel(appContext.tableServices, appContext.settingsDao,
+                                appContext.buildRankingService, appContext.characterService,
+                                () -> calculator.page().rankingSettings(), this::showInCalculator)),
+                page("industryJobs", "Jobs", "hammer",
+                        () -> new DataTablePanel<>(appContext.tableServices, "industryJobs",
+                                new IndustryJobsTableModel(), "jobs",
+                                "No industry jobs yet.\nRun Update > Industry Jobs to read them from EVE.",
+                                () -> CorporationService.merged(appContext.industryJobService.getJobRows(null),
+                                        appContext.corporationService.jobRows(), IndustryJobRow::jobId))),
                 page("blueprints", "Blueprints", FontAwesome.menu("file-lines", "blueprints"),
-                        () -> new DataTablePanel<>(appContext, "blueprints", new BlueprintsTableModel(), "blueprints",
-                        "No blueprints yet.\nRun Update > Blueprints to read them from EVE.", () -> Stream.concat(
-                                appContext.blueprintService.getBlueprintRows().stream(),
-                                appContext.corporationService.blueprintRows().stream()).toList())));
+                        () -> new DataTablePanel<>(appContext.tableServices, "blueprints",
+                                new BlueprintsTableModel(), "blueprints",
+                                "No blueprints yet.\nRun Update > Blueprints to read them from EVE.",
+                                () -> Stream.concat(appContext.blueprintService.getBlueprintRows().stream(),
+                                        appContext.corporationService.blueprintRows().stream()).toList())));
     }
 
     private void addPlanets() {
         group(PLANETS_GROUP, "Planets", "earth-europe",
-                page("planetary", "Colonies", "earth-europe", () -> new PlanetaryPanel(appContext)),
+                page("planetary", "Colonies", "earth-europe",
+                        () -> new PlanetaryPanel(appContext.planetaryService, appContext.characterService,
+                                appContext.settingsDao, appContext.itemIconService)),
                 page(PLANET_PLANNER_PAGE, "Planner", "calculator", planetPlanner),
                 page("planetSchema", "Schematics", "sitemap",
                         () -> new PlanetSchemaPanel(appContext, this::planOnPlanets, this::showPriceHistory)));
@@ -190,7 +204,8 @@ final class MainPages {
                 page(PRICE_HISTORY_PAGE, "Price History", "chart-line", priceHistory),
                 page("compareMarkets", "Compare Markets", "right-left",
                         () -> new CompareMarketsPanel(appContext, this::showPriceHistory)),
-                page("mining", "Ledger", "book", () -> new MiningPanel(appContext)));
+                page("mining", "Ledger", "book", () -> new MiningPanel(appContext.tableServices,
+                        appContext.settingsDao, appContext.miningService)));
     }
 
     private void rebuildTabs() {

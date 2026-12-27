@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.LpPurchaseService;
+import com.evefarm.service.TableServices;
 import com.evefarm.service.LpPurchaseService.Candidate;
 import com.evefarm.service.LpPurchaseService.PendingPayment;
 import com.evefarm.ui.column.ColumnWidthMemory;
@@ -29,7 +30,8 @@ import java.util.Locale;
 
 final class LpPaymentsDialog extends JDialog {
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final LpPurchaseService lpPurchaseService;
     private final Runnable onChanged;
     private final LpPaymentsTableModel model = new LpPaymentsTableModel();
     private final JTable table = new JTable(model);
@@ -41,9 +43,11 @@ final class LpPaymentsDialog extends JDialog {
     private final JLabel statusLabel = UiColors.mutedLabel("Looking up the offers of each store...");
     private List<PendingPayment> payments = new ArrayList<>();
 
-    LpPaymentsDialog(Window owner, AppContext appContext, Runnable onChanged) {
+    LpPaymentsDialog(Window owner, TableServices tableServices, LpPurchaseService lpPurchaseService,
+                     Runnable onChanged) {
         super(owner, "LP Store Payments", ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.lpPurchaseService = lpPurchaseService;
         this.onChanged = onChanged;
         buildUi();
         load();
@@ -59,8 +63,8 @@ final class LpPaymentsDialog extends JDialog {
             }
         });
         TableStyler.style(table);
-        EveEntityCells.install(table, appContext.itemIconService);
-        ColumnWidthMemory.install(table, "lpPayments", appContext.tableColumnStateDao);
+        EveEntityCells.install(table, tableServices.icons());
+        ColumnWidthMemory.install(table, "lpPayments", tableServices.columns());
         ComboSizing.fix(offerCombo, 300);
         offerCombo.setToolTipText("The offer you bought with this payment, and how many times. Listed and sold "
                 + "count the units of the item put up for sale and sold in the 30 days after the payment, in assets "
@@ -120,7 +124,7 @@ final class LpPaymentsDialog extends JDialog {
     }
 
     private void load() {
-        BackgroundLoader.load(appContext.lpPurchaseService::pendingPayments, loaded -> {
+        BackgroundLoader.load(lpPurchaseService::pendingPayments, loaded -> {
             payments = new ArrayList<>(loaded);
             showPayments();
         }, "the LP Store payments", failure -> statusLabel.setText("Couldn't look up the payments: "
@@ -169,18 +173,18 @@ final class LpPaymentsDialog extends JDialog {
         if (payment == null || candidate == null) {
             return;
         }
-        LpPurchaseDialog.record(this, () -> appContext.lpPurchaseService.purchaseFrom(candidate.offer(),
+        LpPurchaseDialog.record(this, () -> lpPurchaseService.purchaseFrom(candidate.offer(),
                         candidate.times(), payment.payment().characterId(), payment.payment().corporationId(),
                         payment.corporationName(), payment.payment().date(), payment.payment().entryId()),
                 purchase -> save(payment, "record the purchase",
-                        () -> appContext.lpPurchaseService.record(purchase)));
+                        () -> lpPurchaseService.record(purchase)));
     }
 
     private void ignore() {
         PendingPayment payment = selected();
         if (payment != null) {
             save(payment, "ignore the payment",
-                    () -> appContext.lpPurchaseService.ignorePayment(payment.payment().entryId()));
+                    () -> lpPurchaseService.ignorePayment(payment.payment().entryId()));
         }
     }
 

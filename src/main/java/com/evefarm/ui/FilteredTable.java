@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.filter.FilterBarPanel;
@@ -30,19 +30,19 @@ final class FilteredTable<R> {
     private final EmptyHint hint;
     private String emptyText = "";
 
-    FilteredTable(AppContext appContext, String panelKey, ColumnTableModel<R> tableModel, JTable table,
+    FilteredTable(TableServices tableServices, String panelKey, ColumnTableModel<R> tableModel, JTable table,
                   JPanel filterBarContainer) {
-        this(appContext, panelKey, tableModel, table, filterBarContainer, () -> {
+        this(tableServices, panelKey, tableModel, table, filterBarContainer, () -> {
         });
     }
 
-    FilteredTable(AppContext appContext, String panelKey, ColumnTableModel<R> tableModel, JTable table,
+    FilteredTable(TableServices tableServices, String panelKey, ColumnTableModel<R> tableModel, JTable table,
                   JPanel filterBarContainer, Runnable onFiltered) {
-        this(appContext, panelKey, tableModel, SortableTables.install(table, tableModel), table, filterBarContainer,
+        this(tableServices, panelKey, tableModel, SortableTables.install(table, tableModel), table, filterBarContainer,
                 onFiltered);
     }
 
-    FilteredTable(AppContext appContext, String panelKey, ColumnTableModel<R> tableModel,
+    FilteredTable(TableServices tableServices, String panelKey, ColumnTableModel<R> tableModel,
                   TableRowSorter<ColumnTableModel<R>> sorter, JTable table, JPanel filterBarContainer,
                   Runnable onFiltered) {
         this.table = table;
@@ -50,13 +50,13 @@ final class FilteredTable<R> {
         this.sorter = sorter;
         this.onFiltered = onFiltered;
         ColumnTableModel<?> shown = (ColumnTableModel<?>) table.getModel();
-        SortableTables.chooseColumns(table, shown, panelKey, appContext.tableColumnStateDao);
-        EveEntityCells.install(table, appContext.itemIconService);
+        SortableTables.chooseColumns(table, shown, panelKey, tableServices.columns());
+        EveEntityCells.install(table, tableServices.icons());
         ColumnCopySupport.install(table, shown);
         hint = EmptyHint.in(table);
 
         filterBarPanel = new FilterBarPanel(panelKey, tableModel.columnNames(), table, sorter,
-                appContext.savedFilterService);
+                tableServices.filters());
         filterBarPanel.setOnFilterChanged(() -> {
             applyFilter();
             table.scrollRectToVisible(new Rectangle(0, 0, 1, 1));

@@ -272,7 +272,9 @@ public final class CharactersDialog extends JDialog {
 
     private void onCopySettings() {
         EveCharacter selected = selectedCharacter();
-        new EveSettingsCopyDialog(this, appContext, selected == null ? null : selected.characterId()).setVisible(true);
+        new EveSettingsCopyDialog(this, appContext.eveSettingsService, appContext.entityNameCacheService,
+                appContext.characterService.listCharacters(), selected == null ? null : selected.characterId())
+                .setVisible(true);
     }
 
     private void updateMainButton() {

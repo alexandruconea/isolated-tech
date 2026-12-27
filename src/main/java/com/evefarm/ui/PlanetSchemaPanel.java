@@ -55,7 +55,8 @@ final class PlanetSchemaPanel extends TabPanel {
         this.service = appContext.planetPlanService;
         this.setup = service.setup();
         SettingsDao settings = appContext.settingsDao;
-        market = new PlanetMarket(appContext, this::show, status::setText);
+        market = new PlanetMarket(appContext.marketPriceService, appContext.planetPlanService,
+                appContext.sellingFeesService, this::show, status::setText);
         placeField = new PlanetPlaceField(service.places(), this::choose, this::browse);
         facts = new PlanetFacts(appContext.itemIconService, onPlan, onPriceHistory);
         diagram = new PlanetDiagram(appContext.itemIconService, new PlanetDiagram.Listener() {
@@ -196,7 +197,8 @@ final class PlanetSchemaPanel extends TabPanel {
 
     private void browse() {
         if (!loaded.isEmpty()) {
-            new ConstellationsDialog(SwingUtilities.getWindowAncestor(this), appContext, loaded.situation(), setup,
+            new ConstellationsDialog(SwingUtilities.getWindowAncestor(this), appContext.tableServices,
+                    appContext.settingsDao, appContext.planetPlanService, loaded.situation(), setup,
                     loaded.selling(terms()), place -> choose(place, 0)).setVisible(true);
         }
     }

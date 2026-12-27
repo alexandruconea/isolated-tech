@@ -1,13 +1,13 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TradeHubService;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.TableColumnStateDao;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.BuildPlanner;
 import com.evefarm.service.BuildPlanner.Plan;
 import com.evefarm.service.IndustryCalculator;
-import com.evefarm.service.IndustryCalculator.Invention;
 import com.evefarm.service.IndustryCalculator.MaterialLine;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.ItemIconService;
@@ -25,7 +25,6 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -77,14 +76,14 @@ final class IndustryProductionTabs {
     private int calculatedRuns;
     private int shownOption;
 
-    IndustryProductionTabs(AppContext appContext, Runnable onChange,
-                           BiConsumer<IndustryService.Result, IndustryService.Option> onOption,
+    IndustryProductionTabs(TableServices tableServices, SettingsDao settings, TradeHubService tradeHubService,
+                           Runnable onChange, BiConsumer<IndustryService.Result, IndustryService.Option> onOption,
                            Consumer<String> hint) {
-        this.settings = appContext.settingsDao;
+        this.settings = settings;
         this.onChange = onChange;
         this.onOption = onOption;
         this.hint = hint;
-        marketsTab = new IndustryMarketsTab(appContext.tradeHubService, appContext.tableColumnStateDao);
+        marketsTab = new IndustryMarketsTab(tradeHubService, tableServices.columns());
         layOut();
         restore();
         for (JSpinner spinner : List.of(componentMeSpinner, componentTeSpinner)) {
@@ -92,7 +91,7 @@ final class IndustryProductionTabs {
         }
         surplusCombo.addActionListener(e -> onChange.run());
         multibuyButton.addActionListener(e -> copyMultibuy());
-        installTables(appContext.tableColumnStateDao, appContext.itemIconService);
+        installTables(tableServices.columns(), tableServices.icons());
         tabs.addChangeListener(e -> loadShownMarkets());
     }
 

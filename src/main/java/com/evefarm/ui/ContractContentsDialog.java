@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.CorporationService;
+import com.evefarm.service.ContractService;
+import com.evefarm.service.TableServices;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.ContractItem;
 import com.evefarm.model.ContractRow;
@@ -48,7 +50,9 @@ final class ContractContentsDialog extends JDialog {
                     item -> item.totalValue() == null ? Isk.NONE : Isk.of(item.totalValue()),
                     "The unit price times the quantity"));
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final ContractService contractService;
+    private final CorporationService corporationService;
     private final ContractRow contract;
     private final ColumnTableModel<ContractItem> includedModel = new ColumnTableModel<>(ITEM_COLUMNS);
     private final ColumnTableModel<ContractItem> askedModel = new ColumnTableModel<>(ITEM_COLUMNS);
@@ -59,9 +63,12 @@ final class ContractContentsDialog extends JDialog {
     private final EmptyHint includedHint = EmptyHint.in(includedTable, "Loading the contract's items from EVE...");
     private final JPanel askedSection;
 
-    ContractContentsDialog(Window owner, AppContext appContext, ContractRow contract) {
+    ContractContentsDialog(Window owner, TableServices tableServices, ContractService contractService,
+                           CorporationService corporationService, ContractRow contract) {
         super(owner, "Contract - " + describe(contract), ModalityType.MODELESS);
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.contractService = contractService;
+        this.corporationService = corporationService;
         this.contract = contract;
         this.askedSection = section("Items asked for in return", askedTable, "contractItemsAsked", askedTotal);
         buildUi();
@@ -168,8 +175,8 @@ final class ContractContentsDialog extends JDialog {
 
     private JScrollPane scroll(JTable table, String widthKey) {
         TableStyler.style(table);
-        ColumnWidthMemory.install(table, widthKey, appContext.tableColumnStateDao);
-        EveEntityCells.install(table, appContext.itemIconService);
+        ColumnWidthMemory.install(table, widthKey, tableServices.columns());
+        EveEntityCells.install(table, tableServices.icons());
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(760, 200));
         return scroll;
@@ -178,9 +185,9 @@ final class ContractContentsDialog extends JDialog {
     private void loadItems() {
         BackgroundLoader.load(
                 () -> contract.corporation()
-                        ? appContext.contractService.priced(appContext.corporationService.contractItems(
+                        ? contractService.priced(corporationService.contractItems(
                                 contract.characterId(), contract.contractId()))
-                        : appContext.contractService.listContractItems(contract.characterId(), contract.contractId()),
+                        : contractService.listContractItems(contract.characterId(), contract.contractId()),
                 this::showItems, "the items of contract " + contract.contractId(), failure -> includedHint.say(
                         failure instanceof EsiException esi && (esi.statusCode() == 403 || esi.statusCode() == 404)
                                 ? "EVE doesn't show the items of this contract any more - it may have expired or "

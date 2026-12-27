@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.service.BackupRestoreService;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Text;
@@ -31,17 +30,17 @@ final class BackupRestoreFlow {
     private static final String RESTORE_TITLE = "Restore Data";
 
     private final JFrame owner;
-    private final AppContext appContext;
+    private final BackupRestoreService backupRestoreService;
     private final Consumer<Boolean> setMenusEnabled;
     private final Runnable exitApplication;
 
     private record RestoreCheck(String error, BackupRestoreService.PasswordNeeds needs) {
     }
 
-    BackupRestoreFlow(JFrame owner, AppContext appContext, Consumer<Boolean> setMenusEnabled,
+    BackupRestoreFlow(JFrame owner, BackupRestoreService backupRestoreService, Consumer<Boolean> setMenusEnabled,
                       Runnable exitApplication) {
         this.owner = owner;
-        this.appContext = appContext;
+        this.backupRestoreService = backupRestoreService;
         this.setMenusEnabled = setMenusEnabled;
         this.exitApplication = exitApplication;
     }
@@ -63,7 +62,7 @@ final class BackupRestoreFlow {
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
-                appContext.backupRestoreService.backupTo(destination);
+                backupRestoreService.backupTo(destination);
                 return null;
             }
 
@@ -109,9 +108,9 @@ final class BackupRestoreFlow {
         new SwingWorker<RestoreCheck, Void>() {
             @Override
             protected RestoreCheck doInBackground() {
-                String error = appContext.backupRestoreService.validateBackupFile(source);
+                String error = backupRestoreService.validateBackupFile(source);
                 return error != null ? new RestoreCheck(error, null)
-                        : new RestoreCheck(null, appContext.backupRestoreService.passwordNeeds(source));
+                        : new RestoreCheck(null, backupRestoreService.passwordNeeds(source));
             }
 
             @Override
@@ -184,7 +183,7 @@ final class BackupRestoreFlow {
         new SwingWorker<BackupRestoreService.Staged, Void>() {
             @Override
             protected BackupRestoreService.Staged doInBackground() throws Exception {
-                return appContext.backupRestoreService.stageRestore(source, password);
+                return backupRestoreService.stageRestore(source, password);
             }
 
             @Override

@@ -38,8 +38,8 @@ final class GasReactionsTab extends JPanel {
         JLabel countLabel = new JLabel(" ");
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
-        support = new DataTablePanelSupport<>(appContext, "gasReactions", model, table, filterBarContainer,
-                countLabel, "reactions", this::rows);
+        support = new DataTablePanelSupport<>(appContext.tableServices, "gasReactions", model, table,
+                filterBarContainer, countLabel, "reactions", this::rows);
         support.setEmptyText("Reading the reactions and their prices...");
         support.init();
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)),

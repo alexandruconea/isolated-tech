@@ -76,7 +76,7 @@ class PlanetDialogsTest {
 
     @Test
     void theCharactersWhoBuildAreChosen() throws Exception {
-        with(() -> new PlanetCharactersDialog(null, context, situation, plan), shown -> {
+        with(() -> new PlanetCharactersDialog(null, context.tableServices, situation, plan), shown -> {
             JTable table = Parts.all(shown, JTable.class).getFirst();
             assertEquals(List.of("Novice", "Pilot"), Parts.column(table, "Character"));
             assertEquals(List.of("0 of 2", "0 of 6"), Parts.column(table, "Colonies"));
@@ -126,7 +126,8 @@ class PlanetDialogsTest {
     }
 
     private JTable constellations(PlanetPlanSetup setup, List<Place> chosen) throws Exception {
-        SwingUtilities.invokeAndWait(() -> dialog = new ConstellationsDialog(null, context, situation, setup,
+        SwingUtilities.invokeAndWait(() -> dialog = new ConstellationsDialog(null, context.tableServices,
+                context.settingsDao, context.planetPlanService, situation, setup,
                 new Selling(Prices.NONE, MarketPrice.TRADED, 0), chosen::add));
         return Parts.all(dialog, JTable.class).getFirst();
     }

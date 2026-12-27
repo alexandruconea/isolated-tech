@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.OrePile;
 import com.evefarm.service.OreShopping;
@@ -63,16 +63,15 @@ final class RefiningNeedsTab extends JPanel {
         }
     }
 
-    RefiningNeedsTab(AppContext appContext, IntConsumer openHistory) {
+    RefiningNeedsTab(TableServices tableServices, SettingsDao settings, IntConsumer openHistory) {
         super(new BorderLayout());
-        SettingsDao settings = appContext.settingsDao;
         box = new PasteBox(settings, SettingsDao.REFINING_NEEDS, "What you need",
                 "Paste the minerals you need, or the\nshopping list of the Calculator, or type:\n1,000,000 Tritanium",
                 text -> recompute());
-        SortableTables.withColumnChooser(table, model, "orePurchases", appContext.tableColumnStateDao);
-        SortableTables.withColumnChooser(needsTable, needsModel, "oreNeeds", appContext.tableColumnStateDao);
-        RefiningParts.finish(appContext, table, model);
-        RefiningParts.finish(appContext, needsTable, needsModel);
+        SortableTables.withColumnChooser(table, model, "orePurchases", tableServices.columns());
+        SortableTables.withColumnChooser(needsTable, needsModel, "oreNeeds", tableServices.columns());
+        RefiningParts.finish(tableServices.icons(), table, model);
+        RefiningParts.finish(tableServices.icons(), needsTable, needsModel);
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)),
                 purchase -> openHistory.accept(purchase.typeId()));
         Clicks.twice(needsTable, point -> needsModel.shownAt(needsTable, needsTable.rowAtPoint(point)),

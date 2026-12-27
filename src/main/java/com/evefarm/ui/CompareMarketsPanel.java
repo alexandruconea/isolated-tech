@@ -214,7 +214,7 @@ final class CompareMarketsPanel extends TabPanel {
             JPanel filterBarContainer = new JPanel();
             JLabel countLabel = new JLabel(" ");
             FilteredTable.layOut(this, filterBarContainer, new JScrollPane(table), countLabel);
-            support = new DataTablePanelSupport<>(appContext, "compareMarkets." + markets.stream()
+            support = new DataTablePanelSupport<>(appContext.tableServices, "compareMarkets." + markets.stream()
                     .map(market -> String.valueOf(market.id())).collect(Collectors.joining(".")), model, table,
                     filterBarContainer, countLabel, "items", rows);
             support.setEmptyText("Reading the prices...");

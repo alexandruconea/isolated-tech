@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.AgentImportService;
+import com.evefarm.service.AgentService;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AgentRow;
 import com.evefarm.util.DateUtil;
@@ -26,7 +28,10 @@ public final class AgentsPanel extends TabPanel {
     private static final Logger LOG = Logger.getLogger(AgentsPanel.class.getName());
     private static final String PANEL_KEY = "agents";
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final AgentService agentService;
+    private final AgentImportService agentImportService;
+    private final SettingsDao settingsDao;
     private final AgentsTableModel tableModel = new AgentsTableModel();
     private final JButton refreshButton = new JButton("Refresh Agent Data...");
     private final JButton mapButton = new JButton("Show on Map", FontAwesome.menu("map"));
@@ -38,8 +43,12 @@ public final class AgentsPanel extends TabPanel {
     private DataTablePanelSupport<AgentRow> support;
     private Long wanted;
 
-    public AgentsPanel(AppContext appContext, LongConsumer showOnMap) {
-        this.appContext = appContext;
+    public AgentsPanel(TableServices tableServices, AgentService agentService, AgentImportService agentImportService,
+                       SettingsDao settingsDao, LongConsumer showOnMap) {
+        this.tableServices = tableServices;
+        this.agentService = agentService;
+        this.agentImportService = agentImportService;
+        this.settingsDao = settingsDao;
         initComponents();
         postInit(showOnMap);
     }
@@ -48,8 +57,8 @@ public final class AgentsPanel extends TabPanel {
         refreshButton.addActionListener(e -> refreshAgentData());
         updateStatusLabel();
 
-        support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "agents", appContext.agentService::all);
+        support = new DataTablePanelSupport<>(tableServices, PANEL_KEY, tableModel, table, filterBarContainer,
+                countLabel, "agents", agentService::all);
         support.setOnRowsShown(this::revealWanted);
         support.setEmptyText("No agents yet.\nClick Refresh Agent Data... to download the agents of EVE.");
         support.init();
@@ -61,7 +70,7 @@ public final class AgentsPanel extends TabPanel {
                 .ifPresent(link -> showOnMap.accept(link.agentId())));
         table.getSelectionModel().addListSelectionListener(e ->
                 mapButton.setEnabled(MapLink.ofRow(table, table.getSelectedRow()).isPresent()));
-        appContext.agentImportService.addImportListener(() -> SwingUtilities.invokeLater(() -> {
+        agentImportService.addImportListener(() -> SwingUtilities.invokeLater(() -> {
             updateStatusLabel();
             support.reload();
         }));
@@ -97,7 +106,7 @@ public final class AgentsPanel extends TabPanel {
         new SwingWorker<Integer, Void>() {
             @Override
             protected Integer doInBackground() {
-                return appContext.agentImportService.importAgents();
+                return agentImportService.importAgents();
             }
 
             @Override
@@ -123,12 +132,12 @@ public final class AgentsPanel extends TabPanel {
     }
 
     private void updateStatusLabel() {
-        String lastImported = appContext.settingsDao.get(SettingsDao.AGENTS_LAST_IMPORTED_AT).orElse(null);
+        String lastImported = settingsDao.get(SettingsDao.AGENTS_LAST_IMPORTED_AT).orElse(null);
         String status = lastImported == null ? "Never imported yet"
                 : "Last imported: " + DateUtil.formatIsoInstant(lastImported);
         statusLabel.setText(status);
         if (lastImported != null) {
-            BackgroundLoader.load(statusGeneration, appContext.agentService::hasAgentsWithoutLocationIds, without -> {
+            BackgroundLoader.load(statusGeneration, agentService::hasAgentsWithoutLocationIds, without -> {
                 if (without) {
                     statusLabel.setText(status + " - click Refresh Agent Data once to add the zKillboard links.");
                 }

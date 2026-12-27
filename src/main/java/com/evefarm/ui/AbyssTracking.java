@@ -68,7 +68,8 @@ final class AbyssTracking {
         this.near = near;
         this.reloadRuns = reloadRuns;
         characterCombo = new CharacterCombo(appContext.characterService);
-        cargo = new AbyssCargo(appContext, notifier, near, new CargoPage());
+        cargo = new AbyssCargo(appContext.abyssLootService, appContext.abyssRunService, appContext.settingsDao,
+                notifier, near, new CargoPage());
         voicePanel = new AbyssVoicePanel(appContext);
         restoreChoices();
         listen();

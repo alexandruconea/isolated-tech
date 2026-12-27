@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.SellingFeesService;
+import com.evefarm.service.PlanetPlanService;
+import com.evefarm.service.MarketPriceService;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.PlanetItem;
 import com.evefarm.model.PlanetTier;
@@ -17,7 +19,9 @@ import java.util.function.Consumer;
 
 final class PlanetMarket implements PriceLoader.Source<PlanetMarket.Loaded> {
 
-    private final AppContext appContext;
+    private final MarketPriceService marketPriceService;
+    private final PlanetPlanService planetPlanService;
+    private final SellingFeesService sellingFeesService;
     private final PriceLoader<Loaded> loader;
 
     record Loaded(Situation situation, Prices prices, SellingFees fees) {
@@ -37,9 +41,12 @@ final class PlanetMarket implements PriceLoader.Source<PlanetMarket.Loaded> {
         }
     }
 
-    PlanetMarket(AppContext appContext, Consumer<Loaded> show, Consumer<String> say) {
-        this.appContext = appContext;
-        this.loader = new PriceLoader<>(appContext.marketPriceService, this, "planetary products", show, say);
+    PlanetMarket(MarketPriceService marketPriceService, PlanetPlanService planetPlanService,
+                 SellingFeesService sellingFeesService, Consumer<Loaded> show, Consumer<String> say) {
+        this.marketPriceService = marketPriceService;
+        this.planetPlanService = planetPlanService;
+        this.sellingFeesService = sellingFeesService;
+        this.loader = new PriceLoader<>(marketPriceService, this, "planetary products", show, say);
     }
 
     void load(MarketPlace place, boolean again) {
@@ -53,11 +60,11 @@ final class PlanetMarket implements PriceLoader.Source<PlanetMarket.Loaded> {
 
     @Override
     public Loaded read(MarketPlace place, Duration maxAge) {
-        Situation situation = appContext.planetPlanService.situation();
+        Situation situation = planetPlanService.situation();
         List<Integer> typeIds = Arrays.stream(PlanetTier.values())
                 .flatMap(tier -> situation.chains().items(tier).stream()).map(PlanetItem::typeId).toList();
-        return new Loaded(situation, appContext.marketPriceService.prices(place, typeIds, maxAge),
-                appContext.sellingFeesService.feesAt(place));
+        return new Loaded(situation, marketPriceService.prices(place, typeIds, maxAge),
+                sellingFeesService.feesAt(place));
     }
 
     @Override

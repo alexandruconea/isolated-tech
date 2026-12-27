@@ -71,6 +71,7 @@ import com.evefarm.service.SkillService;
 import com.evefarm.service.StandingService;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapService;
+import com.evefarm.service.TableServices;
 import com.evefarm.service.TrackerCombinationService;
 import com.evefarm.service.TrackerHistoryService;
 import com.evefarm.service.TrackerSnapshotService;
@@ -103,6 +104,7 @@ public final class AppContext {
     public final PlaceNameService placeNameService;
     public final EntityNameCacheService entityNameCacheService;
     public final ItemIconService itemIconService;
+    public final TableServices tableServices;
 
     public final NpcCatalogService npcCatalogService;
     public final IndustryCatalogService industryCatalogService;
@@ -201,6 +203,7 @@ public final class AppContext {
                 daos.walletJournal, apis.universe, apis.adam4Eve);
         this.entityNameCacheService = new EntityNameCacheService(apis.universe, daos.entityNameCache);
         this.itemIconService = new ItemIconService(AppPaths.iconCacheDir());
+        this.tableServices = new TableServices(tableColumnStateDao, savedFilterService, itemIconService);
 
         this.npcCatalogService = new NpcCatalogService(apis.staticData, daos.npcType, daos.itemType, settingsDao,
                 daos.kill);

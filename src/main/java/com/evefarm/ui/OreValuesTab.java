@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.TableServices;
 import com.evefarm.model.MarketPrice;
 import com.evefarm.model.OreKind;
 import com.evefarm.service.MarketPriceService.Prices;
@@ -22,17 +22,18 @@ final class OreValuesTab extends JPanel {
     private final PriceStrip strip;
     private final transient DataTablePanelSupport<OreValueLine> support;
 
-    OreValuesTab(AppContext appContext, OreKind kind, Supplier<List<OreValueLine>> lines, IntConsumer openHistory) {
+    OreValuesTab(TableServices tableServices, OreKind kind, Supplier<List<OreValueLine>> lines,
+                 IntConsumer openHistory) {
         super(new BorderLayout());
         this.kind = kind;
         model = new OreValuesTableModel(kind);
-        strip = new PriceStrip(appContext.itemIconService, openHistory);
+        strip = new PriceStrip(tableServices.icons(), openHistory);
         JTable table = new Lines();
         JPanel filterBarContainer = new JPanel();
         JLabel countLabel = new JLabel(" ");
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
-        support = new DataTablePanelSupport<>(appContext, "oreValues." + kind.name(), model, table,
+        support = new DataTablePanelSupport<>(tableServices, "oreValues." + kind.name(), model, table,
                 filterBarContainer, countLabel, noun(kind), lines);
         support.setEmptyText("Reading the ores and their prices...");
         support.init();

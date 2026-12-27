@@ -110,20 +110,25 @@ class SmallWindowTest {
 
     @Test
     void npcKills() throws Exception {
-        everythingIsInSight(KillsPanel::new, "Show", "Export PDF...", "All Profiles");
-        everythingIsInSight(SpawnsPanel::new, "Save as .txt...");
-        everythingIsInSight(OfficersPanel::new, "Scan Gamelogs", "Add...", "Save");
+        everythingIsInSight(context -> new KillsPanel(context.tableServices, context.characterService,
+                context.killService, context.killsReportService), "Show", "Export PDF...", "All Profiles");
+        everythingIsInSight(context -> new SpawnsPanel(context.tableServices, context.officerService),
+                "Save as .txt...");
+        everythingIsInSight(context -> new OfficersPanel(context.tableServices, context.officerService,
+                context.killService), "Scan Gamelogs", "Add...", "Save");
     }
 
     @Test
     void whatToBuild() throws Exception {
-        everythingIsInSight(context -> new WhatToBuildPanel(context, () -> null, ranked -> {
+        everythingIsInSight(context -> new WhatToBuildPanel(context.tableServices, context.settingsDao,
+                context.buildRankingService, context.characterService, () -> null, ranked -> {
         }), "Other", "JComboBox Show only one category of products, such as Ship or Charge");
     }
 
     @Test
     void planetary() throws Exception {
-        everythingIsInSight(PlanetaryPanel::new, "Only colonies that need attention", "Back to Now");
+        everythingIsInSight(context -> new PlanetaryPanel(context.planetaryService, context.characterService,
+                context.settingsDao, context.itemIconService), "Only colonies that need attention", "Back to Now");
     }
 
     @Test
@@ -191,18 +196,21 @@ class SmallWindowTest {
 
     @Test
     void clones() throws Exception {
-        everythingIsInSight(ClonesPanel::new, "CharacterCombo null");
+        everythingIsInSight(context -> new ClonesPanel(context.cloneService, context.characterService,
+                context.itemIconService), "CharacterCombo null");
     }
 
     @Test
     void standings() throws Exception {
-        everythingIsInSight(context -> new StandingsPanel(context, agent -> {
+        everythingIsInSight(context -> new StandingsPanel(context.tableServices, context.settingsDao,
+                context.agentImportService, context.standingService, agent -> {
         }), "Save...", "Load...");
     }
 
     @Test
     void agents() throws Exception {
-        everythingIsInSight(context -> new AgentsPanel(context, agent -> {
+        everythingIsInSight(context -> new AgentsPanel(context.tableServices, context.agentService,
+                context.agentImportService, context.settingsDao, agent -> {
         }), "Refresh Agent Data...", "Show on Map");
     }
 

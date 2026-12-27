@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.MarketPriceService;
+import com.evefarm.service.PriceHistoryService;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.MarketQuote;
@@ -49,7 +51,9 @@ final class PriceDetails extends JPanel {
     private static final int ICON = 32;
     private static final int ROOMY = 640;
 
-    private final transient AppContext appContext;
+    private final transient TableServices tableServices;
+    private final transient PriceHistoryService priceHistoryService;
+    private final transient MarketPriceService marketPriceService;
     private final transient SettingsDao settings;
     private final JLabel title = Titles.headline(new JLabel(" "));
     private final JButton yoursButton = new JButton("Add to Your List", Icons.MAIN);
@@ -71,14 +75,17 @@ final class PriceDetails extends JPanel {
     private record Read(Histories histories, MarketQuote quote) {
     }
 
-    PriceDetails(AppContext appContext, IntConsumer toggleYours) {
+    PriceDetails(TableServices tableServices, SettingsDao settings, PriceHistoryService priceHistoryService,
+                 MarketPriceService marketPriceService, IntConsumer toggleYours) {
         super(new BorderLayout(0, 6));
-        this.appContext = appContext;
-        this.settings = appContext.settingsDao;
+        this.tableServices = tableServices;
+        this.priceHistoryService = priceHistoryService;
+        this.marketPriceService = marketPriceService;
+        this.settings = settings;
         this.period = settings.getEnum(SettingsDao.PRICE_HISTORY_PERIOD, PricePeriod.class)
                 .orElse(PricePeriod.THREE_MONTHS);
         this.chart = new PriceChart(settings, periodGroup::clearSelection);
-        SortableTables.withColumnChooser(daysTable, days, "priceDays", appContext.tableColumnStateDao);
+        SortableTables.withColumnChooser(daysTable, days, "priceDays", tableServices.columns());
         ColumnCopySupport.install(daysTable, days);
         daysHint = EmptyHint.in(daysTable);
         yoursButton.addActionListener(e -> toggleYours.accept(item.typeId()));
@@ -148,7 +155,7 @@ final class PriceDetails extends JPanel {
         boolean same = isShowing(newItem, newRegion);
         item = newItem;
         region = newRegion;
-        title.setIcon(appContext.itemIconService.liveImage(EveImage.item(newItem.typeId()), ICON));
+        title.setIcon(tableServices.icons().liveImage(EveImage.item(newItem.typeId()), ICON));
         title.setText(newItem.name());
         showYours(yours);
         if (same && !again) {
@@ -156,7 +163,7 @@ final class PriceDetails extends JPanel {
         }
         int current = generation.incrementAndGet();
         say("Reading its prices in " + newRegion.name() + "...");
-        BackgroundLoader.load(current, generation, () -> appContext.priceHistoryService.saved(newRegion.id(),
+        BackgroundLoader.load(current, generation, () -> priceHistoryService.saved(newRegion.id(),
                 List.of(newItem.typeId()), LocalDate.EPOCH), saved -> {
             if (!same) {
                 quote = null;
@@ -170,9 +177,9 @@ final class PriceDetails extends JPanel {
     private void readNew(int current, boolean again) {
         Item wanted = item;
         MarketPlace in = region;
-        BackgroundLoader.load(current, generation, () -> new Read(appContext.priceHistoryService.read(in.id(),
+        BackgroundLoader.load(current, generation, () -> new Read(priceHistoryService.read(in.id(),
                 List.of(wanted.typeId()), LocalDate.EPOCH, (done, total) -> {
-                }), appContext.marketPriceService.prices(in, List.of(wanted.typeId()),
+                }), marketPriceService.prices(in, List.of(wanted.typeId()),
                 again ? Duration.ZERO : MAX_AGE).quotes().get(wanted.typeId())), read -> {
             boolean first = history.isEmpty();
             history = read.histories().of(wanted.typeId());

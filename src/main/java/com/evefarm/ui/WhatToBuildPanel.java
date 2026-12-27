@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.CharacterService;
+import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TechLevel;
@@ -49,7 +50,9 @@ final class WhatToBuildPanel extends TabPanel {
             "Your characters changed - click Rank Again to rank with the new ones.";
     private static final String[] SCOPES = {"Yours and your corporations'", "All in EVE"};
 
-    private final AppContext appContext;
+    private final SettingsDao settingsDao;
+    private final BuildRankingService buildRankingService;
+    private final CharacterService characterService;
     private final Supplier<IndustryService.Settings> calculatorSettings;
     private final WhatToBuildTableModel model = new WhatToBuildTableModel();
     private final JTable table = new JTable();
@@ -75,10 +78,13 @@ final class WhatToBuildPanel extends TabPanel {
     private boolean charactersChanged;
     private boolean filling;
 
-    WhatToBuildPanel(AppContext appContext, Supplier<IndustryService.Settings> calculatorSettings,
+    WhatToBuildPanel(TableServices tableServices, SettingsDao settingsDao, BuildRankingService buildRankingService,
+                     CharacterService characterService, Supplier<IndustryService.Settings> calculatorSettings,
                      Consumer<Ranked> openInCalculator) {
         super(new BorderLayout());
-        this.appContext = appContext;
+        this.settingsDao = settingsDao;
+        this.buildRankingService = buildRankingService;
+        this.characterService = characterService;
         this.calculatorSettings = calculatorSettings;
         loadChoices();
 
@@ -132,7 +138,7 @@ final class WhatToBuildPanel extends TabPanel {
         JLabel countLabel = new JLabel("0 blueprints");
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
-        support = new DataTablePanelSupport<>(appContext, KEY, model, table, filterBarContainer, countLabel,
+        support = new DataTablePanelSupport<>(tableServices, KEY, model, table, filterBarContainer, countLabel,
                 "blueprints", this::shownRows);
         support.init();
         table.setToolTipText("Double-click a blueprint to open it in the Calculator");
@@ -143,10 +149,9 @@ final class WhatToBuildPanel extends TabPanel {
     }
 
     private void loadChoices() {
-        SettingsDao settings = appContext.settingsDao;
-        everything = "all".equals(settings.getOrDefault(SettingsDao.WHAT_TO_BUILD_SCOPE, ""));
+        everything = "all".equals(settingsDao.getOrDefault(SettingsDao.WHAT_TO_BUILD_SCOPE, ""));
         scopeCombo.setSelectedIndex(everything ? 1 : 0);
-        String saved = settings.getOrDefault(SettingsDao.WHAT_TO_BUILD_TECH, "");
+        String saved = settingsDao.getOrDefault(SettingsDao.WHAT_TO_BUILD_TECH, "");
         Set<TechLevel> levels = saved.isBlank() ? EnumSet.allOf(TechLevel.class) : Arrays.stream(saved.split(","))
                 .map(String::strip)
                 .flatMap(name -> Arrays.stream(TechLevel.values()).filter(level -> level.name().equals(name)))
@@ -155,7 +160,7 @@ final class WhatToBuildPanel extends TabPanel {
             techBoxes.put(level, new JCheckBox(level.label(), levels.contains(level)));
         }
         techLevels = levels;
-        String savedCategory = settings.getOrDefault(SettingsDao.WHAT_TO_BUILD_CATEGORY, "");
+        String savedCategory = settingsDao.getOrDefault(SettingsDao.WHAT_TO_BUILD_CATEGORY, "");
         category = savedCategory.isBlank() ? null : savedCategory;
         if (category != null) {
             categoryCombo.addItem(category);
@@ -192,7 +197,7 @@ final class WhatToBuildPanel extends TabPanel {
     private void scopeChanged() {
         everything = scopeCombo.getSelectedIndex() == 1;
         assumptions.setVisible(everything);
-        appContext.settingsDao.set(SettingsDao.WHAT_TO_BUILD_SCOPE, everything ? "all" : "mine");
+        settingsDao.set(SettingsDao.WHAT_TO_BUILD_SCOPE, everything ? "all" : "mine");
         if (computed.containsKey(everything)) {
             showRanking();
         } else if (!ranking) {
@@ -210,9 +215,9 @@ final class WhatToBuildPanel extends TabPanel {
         techLevels = levels;
         Object selected = categoryCombo.getSelectedItem();
         category = selected == null || ALL_CATEGORIES.equals(selected) ? null : selected.toString();
-        appContext.settingsDao.set(SettingsDao.WHAT_TO_BUILD_TECH,
+        settingsDao.set(SettingsDao.WHAT_TO_BUILD_TECH,
                 levels.stream().map(Enum::name).collect(Collectors.joining(",")));
-        appContext.settingsDao.set(SettingsDao.WHAT_TO_BUILD_CATEGORY, category == null ? "" : category);
+        settingsDao.set(SettingsDao.WHAT_TO_BUILD_CATEGORY, category == null ? "" : category);
         showRanking();
     }
 
@@ -237,7 +242,7 @@ final class WhatToBuildPanel extends TabPanel {
         if (wanted.isEmpty()) {
             return;
         }
-        BackgroundLoader.load(soldGeneration, () -> appContext.buildRankingService.soldPerDay(wanted), read -> {
+        BackgroundLoader.load(soldGeneration, () -> buildRankingService.soldPerDay(wanted), read -> {
             soldPerDay.putAll(read);
             support.reload();
         }, "how many sell a day", failure -> {
@@ -257,7 +262,7 @@ final class WhatToBuildPanel extends TabPanel {
         status.setText(scope ? "Working out every blueprint in EVE with the Calculator's settings - this takes "
                 + "about a minute..." : "Working out each of your blueprints with the Calculator's settings...");
         BackgroundLoader.load(generation,
-                () -> appContext.buildRankingService.rank(settings, scope, (done, total) ->
+                () -> buildRankingService.rank(settings, scope, (done, total) ->
                         SwingUtilities.invokeLater(() -> {
                             progress.setMaximum(total);
                             progress.setValue(done);
@@ -307,7 +312,7 @@ final class WhatToBuildPanel extends TabPanel {
     }
 
     private String characterName(Long characterId) {
-        return characterId == null ? null : appContext.characterService.listCharacters().stream()
+        return characterId == null ? null : characterService.listCharacters().stream()
                 .filter(character -> character.characterId() == characterId)
                 .map(EveCharacter::characterName).findFirst().orElse(null);
     }

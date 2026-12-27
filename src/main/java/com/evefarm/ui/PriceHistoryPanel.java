@@ -69,7 +69,8 @@ final class PriceHistoryPanel extends TabPanel {
         this.settings = appContext.settingsDao;
         regionCombo = new MarketCombo(settings, SettingsDao.PRICE_HISTORY_REGION, MarketPlaces.regions(),
                 MarketPlaces.regionOf(MarketPlace.JITA), () -> load(false));
-        details = new PriceDetails(appContext, this::toggleYours);
+        details = new PriceDetails(appContext.tableServices, appContext.settingsDao, appContext.priceHistoryService,
+                appContext.marketPriceService, this::toggleYours);
         SortableTables.withColumnChooser(table, model, "priceList", appContext.tableColumnStateDao);
         EveEntityCells.install(table, appContext.itemIconService);
         Sparkline.install(table);

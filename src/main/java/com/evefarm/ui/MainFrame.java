@@ -48,9 +48,11 @@ public final class MainFrame extends JFrame {
         this.appContext = appContext;
         tray = new MainTray(this, this::exitApplication);
         pages = new MainPages(this, appContext, tray::showNotification);
-        updateChecks = new UpdateChecks(this, appContext, tray::showNotification, this::exitApplication);
+        updateChecks = new UpdateChecks(this, appContext.settingsDao, appContext.updateService,
+                appContext.updateInstaller, tray::showNotification, this::exitApplication);
         dataUpdater = new DataUpdater(appContext);
-        backupRestoreFlow = new BackupRestoreFlow(this, appContext, this::allowBackups, this::exitApplication);
+        backupRestoreFlow = new BackupRestoreFlow(this, appContext.backupRestoreService, this::allowBackups,
+                this::exitApplication);
         initComponents();
         postInit();
     }

@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.RefiningService;
+import com.evefarm.service.CharacterService;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.Refinery;
 import com.evefarm.model.Refinery.Implant;
@@ -34,7 +35,8 @@ final class RefiningSetupDialog extends JDialog {
     private static final int INDENT = 24;
     private static final int FIELD_WIDTH = 210;
 
-    private final transient AppContext appContext;
+    private final transient CharacterService characterService;
+    private final transient RefiningService refiningService;
     private final transient Runnable onSaved;
     private final JRadioButton fixedRadio = new JRadioButton("One yield for everything");
     private final JRadioButton workedOutRadio = new JRadioButton("Worked out from skills and structure");
@@ -53,12 +55,14 @@ final class RefiningSetupDialog extends JDialog {
     private final YieldsPreview preview = new YieldsPreview();
     private boolean filling;
 
-    RefiningSetupDialog(Window owner, AppContext appContext, Runnable onSaved) {
+    RefiningSetupDialog(Window owner, CharacterService characterService, RefiningService refiningService,
+                        Runnable onSaved) {
         super(owner, "Refining Yield", ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.characterService = characterService;
+        this.refiningService = refiningService;
         this.onSaved = onSaved;
-        this.characterCombo = new CharacterCombo(appContext.characterService, List.of(ALL_AT_FIVE));
-        fill(appContext.refiningService.setup());
+        this.characterCombo = new CharacterCombo(characterService, List.of(ALL_AT_FIVE));
+        fill(refiningService.setup());
         buildUi();
         listen();
         changed();
@@ -82,7 +86,7 @@ final class RefiningSetupDialog extends JDialog {
             yieldSpinner.setValue(setup.fixedYield() * 100);
             gasYieldSpinner.setValue(setup.fixedGasYield() * 100);
             characterCombo.reload(setup.characterId() == null ? ALL_AT_FIVE
-                    : appContext.characterService.listCharacters().stream()
+                    : characterService.listCharacters().stream()
                     .filter(character -> character.characterId() == setup.characterId())
                     .map(EveCharacter::characterName).findFirst().orElse(ALL_AT_FIVE));
             implantCombo.setSelectedItem(setup.implant());
@@ -177,7 +181,7 @@ final class RefiningSetupDialog extends JDialog {
         characterCombo.addActionListener(e -> {
             Long characterId = characterId();
             implantCombo.setSelectedItem(characterId == null ? Implant.RX_804
-                    : appContext.refiningService.implant(characterId));
+                    : refiningService.implant(characterId));
             changed();
         });
     }
@@ -198,7 +202,7 @@ final class RefiningSetupDialog extends JDialog {
         for (JComboBox<?> combo : List.of(locationCombo, oreRigCombo, iceRigCombo, moonRigCombo)) {
             combo.setEnabled(rigs);
         }
-        preview.show(appContext.refiningService.refining(setup()));
+        preview.show(refiningService.refining(setup()));
     }
 
     private Refinery refinery() {
@@ -213,7 +217,7 @@ final class RefiningSetupDialog extends JDialog {
     }
 
     private void save() {
-        appContext.refiningService.save(setup());
+        refiningService.save(setup());
         dispose();
         onSaved.run();
     }
