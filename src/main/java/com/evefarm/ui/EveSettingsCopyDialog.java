@@ -2,6 +2,8 @@ package com.evefarm.ui;
 
 import com.evefarm.AppContext;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.service.EntityNameCacheService;
+import com.evefarm.service.EveSettingsService;
 import com.evefarm.service.EveSettingsService.CopyRequest;
 import com.evefarm.service.EveSettingsService.CopyResult;
 import com.evefarm.service.EveSettingsService.Profile;
@@ -28,15 +30,14 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.GridBagConstraints;
 import java.awt.GraphicsConfiguration;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.font.FontRenderContext;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -46,7 +47,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -56,8 +61,14 @@ public final class EveSettingsCopyDialog extends JDialog {
     private static final Logger LOG = Logger.getLogger(EveSettingsCopyDialog.class.getName());
     private static final DateTimeFormatter MODIFIED_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+    private static final String HOW_IT_WORKS = "Select a source and a target. Isolated Tech creates a verified "
+            + "backup before replacing an existing file. Keep EVE Online closed during the operation.";
 
-    private final AppContext appContext;
+    private record Answer<T>(T value, String problem) {
+    }
+
+    private final EveSettingsService settingsService;
+    private final EntityNameCacheService names;
     private final Long preferredSourceId;
     private final Map<Long, String> characterNames = new HashMap<>();
     private volatile Map<Long, List<Long>> accountCharacters = Map.of();
@@ -76,24 +87,30 @@ public final class EveSettingsCopyDialog extends JDialog {
     private final JButton browseButton = new JButton("Browse...");
     private final JButton rescanButton = new JButton("Rescan", Icons.REFRESH);
     private final JButton closeButton = new JButton("Close", Icons.CANCEL);
+    private final AtomicInteger generation = new AtomicInteger();
 
     private ScanResult scan;
     private SwingWorker<CopyResult, Void> copyWorker;
     private SwingWorker<Map<Long, String>, Void> nameWorker;
     private boolean updating;
+    private boolean reading;
 
     public EveSettingsCopyDialog(Window owner, AppContext appContext, Long preferredSourceId) {
+        this(owner, appContext.eveSettingsService, appContext.entityNameCacheService,
+                appContext.characterService.listCharacters(), preferredSourceId);
+    }
+
+    EveSettingsCopyDialog(Window owner, EveSettingsService settingsService, EntityNameCacheService names,
+                          List<EveCharacter> characters, Long preferredSourceId) {
         super(owner, "Copy EVE Settings", ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.settingsService = settingsService;
+        this.names = names;
         this.preferredSourceId = preferredSourceId;
-        for (EveCharacter character : appContext.characterService.listCharacters()) {
-            characterNames.put(character.characterId(), character.characterName());
-        }
+        characters.forEach(character -> characterNames.put(character.characterId(), character.characterName()));
         buildUi();
-        loadProfiles();
+        loadProfiles(HOW_IT_WORKS);
         pack();
         setMinimumSize(new Dimension(690, getHeight()));
-        fitAccountChoices();
         setLocationRelativeTo(owner);
     }
 
@@ -108,7 +125,8 @@ public final class EveSettingsCopyDialog extends JDialog {
         int left = bounds.x + taskbar.left;
         int usableWidth = bounds.width - taskbar.left - taskbar.right;
         int width = Math.min(getWidth() + shortBy, usableWidth);
-        setBounds(Math.max(left, Math.min(getX(), left + usableWidth - width)), getY(), width, getHeight());
+        int x = Math.clamp(getX() - (width - getWidth()) / 2, left, left + usableWidth - width);
+        setBounds(x, getY(), width, getHeight());
         validate();
     }
 
@@ -173,7 +191,7 @@ public final class EveSettingsCopyDialog extends JDialog {
         Dialogs.fill(this, content, Dialogs.confirming(this, copyButton, closeButton));
 
         browseButton.addActionListener(e -> browse());
-        rescanButton.addActionListener(e -> loadProfiles());
+        rescanButton.addActionListener(e -> loadProfiles(HOW_IT_WORKS));
         sourceProfile.addActionListener(e -> profilesChanged());
         targetProfile.addActionListener(e -> profilesChanged());
         ComboFilter.install(sourceCharacter);
@@ -222,47 +240,77 @@ public final class EveSettingsCopyDialog extends JDialog {
         if (scan != null) {
             chooser.setCurrentDirectory(scan.settingsRoot().toFile());
         }
-        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-        try {
-            appContext.eveSettingsService.setSettingsDirectory(chooser.getSelectedFile().toPath());
-            loadProfiles();
-        } catch (Exception e) {
-            showError("Invalid EVE settings folder", e);
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            useFolder(chooser.getSelectedFile().toPath());
         }
     }
 
-    private void loadProfiles() {
+    void useFolder(Path chosen) {
+        read(() -> {
+            settingsService.setSettingsDirectory(chosen);
+            return answer(settingsService::scan);
+        }, "the chosen EVE settings folder", folder -> {
+            if (folder.problem() == null) {
+                show(folder.value(), HOW_IT_WORKS);
+            } else {
+                showError("Invalid EVE settings folder", folder.problem());
+            }
+        });
+    }
+
+    private void loadProfiles(String whenFound) {
+        status.setText("Looking for EVE's settings on this computer...");
+        read(settingsService::scan, "the EVE settings profiles", found -> show(found, whenFound));
+    }
+
+    private <T> void read(Callable<T> work, String what, Consumer<Answer<T>> then) {
+        reading = true;
+        updateControls();
+        BackgroundLoader.load(generation, () -> answer(work), answer -> {
+            reading = false;
+            if (isDisplayable()) {
+                then.accept(answer);
+            }
+            updateControls();
+        }, what);
+    }
+
+    private static <T> Answer<T> answer(Callable<T> work) {
         try {
-            scan = appContext.eveSettingsService.scan();
-            directoryField.setText(scan.settingsRoot().toString());
-            updating = true;
-            sourceProfile.removeAllItems();
-            targetProfile.removeAllItems();
-            for (Profile profile : scan.profiles()) {
-                sourceProfile.addItem(profile);
-                targetProfile.addItem(profile);
-            }
-            int preferredProfile = profileContaining(preferredSourceId);
-            if (preferredProfile >= 0) {
-                sourceProfile.setSelectedIndex(preferredProfile);
-                targetProfile.setSelectedIndex(preferredProfile);
-            }
-            updating = false;
-            profilesChanged();
-            status.setText("Select a source and a target. Isolated Tech creates a verified backup before replacing "
-                    + "an existing file. Keep EVE Online closed during the operation.");
-            resolveMetadata();
+            return new Answer<>(work.call(), null);
         } catch (Exception e) {
-            scan = null;
+            return new Answer<>(null, Objects.requireNonNullElse(e.getMessage(), e.toString()));
+        }
+    }
+
+    private void show(Answer<ScanResult> found, String whenFound) {
+        scan = found.value();
+        if (scan == null) {
             directoryField.setText("");
             clearChoices();
-            status.setText(e.getMessage() + "\nUse Browse to select the folder whose name ends in _tranquility."
+            status.setText(found.problem() + "\nUse Browse to select the folder whose name ends in _tranquility."
                     + (Platform.isLinux() ? " It is inside EVE's Proton or Wine folder, under "
                     + "drive_c/users/<user>/AppData/Local/CCP/EVE." : ""));
+            return;
         }
-        updateControls();
+        directoryField.setText(scan.settingsRoot().toString());
+        updating = true;
+        sourceProfile.removeAllItems();
+        targetProfile.removeAllItems();
+        for (Profile profile : scan.profiles()) {
+            sourceProfile.addItem(profile);
+            targetProfile.addItem(profile);
+        }
+        int preferredProfile = profileContaining(preferredSourceId);
+        if (preferredProfile >= 0) {
+            sourceProfile.setSelectedIndex(preferredProfile);
+            targetProfile.setSelectedIndex(preferredProfile);
+        }
+        updating = false;
+        profilesChanged();
+        fitAccountChoices();
+        status.setText(whenFound);
+        resolveMetadata();
     }
 
     private void resolveMetadata() {
@@ -277,11 +325,11 @@ public final class EveSettingsCopyDialog extends JDialog {
         nameWorker = new SwingWorker<>() {
             @Override
             protected Map<Long, String> doInBackground() {
-                accountCharacters = appContext.eveSettingsService.findAccountCharacters();
+                accountCharacters = settingsService.findAccountCharacters();
                 Set<Long> idsToResolve = new HashSet<>(missingIds);
                 accountCharacters.values().forEach(idsToResolve::addAll);
                 idsToResolve.removeAll(characterNames.keySet());
-                return appContext.entityNameCacheService.resolveEntityNames(idsToResolve);
+                return names.resolveEntityNames(idsToResolve);
             }
 
             @Override
@@ -425,17 +473,12 @@ public final class EveSettingsCopyDialog extends JDialog {
         if (profile == null) {
             return;
         }
-        Map<Long, Path> paths = new LinkedHashMap<>();
-        for (SettingsFile file : profile.characterFiles()) {
-            paths.put(file.id(), file.path());
-        }
-        for (Long characterId : characterNames.keySet()) {
-            paths.putIfAbsent(characterId, profile.directory().resolve("core_char_" + characterId + ".dat"));
-        }
-        paths.entrySet().stream()
-                .filter(entry -> source == null || entry.getKey() != source.id())
-                .map(entry -> new CharacterChoice(entry.getKey(), characterName(entry.getKey()), entry.getValue(),
-                        Files.exists(entry.getValue())))
+        Map<Long, CharacterChoice> choices = new LinkedHashMap<>();
+        profile.characterFiles().forEach(file -> choices.put(file.id(), characterChoice(file)));
+        characterNames.forEach((id, name) -> choices.putIfAbsent(id, new CharacterChoice(id, name,
+                profile.directory().resolve("core_char_" + id + ".dat"), false)));
+        choices.values().stream()
+                .filter(choice -> source == null || choice.id() != source.id())
                 .sorted(Comparator.comparing(CharacterChoice::toString, String.CASE_INSENSITIVE_ORDER))
                 .forEach(targetCharacter::addItem);
         if (previous != null) {
@@ -503,7 +546,7 @@ public final class EveSettingsCopyDialog extends JDialog {
                 && targetCharacter.getSelectedItem() != null
                 && (!includeAccount.isSelected()
                     || (sourceAccount.getSelectedItem() != null && targetAccount.getSelectedItem() != null));
-        copyButton.setEnabled(valid && !isBusy());
+        copyButton.setEnabled(valid && !isBusy() && !reading);
         browseButton.setEnabled(!isBusy());
         rescanButton.setEnabled(!isBusy());
         closeButton.setEnabled(!isBusy());
@@ -549,7 +592,7 @@ public final class EveSettingsCopyDialog extends JDialog {
         copyWorker = new SwingWorker<>() {
             @Override
             protected CopyResult doInBackground() throws Exception {
-                return appContext.eveSettingsService.copy(request);
+                return settingsService.copy(request);
             }
 
             @Override
@@ -563,15 +606,14 @@ public final class EveSettingsCopyDialog extends JDialog {
                             && !fromAccount.file().path().equals(toAccount.file().path())
                             ? "\nKeyboard shortcuts were copied with the account settings."
                             : "\nKeyboard shortcuts were not copied - they are saved per account.";
-                    loadProfiles();
-                    status.setText("Settings copied and verified successfully." + shortcuts + backup);
+                    loadProfiles("Settings copied and verified successfully." + shortcuts + backup);
                     JOptionPane.showMessageDialog(EveSettingsCopyDialog.this,
                             "EVE settings were copied successfully." + shortcuts + backup,
                             "Settings copied", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
                     LOG.log(Level.WARNING, "Copying EVE settings failed", cause);
-                    showError("Copying failed", cause);
+                    showError("Copying failed", cause.getMessage());
                     status.setText("Copying failed. Existing files were left unchanged or restored from backup.\n"
                             + cause.getMessage());
                 } finally {
@@ -603,8 +645,8 @@ public final class EveSettingsCopyDialog extends JDialog {
         updating = false;
     }
 
-    private void showError(String title, Throwable error) {
-        JOptionPane.showMessageDialog(this, error.getMessage(), title, JOptionPane.ERROR_MESSAGE);
+    private void showError(String title, String problem) {
+        JOptionPane.showMessageDialog(this, problem, title, JOptionPane.ERROR_MESSAGE);
     }
 
     private record CharacterChoice(long id, String name, Path path, boolean exists) {

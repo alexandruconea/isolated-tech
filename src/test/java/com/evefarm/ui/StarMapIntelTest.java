@@ -7,12 +7,19 @@ import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapOverlayScene.Crew;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedConstruction;
 
+import javax.swing.SwingUtilities;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static com.evefarm.model.StarMapFixture.AHBAZON;
 import static com.evefarm.model.StarMapFixture.JITA;
@@ -23,6 +30,9 @@ import static com.evefarm.ui.StarMapOverlayFixture.settings;
 import static com.evefarm.ui.StarMapOverlayFixture.texts;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.when;
 
 class StarMapIntelTest {
 
@@ -109,6 +119,33 @@ class StarMapIntelTest {
         assertEquals(reported, warned.hostiles());
         assertEquals(texts(calm), texts(calm.warning(reported, 5, false)));
         assertEquals(calm, calm.warning(Set.of(), 5, true));
+    }
+
+    @Test
+    void theChatLogsAreLookedThroughInTheBackground(@TempDir Path chatLogs) throws Exception {
+        Files.createFile(chatLogs.resolve("Alliance_20261225_120000_1.txt"));
+        List<Boolean> inTheWindow = new CopyOnWriteArrayList<>();
+        IntelService intel = mock(IntelService.class);
+        when(intel.chatLogFolder()).thenAnswer(call -> {
+            inTheWindow.add(SwingUtilities.isEventDispatchThread());
+            return chatLogs;
+        });
+        List<Object> found = new CopyOnWriteArrayList<>();
+        List<MockedConstruction<IntelChannelsDialog>> dialogs = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            dialogs.add(mockConstruction(IntelChannelsDialog.class,
+                    (dialog, context) -> found.add(context.arguments().get(1))));
+            Parts.button(new StarMapIntelPane(intel, systems -> {
+            }), "Channels...").doClick();
+        });
+        try {
+            Parts.until(() -> !found.isEmpty(), () -> found);
+        } finally {
+            SwingUtilities.invokeAndWait(() -> dialogs.getFirst().close());
+        }
+
+        assertEquals(List.of(Set.of("Alliance")), found);
+        assertEquals(List.of(false), inTheWindow);
     }
 
     @Test

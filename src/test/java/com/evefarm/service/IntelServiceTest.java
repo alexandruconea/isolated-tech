@@ -6,10 +6,12 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.StarSystem;
+import com.evefarm.util.Elsewhere;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedConstruction;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,12 +29,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.when;
 
 class IntelServiceTest {
 
@@ -250,6 +256,48 @@ class IntelServiceTest {
         intel.tick();
 
         assertEquals(Optional.empty(), intel.loggedChannels());
+    }
+
+    @Test
+    void whileALogIsReadTheWindowDoesNotWait() throws IOException {
+        jumpTo("Jita");
+        List<Object> asked = new ArrayList<>();
+        try (MockedConstruction<LogTail> ignored = mockConstruction(LogTail.class, (log, context) ->
+                when(log.readNewLines()).thenAnswer(call -> {
+                    asked.add(Elsewhere.inTheBackground(intel::reports));
+                    asked.add(Elsewhere.inTheBackground(intel::pilotsWithoutChatLog));
+                    return List.of();
+                }))) {
+            intel.tick();
+        }
+
+        assertEquals(List.of(List.of(), List.of()), asked);
+    }
+
+    @Test
+    void whatWasReadIsKeptWhenTheChannelsChangeMeanwhile() throws IOException {
+        say(CHANNEL, Duration.ofSeconds(10), "Scout", "the line below is read instead");
+        Queue<String> unread = new ConcurrentLinkedQueue<>(List.of(
+                "[ " + TIME.format(now.minusSeconds(10)) + " ] Scout > Perimeter Sabre"));
+        try (MockedConstruction<LogTail> ignored = mockConstruction(LogTail.class, (log, context) -> {
+            when(log.file()).thenReturn((Path) context.arguments().getFirst());
+            when(log.readNewLines()).thenAnswer(call -> {
+                List<String> lines = Optional.ofNullable(unread.poll()).stream().toList();
+                if (!lines.isEmpty()) {
+                    Elsewhere.inTheBackground(() -> {
+                        intel.chooseChannels(List.of(CHANNEL, "Other"));
+                        return null;
+                    });
+                }
+                return lines;
+            });
+        })) {
+            intel.tick();
+        }
+        List<String> heard = intel.reports().stream().map(IntelService.Report::text).toList();
+        intel.chooseChannels(List.of());
+
+        assertEquals(List.of("Perimeter Sabre"), heard);
     }
 
     @Test

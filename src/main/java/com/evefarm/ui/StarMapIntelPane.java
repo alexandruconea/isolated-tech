@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -62,6 +63,7 @@ final class StarMapIntelPane extends JPanel {
         }
     };
     private final EmptyHint hint;
+    private final AtomicInteger channelsAsked = new AtomicInteger();
     private StarMap map = new StarMap(List.of(), List.of(), List.of());
     private int underPointer = -1;
 
@@ -215,12 +217,16 @@ final class StarMapIntelPane extends JPanel {
     }
 
     private void chooseChannels() {
+        BackgroundLoader.load(channelsAsked, () -> ChatLogs.channels(intel.chatLogFolder()), this::chooseAmong,
+                "the chat channels");
+    }
+
+    private void chooseAmong(Collection<String> found) {
         Window window = SwingUtilities.getWindowAncestor(this);
-        new IntelChannelsDialog(window instanceof Frame frame ? frame : null,
-                ChatLogs.channels(intel.chatLogFolder()), intel.channels(), chosen -> {
-                    intel.chooseChannels(chosen);
-                    refresh(map);
-                }).setVisible(true);
+        new IntelChannelsDialog(window instanceof Frame frame ? frame : null, found, intel.channels(), chosen -> {
+            intel.chooseChannels(chosen);
+            refresh(map);
+        }).setVisible(true);
     }
 
     private static Color color(Tone tone) {

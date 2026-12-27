@@ -65,7 +65,7 @@ public final class IntelService {
     }
 
     private record Listing(Map<Long, String> names, Map<Long, String> gameSessions, Map<Long, String> localSessions,
-                           Map<Long, Instant> activity, Map<String, ChatFile> followed, Set<String> logged,
+                           Map<Long, Instant> activity, Map<String, Tail> followed, Set<String> logged,
                            boolean chatLogFolderMissing) {
     }
 
@@ -253,33 +253,25 @@ public final class IntelService {
             due = lastScan == null || Duration.between(lastScan, clock.instant()).compareTo(RESCAN) >= 0;
         }
         Listing listing = due ? list() : null;
-        List<Alert> raised = new ArrayList<>();
         boolean changed = false;
+        List<Tail> localFirst;
         synchronized (this) {
             if (asked != generation) {
                 return;
             }
-            Instant now = clock.instant();
             if (listing != null) {
                 changed = follow(listing);
-                lastScan = now;
+                lastScan = clock.instant();
             }
-            IntelParser parser = new IntelParser(map, ships);
-            List<Tail> localFirst = tails.values().stream()
+            localFirst = tails.values().stream()
                     .sorted(Comparator.comparing(tail -> !isLocal(tail.channel())))
                     .toList();
-            for (Tail tail : localFirst) {
-                for (String line : tail.log().readNewLines()) {
-                    Optional<ChatLogs.Message> message = ChatLogs.message(line);
-                    if (message.isEmpty()) {
-                        continue;
-                    }
-                    changed |= isLocal(tail.channel())
-                            ? moved(tail.characterId(), message.get())
-                            : hear(tail.channel(), message.get(), parser, map, now, raised);
-                }
-            }
-            changed |= reports.removeIf(report -> report.at().isBefore(now.minus(KEPT)));
+        }
+        Map<Tail, List<String>> written = new LinkedHashMap<>();
+        localFirst.forEach(tail -> written.put(tail, tail.log().readNewLines()));
+        List<Alert> raised = new ArrayList<>();
+        synchronized (this) {
+            changed |= take(written, map, raised);
         }
         if (changed) {
             listeners.forEach(Runnable::run);
@@ -304,6 +296,28 @@ public final class IntelService {
         Map<String, String> read = new HashMap<>();
         shipNames.get().forEach(ship -> read.put(ship.toLowerCase(Locale.ROOT), ship));
         ships = read;
+    }
+
+    private boolean take(Map<Tail, List<String>> written, StarMap map, List<Alert> raised) {
+        Instant now = clock.instant();
+        IntelParser parser = new IntelParser(map, ships);
+        boolean changed = false;
+        for (Map.Entry<Tail, List<String>> entry : written.entrySet()) {
+            Tail tail = entry.getKey();
+            if (!tails.containsValue(tail)) {
+                continue;
+            }
+            for (String line : entry.getValue()) {
+                Optional<ChatLogs.Message> message = ChatLogs.message(line);
+                if (message.isEmpty()) {
+                    continue;
+                }
+                changed |= isLocal(tail.channel())
+                        ? moved(tail.characterId(), message.get())
+                        : hear(tail.channel(), message.get(), parser, map, now, raised);
+            }
+        }
+        return changed | reports.removeIf(report -> report.at().isBefore(now.minus(KEPT)));
     }
 
     private boolean moved(long characterId, ChatLogs.Message message) {
@@ -514,7 +528,17 @@ public final class IntelService {
         }
         newest.values().stream().filter(chat -> isLocal(chat.name().channel()))
                 .forEach(chat -> noteActivity(active, chat.name().characterId(), chat.file()));
-        return new Listing(known, played, locals, active, newest, found, false);
+        Map<String, Tail> followed = new HashMap<>();
+        newest.forEach((key, chat) -> followed.put(key, tail(chat)));
+        return new Listing(known, played, locals, active, followed, found, false);
+    }
+
+    private static Tail tail(ChatFile chat) {
+        ChatLogs.Name name = chat.name();
+        long recent = isLocal(name.channel()) ? LOCAL_BYTES : RECENT_BYTES;
+        long from = Math.max(0, LogTail.sizeOf(chat.file()) - recent);
+        return new Tail(name.characterId(), name.channel(),
+                new LogTail(chat.file(), StandardCharsets.UTF_16LE, from));
     }
 
     private boolean follow(Listing listing) {
@@ -530,15 +554,10 @@ public final class IntelService {
         changed |= !listing.logged().equals(logged);
         logged = listing.logged();
         changed |= tails.keySet().retainAll(listing.followed().keySet());
-        for (Map.Entry<String, ChatFile> entry : listing.followed().entrySet()) {
-            ChatLogs.Name name = entry.getValue().name();
-            Path file = entry.getValue().file();
+        for (Map.Entry<String, Tail> entry : listing.followed().entrySet()) {
             Tail current = tails.get(entry.getKey());
-            if (current == null || !current.log().file().equals(file)) {
-                long recent = isLocal(name.channel()) ? LOCAL_BYTES : RECENT_BYTES;
-                long from = Math.max(0, LogTail.sizeOf(file) - recent);
-                tails.put(entry.getKey(), new Tail(name.characterId(), name.channel(),
-                        new LogTail(file, StandardCharsets.UTF_16LE, from)));
+            if (current == null || !current.log().file().equals(entry.getValue().log().file())) {
+                tails.put(entry.getKey(), entry.getValue());
                 changed = true;
             }
         }
