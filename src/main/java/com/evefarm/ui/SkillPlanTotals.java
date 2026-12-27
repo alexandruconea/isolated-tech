@@ -41,6 +41,7 @@ final class SkillPlanTotals {
 
     void show(List<PlanRow> rows, Set<Integer> booksToBuy, CharacterSkills skills) {
         if (rows.isEmpty()) {
+            generation.incrementAndGet();
             totalsLabel.setText(" ");
             booksLabel.setText(" ");
             injectorsLabel.setText(" ");
