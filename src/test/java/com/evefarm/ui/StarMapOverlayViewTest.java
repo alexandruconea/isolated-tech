@@ -7,6 +7,7 @@ import com.evefarm.ui.StarMapOverlaySettings.Dial;
 import com.evefarm.ui.StarMapOverlaySettings.Names;
 import com.evefarm.ui.StarMapOverlaySettings.Part;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
+import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +23,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.image.BufferedImage;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +53,7 @@ class StarMapOverlayViewTest {
     private final List<Long> asked = new ArrayList<>();
     private StarMapOverlayView view;
     private boolean showing;
+    private int repaints;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -67,6 +70,12 @@ class StarMapOverlayViewTest {
                 @Override
                 public Point getLocationOnScreen() {
                     return new Point(1000, 100);
+                }
+
+                @Override
+                public void repaint() {
+                    repaints++;
+                    super.repaint();
                 }
             };
             view.setSize(WIDTH, HEIGHT);
@@ -170,6 +179,39 @@ class StarMapOverlayViewTest {
         boolean[] gliding = new boolean[1];
         SwingUtilities.invokeAndWait(() -> gliding[0] = view.isGliding());
         return gliding[0];
+    }
+
+    @Test
+    void aGlideLeavesTimeForTheRestOfTheWindow() throws Exception {
+        showing = true;
+        show(JITA, Crew.NOBODY);
+        repaints = 0;
+
+        show(PERIMETER, Crew.NOBODY);
+        waitUntilItStands();
+
+        assertTrue(repaints > 1 && repaints <= 30, repaints + " pictures in 0.6 seconds");
+    }
+
+    @Test
+    void theNextPictureIsPaintedOverTheLastOne() throws Exception {
+        ThreadMXBean threads = ManagementFactory.getPlatformMXBean(ThreadMXBean.class);
+        BufferedImage window = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
+        for (long here : new long[] {JITA, PERIMETER, JITA}) {
+            show(here, Crew.NOBODY);
+            paint();
+        }
+        show(PERIMETER, Crew.NOBODY);
+
+        SwingUtilities.invokeAndWait(() -> {
+            Graphics2D g = window.createGraphics();
+            long before = threads.getCurrentThreadAllocatedBytes();
+            view.paint(g);
+            long needed = threads.getCurrentThreadAllocatedBytes() - before;
+            g.dispose();
+
+            assertTrue(needed < Integer.BYTES * WIDTH * HEIGHT / 2, needed + " bytes for one picture");
+        });
     }
 
     private static int textTop(BufferedImage image) {

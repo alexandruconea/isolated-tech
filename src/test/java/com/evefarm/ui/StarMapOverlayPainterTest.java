@@ -40,6 +40,7 @@ import static com.evefarm.model.StarMapFixture.URLEN;
 import static com.evefarm.model.StarMapFixture.system;
 import static com.evefarm.ui.StarMapOverlayFixture.scene;
 import static com.evefarm.ui.StarMapOverlayFixture.settings;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -518,6 +519,20 @@ class StarMapOverlayPainterTest {
                 StarMapOverlayPainter.wrap("Reading where she is now and tomorrow", metrics, most));
         assertEquals(List.of("Reading"), StarMapOverlayPainter.wrap("Reading", metrics, 1));
         g.dispose();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void whatWasPaintedBeforeInTheSamePictureIsGone(boolean soft) {
+        settings.show(Part.SOFT_EDGES, soft);
+        BufferedImage used = paint(1, List.of(MIDDLE, RIGHT), Live.NONE, Crew.NOBODY, Set.of(LEFT));
+        settings.set(Size.LARGE, Dial.DARKNESS, 20);
+        BufferedImage clean = paint();
+
+        painter.paint(used, 1);
+
+        assertArrayEquals(clean.getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH),
+                used.getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH));
     }
 
     @Test
