@@ -94,7 +94,7 @@ class AbyssPanelTest {
         Parts.until(() -> runs.getRowCount() == 3, runs::getRowCount);
 
         assertTrue(Parts.texts(page).contains("3 runs, 1 lost  ·  Profit 11.2M ISK  ·  Average 3.73M ISK per run in "
-                + "12:16  ·  51.85M ISK ISK/h"), () -> Parts.texts(page).toString());
+                + "12:16  ·  51.85M ISK/h"), () -> Parts.texts(page).toString());
         assertEquals(List.of("T4 Raging", "Unknown"), groupedBy("Tier"));
         assertEquals(List.of("T4 Raging Dark", "T4 Raging Gamma", "Unknown"), groupedBy("Filament"));
         assertEquals(List.of("1 Cruiser", "3 Frigates", "Unknown"), groupedBy("Fleet"));

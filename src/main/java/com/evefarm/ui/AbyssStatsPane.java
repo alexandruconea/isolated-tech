@@ -73,7 +73,7 @@ final class AbyssStatsPane {
                     + "  ·  Average " + compact(overall.averageProfit()) + " per run"
                     + (overall.averageSeconds() == null ? ""
                     : " in " + AbyssRunsTableModel.formatDuration(Math.round(overall.averageSeconds())))
-                    + (overall.iskPerHour() == null ? "" : "  ·  " + compact(overall.iskPerHour()) + " ISK/h"));
+                    + (overall.iskPerHour() == null ? "" : "  ·  " + compact(overall.iskPerHour()) + "/h"));
         }
         showGroups();
     }
