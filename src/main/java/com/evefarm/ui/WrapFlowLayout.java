@@ -12,6 +12,7 @@ import java.awt.Insets;
 public final class WrapFlowLayout extends FlowLayout {
 
     private int requested = -1;
+    private int plannedWidth;
 
     public WrapFlowLayout(int hgap, int vgap) {
         super(LEFT, hgap, vgap);
@@ -19,9 +20,12 @@ public final class WrapFlowLayout extends FlowLayout {
 
     @Override
     public Dimension preferredLayoutSize(Container target) {
+        return sizeAt(target, target.getWidth());
+    }
+
+    private Dimension sizeAt(Container target, int width) {
         synchronized (target.getTreeLock()) {
             Dimension single = super.preferredLayoutSize(target);
-            int width = target.getWidth();
             if (width <= 0 || single.width <= width) {
                 return single;
             }
@@ -78,9 +82,11 @@ public final class WrapFlowLayout extends FlowLayout {
     public void layoutContainer(Container target) {
         super.layoutContainer(target);
         int needed = preferredLayoutSize(target).height;
-        if (needed == target.getHeight()) {
+        boolean planned = needed == sizeAt(target, plannedWidth).height;
+        plannedWidth = target.getWidth();
+        if (planned && needed == target.getHeight()) {
             requested = -1;
-        } else if (needed != requested && target instanceof JComponent component) {
+        } else if ((!planned || needed != requested) && target instanceof JComponent component) {
             requested = needed;
             SwingUtilities.invokeLater(component::revalidate);
         }
