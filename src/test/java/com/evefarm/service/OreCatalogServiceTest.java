@@ -1,11 +1,19 @@
 package com.evefarm.service;
 
+import com.evefarm.db.Database;
+import com.evefarm.db.MigrationRunner;
+import com.evefarm.db.dao.OreDao;
+import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.esi.StaticFiles;
 import com.evefarm.model.Ore;
 import com.evefarm.model.OreCatalog;
 import com.evefarm.model.OreKind;
 import com.evefarm.model.OreMaterial;
+import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -108,5 +116,47 @@ class OreCatalogServiceTest {
     @Test
     void anEmptyExportGivesNoOres() {
         assertEquals(OreCatalog.EMPTY, OreCatalogService.parse("", "", ""));
+    }
+
+    @Test
+    void theOresAreDownloadedOnceAndKept() {
+        StaticFiles files = StaticFiles.of(Map.of("invGroups.csv", GROUPS, "invTypes.csv", TYPES,
+                "invTypeMaterials.csv", MATERIALS));
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        OreCatalogService service = service(files, database);
+        assertEquals(Map.of(), service.ores());
+
+        service.refreshIfStale();
+        service.refreshIfStale();
+        service(files, database).refreshIfStale();
+
+        files.wasAskedFor("invTypes.csv", 1);
+        assertEquals(OreCatalogService.parse(GROUPS, TYPES, MATERIALS), service.catalog());
+        assertEquals(service.catalog(), service(files, database).catalog(), "read again from the database");
+    }
+
+    @Test
+    void theOresFromBeforeStayWhenTheNewFilesHaveNone() {
+        StaticFiles files = StaticFiles.of(Map.of("invGroups.csv", GROUPS, "invTypes.csv", TYPES,
+                "invTypeMaterials.csv", MATERIALS));
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        service(files, database).refreshIfStale();
+        new SettingsDao(database).set(SettingsDao.ORE_CATALOG_IMPORTED_AT,
+                Instant.now().minus(Duration.ofDays(40)).toString());
+        files.has("invGroups.csv", "groupID,groupName\n");
+
+        OreCatalogService service = service(files, database);
+        try (LogLines log = new LogLines(CatalogRefresh.class.getName())) {
+            service.refreshIfStale();
+            assertEquals(1, log.all().size(), () -> String.valueOf(log.all()));
+        }
+
+        assertEquals("Veldspar", service.ores().get(1230).name());
+    }
+
+    private static OreCatalogService service(StaticFiles files, Database database) {
+        return new OreCatalogService(files.open(), new OreDao(database), new SettingsDao(database));
     }
 }

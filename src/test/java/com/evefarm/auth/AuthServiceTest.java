@@ -6,14 +6,21 @@ import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.TokenDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TokenRecord;
+import com.evefarm.util.Browser;
 import com.evefarm.util.TokenCipher;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
+import java.io.IOException;
+import java.net.URI;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -22,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -30,6 +38,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -38,6 +47,21 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AuthServiceTest {
+
+    private static final String LOGGED_IN = "access";
+
+    private final EveSsoClient eve = mock(EveSsoClient.class);
+    private final JwtValidator jwt = mock(JwtValidator.class);
+    private final List<URI> opened = new ArrayList<>();
+    private final Database data = new Database(":memory:");
+    private CharacterDao savedCharacters;
+    private String state;
+
+    @BeforeEach
+    void setUp() {
+        MigrationRunner.run(data);
+        savedCharacters = new CharacterDao(data);
+    }
 
     @Test
     void concurrentCallersShareOneTokenRefreshPerCharacter() throws Exception {
@@ -288,6 +312,88 @@ class AuthServiceTest {
 
         verify(sso).revokeRefreshToken(OAuthConfig.DEFAULT, "new");
         assertFalse(tokens.hasTokens());
+    }
+
+    private CharacterIdentity login(AuthService service, boolean corporation) throws IOException {
+        when(eve.buildAuthorizeUrl(eq(OAuthConfig.DEFAULT), anyString(), anyString(), any())).thenAnswer(call -> {
+            List<String> scopes = call.getArgument(3);
+            return URI.create("https://login.eveonline.com/?state=" + call.getArgument(1) + "&scopes=" + scopes.size());
+        });
+        when(eve.exchangeAuthorizationCode(eq(OAuthConfig.DEFAULT), eq("code"), anyString()))
+                .thenReturn(new TokenResponse(LOGGED_IN, "refresh", 1199));
+        try (MockedStatic<TokenCipher> ignored = sealing();
+             MockedStatic<Browser> browser = mockStatic(Browser.class);
+             MockedConstruction<LoopbackCallbackServer> ignoredToo = mockConstruction(LoopbackCallbackServer.class,
+                     (server, made) -> {
+                         assertEquals(OAuthConfig.DEFAULT.redirectPort(), made.arguments().getFirst());
+                         state = (String) made.arguments().get(1);
+                         when(server.awaitAuthorizationCode(anyLong(), any())).thenReturn("code");
+                     })) {
+            browser.when(() -> Browser.open(any(URI.class))).then(call -> opened.add(call.getArgument(0)));
+            return service.startLoginFlow(corporation);
+        }
+    }
+
+    @Test
+    void aLoginSavesTheCharacterAndItsTokenIsReadyToUse() throws Exception {
+        AuthService service = new AuthService(savedCharacters, new TokenDao(data), eve, jwt, Runnable::run);
+        CharacterIdentity identity = new CharacterIdentity(42L, "Malpais Legate", List.of("esi-skills.read_skills.v1"),
+                "owner");
+        when(jwt.validate(LOGGED_IN, OAuthConfig.DEFAULT.clientId())).thenReturn(identity);
+
+        assertEquals(identity, login(service, false));
+
+        assertEquals(List.of(URI.create("https://login.eveonline.com/?state=" + state + "&scopes="
+                + OAuthConfig.SCOPES.size())), opened);
+        EveCharacter saved = savedCharacters.listAll().getFirst();
+        assertEquals("Malpais Legate", saved.characterName());
+        assertEquals(List.of("esi-skills.read_skills.v1"), saved.scopes());
+        assertEquals(Optional.of("owner"), savedCharacters.findOwnerHash(42L));
+        assertTrue(service.hasLogins());
+        assertEquals(Set.of(), service.characterIdsNeedingLogin());
+        assertEquals(LOGGED_IN, service.getValidAccessToken(42L));
+        verify(eve, never()).refreshAccessToken(any(), any());
+    }
+
+    @Test
+    void aLoginForTheCorporationAsksForItsPagesToo() throws Exception {
+        AuthService service = new AuthService(savedCharacters, new TokenDao(data), eve, jwt, Runnable::run);
+        when(jwt.validate(anyString(), anyString())).thenReturn(new CharacterIdentity(42L, "Malpais Legate",
+                List.of(), null));
+
+        login(service, true);
+
+        assertTrue(opened.getFirst().toString().endsWith("&scopes="
+                + (OAuthConfig.SCOPES.size() + OAuthConfig.CORPORATION_SCOPES.size())), opened.toString());
+    }
+
+    @Test
+    void aCharacterThatWasSoldIsNotMixedWithTheOneAddedBefore() throws Exception {
+        AuthService service = new AuthService(savedCharacters, new TokenDao(data), eve, jwt, Runnable::run);
+        savedCharacters.upsert(42L, "Malpais Legate", List.of("old"), "first owner");
+        when(jwt.validate(anyString(), anyString())).thenReturn(new CharacterIdentity(42L, "Malpais Legate",
+                List.of("new"), "second owner"));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, () -> login(service, false));
+
+        assertTrue(error.getMessage().startsWith("'Malpais Legate' now belongs to a different EVE account"),
+                error.getMessage());
+        assertEquals(List.of("old"), savedCharacters.listAll().getFirst().scopes());
+        assertFalse(service.hasLogins());
+    }
+
+    @Test
+    void noLoginStartsWhenItsTokenCouldNotBeKeptSafe() {
+        AuthService service = new AuthService(savedCharacters, new TokenDao(data), eve, jwt, Runnable::run);
+
+        try (MockedStatic<TokenCipher> cipher = mockStatic(TokenCipher.class);
+             MockedStatic<Browser> browser = mockStatic(Browser.class)) {
+            cipher.when(TokenCipher::checkAvailable).thenThrow(new IllegalStateException("no safe place"));
+
+            assertThrows(IllegalStateException.class, () -> service.startLoginFlow(false));
+
+            browser.verifyNoInteractions();
+        }
     }
 
     private static MockedStatic<TokenCipher> sealing() {
