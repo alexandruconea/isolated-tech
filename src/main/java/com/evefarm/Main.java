@@ -102,7 +102,7 @@ public final class Main {
         try {
             MigrationRunner.run(database);
             AppContext appContext = new AppContext(database);
-            appContext.tokenDao.migrateLegacyPlaintextTokens();
+            appContext.authService.encryptOldLogins();
             return new OpenedData(database, appContext);
         } catch (RuntimeException e) {
             database.close();
@@ -142,7 +142,7 @@ public final class Main {
         Optional<String> restoreProblem = restoreProblem(restore.failed(), restoreUndone);
 
         installLookAndFeel(appContext.settingsDao.getOrDefault(SettingsDao.LAF_THEME, SettingsDao.DEFAULT_LAF_THEME));
-        if (appContext.tokenDao.hasTokens()) {
+        if (appContext.authService.hasLogins()) {
             Threads.start("keyring-preload", TokenCipher::preload);
         }
         appContext.schedulerService.start();

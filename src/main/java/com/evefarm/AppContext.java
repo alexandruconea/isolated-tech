@@ -80,6 +80,7 @@ import com.evefarm.service.AbyssLootService;
 import com.evefarm.service.AbyssRunService;
 import com.evefarm.service.AbyssTrackerService;
 import com.evefarm.service.AgentImportService;
+import com.evefarm.service.AgentService;
 import com.evefarm.service.AggroWatchService;
 import com.evefarm.service.AlertService;
 import com.evefarm.service.AssetService;
@@ -160,23 +161,7 @@ import java.time.Clock;
 public final class AppContext {
 
     public final SettingsDao settingsDao;
-    public final CharacterDao characterDao;
-    public final TokenDao tokenDao;
-    public final AssetDao assetDao;
-    public final WalletJournalDao walletJournalDao;
-    public final MarketOrderDao marketOrderDao;
-    public final UpdateCooldownDao updateCooldownDao;
-    public final WalletTransactionDao walletTransactionDao;
-    public final ContractDao contractDao;
-    public final IndustryJobDao industryJobDao;
     public final TableColumnStateDao tableColumnStateDao;
-    public final LoyaltyPointDao loyaltyPointDao;
-    public final EntityNameCacheDao entityNameCacheDao;
-    public final KillDao killDao;
-    public final AgentDao agentDao;
-    public final EncounterDao encounterDao;
-    public final OfficerDao officerDao;
-    public final AbyssalRunDao abyssalRunDao;
 
     public final AuthService authService;
     public final CharacterService characterService;
@@ -218,6 +203,7 @@ public final class AppContext {
     public final BeltKillMilestoneService beltKillMilestoneService;
     public final OfficerService officerService;
     public final KillsReportService killsReportService;
+    public final AgentService agentService;
     public final AgentImportService agentImportService;
     public final AbyssRunService abyssRunService;
     public final AbyssLootService abyssLootService;
@@ -255,29 +241,29 @@ public final class AppContext {
     public AppContext(Database database) {
         this.settingsDao = new SettingsDao(database);
         this.lpTargetSettings = new LpTargetSettings(settingsDao);
-        this.characterDao = new CharacterDao(database);
-        this.tokenDao = new TokenDao(database);
+        CharacterDao characterDao = new CharacterDao(database);
+        TokenDao tokenDao = new TokenDao(database);
         TypeCacheDao typeCacheDao = new TypeCacheDao(database);
         LocationCacheDao locationCacheDao = new LocationCacheDao(database);
         PriceCacheDao priceCacheDao = new PriceCacheDao(database);
-        this.assetDao = new AssetDao(database);
+        AssetDao assetDao = new AssetDao(database);
         SnapshotDao snapshotDao = new SnapshotDao(database);
         SkillPointFilterDao skillPointFilterDao = new SkillPointFilterDao(database);
-        this.walletJournalDao = new WalletJournalDao(database);
-        this.marketOrderDao = new MarketOrderDao(database);
+        WalletJournalDao walletJournalDao = new WalletJournalDao(database);
+        MarketOrderDao marketOrderDao = new MarketOrderDao(database);
         this.savedFilterService = new SavedFilterService(new SavedFilterDao(database));
-        this.updateCooldownDao = new UpdateCooldownDao(database);
-        this.walletTransactionDao = new WalletTransactionDao(database);
-        this.contractDao = new ContractDao(database);
-        this.industryJobDao = new IndustryJobDao(database);
+        UpdateCooldownDao updateCooldownDao = new UpdateCooldownDao(database);
+        WalletTransactionDao walletTransactionDao = new WalletTransactionDao(database);
+        ContractDao contractDao = new ContractDao(database);
+        IndustryJobDao industryJobDao = new IndustryJobDao(database);
         this.tableColumnStateDao = new TableColumnStateDao(database);
-        this.loyaltyPointDao = new LoyaltyPointDao(database);
-        this.entityNameCacheDao = new EntityNameCacheDao(database);
-        this.killDao = new KillDao(database);
-        this.agentDao = new AgentDao(database);
-        this.encounterDao = new EncounterDao(database);
-        this.officerDao = new OfficerDao(database);
-        this.abyssalRunDao = new AbyssalRunDao(database);
+        LoyaltyPointDao loyaltyPointDao = new LoyaltyPointDao(database);
+        EntityNameCacheDao entityNameCacheDao = new EntityNameCacheDao(database);
+        KillDao killDao = new KillDao(database);
+        AgentDao agentDao = new AgentDao(database);
+        EncounterDao encounterDao = new EncounterDao(database);
+        OfficerDao officerDao = new OfficerDao(database);
+        AbyssalRunDao abyssalRunDao = new AbyssalRunDao(database);
 
         this.authService = new AuthService(characterDao, tokenDao);
         this.characterService = new CharacterService(authService, characterDao, settingsDao);
@@ -316,6 +302,7 @@ public final class AppContext {
         this.officerService = new OfficerService(encounterDao, officerDao, walletJournalDao, itemTypeDao,
                 npcCatalogService, priceService, universeApi);
         this.killsReportService = new KillsReportService();
+        this.agentService = new AgentService(agentDao);
         this.agentImportService = new AgentImportService(staticData, agentDao, settingsDao);
         this.abyssRunService = new AbyssRunService(abyssalRunDao, settingsDao);
         this.abyssLootService = new AbyssLootService(itemTypeDao, priceService, abyssalRunDao);

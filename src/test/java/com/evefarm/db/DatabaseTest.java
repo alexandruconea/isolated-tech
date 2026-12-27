@@ -11,6 +11,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+import static com.evefarm.util.Elsewhere.inTheWindow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -182,6 +183,15 @@ class DatabaseTest {
         });
 
         assertEquals("1,2,3,5", items());
+    }
+
+    @Test
+    void theWindowsOwnThreadIsNotAllowedToSave() throws SQLException {
+        AssertionError refused = inTheWindow(() -> assertThrows(AssertionError.class,
+                () -> database.transaction("Failed to save the item", DatabaseTest::replaceWithTen)));
+
+        assertEquals("Failed to save the item on the window's own thread", refused.getMessage());
+        assertEquals("1,2,3", items());
     }
 
     @Test

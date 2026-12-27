@@ -155,6 +155,7 @@ public final class Database {
     }
 
     public <T> T transactionResult(String failure, ResultWork<T> work) {
+        assert !SwingUtilities.isEventDispatchThread() : failure + " on the window's own thread";
         InUse current = inUse.get();
         if (current != null && !current.saving()) {
             throw new IllegalStateException(failure + " in the middle of a read");

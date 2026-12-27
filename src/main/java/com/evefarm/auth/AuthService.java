@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
@@ -137,6 +138,18 @@ public final class AuthService {
             }
             return refreshed.accessToken();
         }
+    }
+
+    public void encryptOldLogins() {
+        tokenDao.migrateLegacyPlaintextTokens();
+    }
+
+    public boolean hasLogins() {
+        return tokenDao.hasTokens();
+    }
+
+    public Set<Long> characterIdsNeedingLogin() {
+        return tokenDao.characterIdsNeedingLogin();
     }
 
     public void removeCharacter(long characterId) {

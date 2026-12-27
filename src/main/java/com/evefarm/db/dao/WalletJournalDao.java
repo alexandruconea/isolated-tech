@@ -5,6 +5,7 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.JournalEntry;
 import com.evefarm.model.JournalPayout;
 import com.evefarm.model.JournalRow;
+import com.evefarm.model.LpStorePayment;
 import com.evefarm.model.MissionAgent;
 
 import java.sql.PreparedStatement;
@@ -181,9 +182,6 @@ public final class WalletJournalDao {
                 rs.getString("agent_name"), JdbcUtil.getNullableLong(rs, "corporation_id"),
                 rs.getString("corporation_name"), JdbcUtil.getNullableLong(rs, "faction_id"),
                 rs.getString("faction_name")));
-    }
-
-    public record LpStorePayment(long characterId, long entryId, Instant date, double amount, long corporationId) {
     }
 
     public List<LpStorePayment> findLpStorePayments() {

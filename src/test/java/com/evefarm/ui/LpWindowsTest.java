@@ -2,9 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.AppContext;
 import com.evefarm.db.dao.CharacterDao;
-import com.evefarm.db.dao.WalletJournalDao.LpStorePayment;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.LpPurchase;
+import com.evefarm.model.LpStorePayment;
 import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.model.SellingFees;
 import com.evefarm.service.LoyaltyPointService;

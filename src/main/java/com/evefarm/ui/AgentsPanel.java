@@ -16,6 +16,7 @@ import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -30,6 +31,7 @@ public final class AgentsPanel extends TabPanel {
     private final JButton refreshButton = new JButton("Refresh Agent Data...");
     private final JButton mapButton = new JButton("Show on Map", FontAwesome.menu("map"));
     private final JLabel statusLabel = UiColors.mutedLabel(" ");
+    private final AtomicInteger statusGeneration = new AtomicInteger();
     private final JPanel filterBarContainer = new JPanel();
     private final JTable table = new JTable();
     private final JLabel countLabel = new JLabel("0 agents");
@@ -47,7 +49,7 @@ public final class AgentsPanel extends TabPanel {
         updateStatusLabel();
 
         support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "agents", appContext.agentDao::listAll);
+                countLabel, "agents", appContext.agentService::all);
         support.setOnRowsShown(this::revealWanted);
         support.setEmptyText("No agents yet.\nClick Refresh Agent Data... to download the agents of EVE.");
         support.init();
@@ -124,10 +126,14 @@ public final class AgentsPanel extends TabPanel {
         String lastImported = appContext.settingsDao.get(SettingsDao.AGENTS_LAST_IMPORTED_AT).orElse(null);
         String status = lastImported == null ? "Never imported yet"
                 : "Last imported: " + DateUtil.formatIsoInstant(lastImported);
-        if (lastImported != null && appContext.agentDao.hasAgentsWithoutLocationIds()) {
-            status += " - click Refresh Agent Data once to add the zKillboard links.";
-        }
         statusLabel.setText(status);
+        if (lastImported != null) {
+            BackgroundLoader.load(statusGeneration, appContext.agentService::hasAgentsWithoutLocationIds, without -> {
+                if (without) {
+                    statusLabel.setText(status + " - click Refresh Agent Data once to add the zKillboard links.");
+                }
+            }, "the agent catalog");
+        }
     }
 
     private void initComponents() {

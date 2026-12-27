@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
+import com.evefarm.db.dao.EntityNameCacheDao;
 import com.evefarm.esi.EsiHttpClient;
 import com.evefarm.esi.LoyaltyApi;
 import com.evefarm.model.LpTargets;
@@ -51,7 +52,8 @@ class LpTargetsTest {
                      (api, call) -> when(api.listNpcCorporationIds()).thenReturn(List.of(CALDARI_NAVY, SISTERS)))) {
             context = new AppContext(database);
         }
-        context.entityNameCacheDao.saveAll(List.of(new Party(CALDARI_NAVY, "Caldari Navy", "corporation"),
+        new EntityNameCacheDao(database).saveAll(List.of(
+                new Party(CALDARI_NAVY, "Caldari Navy", "corporation"),
                 new Party(SISTERS, "Sisters of EVE", "corporation")));
     }
 

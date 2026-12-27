@@ -1,7 +1,6 @@
 package com.evefarm.ui;
 
 import com.evefarm.AppContext;
-import com.evefarm.db.dao.AgentDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AgentRow;
 import com.evefarm.model.EveCharacter;
@@ -9,6 +8,7 @@ import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.AgentImportService;
+import com.evefarm.service.AgentService;
 import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
@@ -86,7 +86,7 @@ public final class StarMapPanel extends TabPanel {
     private final WormholeService wormholeService;
     private final CharacterLocationService locationService;
     private final ItemIconService icons;
-    private final AgentDao agentDao;
+    private final AgentService agentService;
     private final AgentImportService agentImportService;
     private final SettingsDao settingsDao;
 
@@ -145,23 +145,24 @@ public final class StarMapPanel extends TabPanel {
 
     public StarMapPanel(AppContext appContext, LongConsumer showInAgents) {
         this(appContext.starMapService, appContext.starMapLiveService, appContext.wormholeService,
-                appContext.characterLocationService, appContext.agentDao, appContext.agentImportService,
-                appContext.jumpService, appContext.autopilotService, appContext.characterService,
-                appContext.itemIconService, appContext.settingsDao, showInAgents);
+                appContext.characterLocationService, appContext.agentService,
+                appContext.agentImportService, appContext.jumpService, appContext.autopilotService,
+                appContext.characterService, appContext.itemIconService, appContext.settingsDao, showInAgents);
         readIntel(appContext.intelService);
     }
 
     StarMapPanel(StarMapService mapService, StarMapLiveService liveService, WormholeService wormholeService,
-                 CharacterLocationService locationService, AgentDao agentDao, AgentImportService agentImportService,
-                 JumpService jumpService, AutopilotService autopilotService, CharacterService characterService,
-                 ItemIconService icons, SettingsDao settingsDao, LongConsumer showInAgents) {
+                 CharacterLocationService locationService, AgentService agentService,
+                 AgentImportService agentImportService, JumpService jumpService, AutopilotService autopilotService,
+                 CharacterService characterService, ItemIconService icons, SettingsDao settingsDao,
+                 LongConsumer showInAgents) {
         super(new BorderLayout());
         this.mapService = mapService;
         this.liveService = liveService;
         this.wormholeService = wormholeService;
         this.locationService = locationService;
         this.icons = icons;
-        this.agentDao = agentDao;
+        this.agentService = agentService;
         this.agentImportService = agentImportService;
         this.settingsDao = settingsDao;
         autopilot = new StarMapAutopilot(autopilotService, characterService, icons, view, this::sent);
@@ -488,7 +489,7 @@ public final class StarMapPanel extends TabPanel {
         if (wantedAgent != null) {
             long agentId = wantedAgent;
             wantedAgent = null;
-            BackgroundLoader.load(agentGeneration, () -> agentDao.find(agentId),
+            BackgroundLoader.load(agentGeneration, () -> agentService.find(agentId),
                     found -> found.ifPresent(this::showAgent), "where an agent is");
         }
     }
@@ -507,7 +508,7 @@ public final class StarMapPanel extends TabPanel {
 
     private Optional<List<AgentRow>> agentsAt(List<Long> stationIds) {
         agentImportService.importInBackgroundIfMissing();
-        return agentDao.isEmpty() ? Optional.empty() : Optional.of(agentDao.atStations(stationIds));
+        return agentService.atStations(stationIds);
     }
 
     private void refreshWhileOpen() {

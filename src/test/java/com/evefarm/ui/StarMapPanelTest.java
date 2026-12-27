@@ -14,6 +14,7 @@ import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.SystemKills;
 import com.evefarm.model.WormholeFixture;
 import com.evefarm.service.AgentImportService;
+import com.evefarm.service.AgentService;
 import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
@@ -186,8 +187,8 @@ class StarMapPanelTest {
     private StarMapPanel page() throws Exception {
         StarMapPanel[] page = new StarMapPanel[1];
         SwingUtilities.invokeAndWait(() -> page[0] = new StarMapPanel(mapService, liveService, wormholeService,
-                locationService, agents, agentImport, jumpService, autopilotService, characterService, icons, settings,
-                agent -> {
+                locationService, new AgentService(agents), agentImport, jumpService, autopilotService,
+                characterService, icons, settings, agent -> {
                 }));
         return page[0];
     }

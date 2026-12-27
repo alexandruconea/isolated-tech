@@ -7,7 +7,6 @@ import com.evefarm.service.UpdateCategories;
 import com.evefarm.util.Threads;
 
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
@@ -159,23 +158,11 @@ final class DataUpdater {
             return;
         }
         reloading = true;
-        new SwingWorker<Map<String, Instant>, Void>() {
-            @Override
-            protected Map<String, Instant> doInBackground() {
-                return appContext.updateCooldownDao.findAll();
-            }
-
-            @Override
-            protected void done() {
-                reloading = false;
-                try {
-                    get().forEach((key, refreshed) -> lastRefreshed.merge(key, refreshed, DataUpdater::later));
-                    fireChanged();
-                } catch (Exception e) {
-                    LOG.log(Level.WARNING, "Couldn't read when the data was last updated", e);
-                }
-            }
-        }.execute();
+        BackgroundLoader.load(appContext.schedulerService::lastRefreshed, saved -> {
+            reloading = false;
+            saved.forEach((key, refreshed) -> lastRefreshed.merge(key, refreshed, DataUpdater::later));
+            fireChanged();
+        }, "the times of the last updates", failure -> reloading = false);
     }
 
     private void run(List<Category> toRun, boolean firstCharacterOnly) {
@@ -201,7 +188,7 @@ final class DataUpdater {
                 }
                 category.step().run(characters, categoryFailures);
                 if (categoryFailures.isEmpty() && !skippedCharacters) {
-                    appContext.updateCooldownDao.markRefreshed(category.key());
+                    appContext.schedulerService.markRefreshed(category.key());
                 }
             } catch (RuntimeException | Error e) {
                 LOG.log(Level.WARNING, "Update failed: " + category.label(), e);
@@ -227,7 +214,7 @@ final class DataUpdater {
 
     private Set<Long> charactersNeedingLogin() {
         try {
-            return appContext.tokenDao.characterIdsNeedingLogin();
+            return appContext.authService.characterIdsNeedingLogin();
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Couldn't check which characters need to log in again", e);
             return Set.of();

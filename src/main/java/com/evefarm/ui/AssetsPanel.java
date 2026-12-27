@@ -1,7 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.AppContext;
-import com.evefarm.db.dao.AssetDao;
+import com.evefarm.model.ArchivedMonth;
 import com.evefarm.model.AssetRow;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
@@ -31,7 +31,7 @@ public final class AssetsPanel extends TabPanel {
         }
     }
 
-    private record Loaded(List<AssetDao.ArchivedMonth> months, List<AssetRow> rows) {
+    private record Loaded(List<ArchivedMonth> months, List<AssetRow> rows) {
     }
 
     private static final Snapshot CURRENT = new Snapshot(null, "Current assets");
@@ -110,13 +110,13 @@ public final class AssetsPanel extends TabPanel {
                         .mapToDouble(AssetCards.Station::value).sum()) + " " + where);
     }
 
-    private void showSnapshots(List<AssetDao.ArchivedMonth> months, String selectedMonth) {
+    private void showSnapshots(List<ArchivedMonth> months, String selectedMonth) {
         updatingSnapshots = true;
         try {
             snapshotCombo.removeAllItems();
             snapshotCombo.addItem(CURRENT);
             Snapshot selected = CURRENT;
-            for (AssetDao.ArchivedMonth month : months) {
+            for (ArchivedMonth month : months) {
                 Snapshot snapshot = new Snapshot(month.month(), monthName(month.month()) + " (saved "
                         + DateUtil.formatIsoInstant(month.lastSavedAt()) + ")");
                 snapshotCombo.addItem(snapshot);

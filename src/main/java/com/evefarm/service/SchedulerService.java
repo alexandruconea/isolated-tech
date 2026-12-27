@@ -102,6 +102,14 @@ public final class SchedulerService {
         };
     }
 
+    public Map<String, Instant> lastRefreshed() {
+        return updateCooldownDao.findAll();
+    }
+
+    public void markRefreshed(String category) {
+        updateCooldownDao.markRefreshed(category);
+    }
+
     public void addSnapshotListener(Runnable listener) {
         snapshotListeners.add(listener);
     }

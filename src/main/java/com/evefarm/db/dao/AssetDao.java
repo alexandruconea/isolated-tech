@@ -2,6 +2,7 @@ package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
 import com.evefarm.db.JdbcUtil;
+import com.evefarm.model.ArchivedMonth;
 import com.evefarm.model.AssetEntry;
 import com.evefarm.model.AssetRow;
 
@@ -105,9 +106,6 @@ public final class AssetDao {
                 """;
         return Queries.list(database, sql, "the archived asset months",
                 rs -> new ArchivedMonth(rs.getString("month"), rs.getString("captured_at")));
-    }
-
-    public record ArchivedMonth(String month, String lastSavedAt) {
     }
 
     public double sumTotalValue(long characterId) {

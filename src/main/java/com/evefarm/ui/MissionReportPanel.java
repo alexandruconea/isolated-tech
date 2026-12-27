@@ -57,7 +57,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public final class MissionReportPanel extends TabPanel {
@@ -139,12 +138,10 @@ public final class MissionReportPanel extends TabPanel {
     public void onShown() {
         appContext.agentImportService.importInBackgroundIfMissing();
         BackgroundLoader.load(generation, () -> new Loaded(
-                        MissionIncome.classify(appContext.walletJournalDao.findMissionIncome(),
+                        MissionIncome.classify(appContext.journalService.missionIncome(),
                                 appContext.npcCatalogService.catalog()::isMissionNpc),
                         appContext.loyaltyPointService.gains(), appContext.loyaltyPointService.firstRecorded(),
-                        appContext.lpTargetSettings.targets(),
-                        appContext.walletJournalDao.findMissionAgents().stream().collect(Collectors.toMap(
-                                MissionAgent::agentName, agent -> agent, (first, second) -> first))),
+                        appContext.lpTargetSettings.targets(), appContext.journalService.missionAgentsByName()),
                 this::apply, "the mission report", failure -> {
                     summaryPanel.removeAll();
                     summaryPanel.add(UiColors.mutedLabel("Couldn't load the mission report - see the log."));

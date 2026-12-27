@@ -2,6 +2,7 @@ package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
+import com.evefarm.model.ArchivedMonth;
 import com.evefarm.model.AssetEntry;
 import com.evefarm.model.AssetRow;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,7 +80,7 @@ class AssetDaoTest {
         assets.replaceForCharacter(PILOT, List.of(asset(1, 250), asset(2, 10)));
         String month = Instant.now().toString().substring(0, 7);
 
-        assertEquals(List.of(month), assets.listArchivedMonths().stream().map(AssetDao.ArchivedMonth::month).toList());
+        assertEquals(List.of(month), assets.listArchivedMonths().stream().map(ArchivedMonth::month).toList());
         assertEquals(List.of(250L, 10L),
                 assets.listArchivedRows(month).stream().map(AssetRow::quantity).toList());
     }
@@ -96,9 +97,9 @@ class AssetDaoTest {
         archive(removed, "2026-01-05T10:00:00Z", "2026-05-31T10:00:00Z");
         characters.remove(removed);
 
-        assertEquals(List.of(new AssetDao.ArchivedMonth("2026-05", "2026-05-20T10:00:00Z"),
-                new AssetDao.ArchivedMonth("2026-04", "2026-04-11T10:00:00Z"),
-                new AssetDao.ArchivedMonth("2026-03", "2026-03-30T10:00:00Z")), assets.listArchivedMonths());
+        assertEquals(List.of(new ArchivedMonth("2026-05", "2026-05-20T10:00:00Z"),
+                new ArchivedMonth("2026-04", "2026-04-11T10:00:00Z"),
+                new ArchivedMonth("2026-03", "2026-03-30T10:00:00Z")), assets.listArchivedMonths());
     }
 
     @Test

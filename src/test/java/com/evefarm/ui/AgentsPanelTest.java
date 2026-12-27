@@ -1,8 +1,11 @@
 package com.evefarm.ui;
 
 import com.evefarm.AppContext;
+import com.evefarm.db.BusyDatabase;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
+import com.evefarm.db.dao.AgentDao;
+import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.esi.EsiHttpClient;
 import com.evefarm.esi.LoyaltyApi;
 import com.evefarm.model.AgentRow;
@@ -22,6 +25,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.stream.LongStream;
 
+import static com.evefarm.util.Elsewhere.inTheWindow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockConstruction;
@@ -30,6 +34,7 @@ class AgentsPanelTest {
 
     private static final long LAST = 3_000_199L;
 
+    private Database database;
     private AppContext context;
     private AgentsPanel page;
     private JTable table;
@@ -42,14 +47,14 @@ class AgentsPanelTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        Database database = new Database(":memory:");
+        database = new Database(":memory:");
         MigrationRunner.run(database);
         try (MockedConstruction<EsiHttpClient> ignoredClient = mockConstruction(EsiHttpClient.class);
              MockedConstruction<LoyaltyApi> ignoredApi = mockConstruction(LoyaltyApi.class)) {
             context = new AppContext(database);
         }
-        context.agentDao.replaceAll(LongStream.rangeClosed(3_000_000L, LAST).mapToObj(AgentsPanelTest::agent)
-                .toList());
+        new AgentDao(database).replaceAll(LongStream.rangeClosed(3_000_000L, LAST)
+                .mapToObj(AgentsPanelTest::agent).toList());
         SwingUtilities.invokeAndWait(() -> {
             page = new AgentsPanel(context, agent -> {
             });
@@ -128,5 +133,24 @@ class AgentsPanelTest {
         assertEquals("[Agent 3000199]", selected());
         assertEquals("30001", search.getText());
         assertEquals(100, table.getRowCount());
+    }
+
+    @Test
+    void whileSomethingIsSavedThePageOpensAndLaterTellsWhatTheOldAgentsLack() throws Exception {
+        new AgentDao(database).replaceAll(List.of(new AgentRow(LAST, "Agent " + LAST, 1_000_035L, "Caldari Navy",
+                500_001L, "Caldari State", "Security", "BasicAgent", 4, false, 60_003_760L, "Jita IV - Moon 4",
+                "Jita", 0.9, "Kimotoro", "The Forge", null, null, null)));
+        context.settingsDao.set(SettingsDao.AGENTS_LAST_IMPORTED_AT, "2026-11-08T10:30:00Z");
+        String advice = " - click Refresh Agent Data once to add the zKillboard links.";
+
+        try (BusyDatabase ignored = new BusyDatabase(database)) {
+            page = inTheWindow(() -> new AgentsPanel(context, agent -> {
+            }));
+            assertTrue(Parts.texts(page).stream().anyMatch(text -> text.startsWith("Last imported: ")
+                    && !text.endsWith(advice)));
+        }
+
+        Parts.until(() -> Parts.texts(page).stream().anyMatch(text -> text.endsWith(advice)),
+                () -> Parts.texts(page));
     }
 }
