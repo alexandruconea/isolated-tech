@@ -134,6 +134,7 @@ import com.evefarm.service.PriceHistoryService;
 import com.evefarm.service.PriceListService;
 import com.evefarm.service.PriceService;
 import com.evefarm.service.RefiningService;
+import com.evefarm.service.SavedFilterService;
 import com.evefarm.service.SchedulerService;
 import com.evefarm.service.SellingFeesService;
 import com.evefarm.service.SkillCatalogService;
@@ -142,6 +143,7 @@ import com.evefarm.service.StandingService;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapService;
 import com.evefarm.service.TrackerCombinationService;
+import com.evefarm.service.TrackerHistoryService;
 import com.evefarm.service.TrackerSnapshotService;
 import com.evefarm.service.TradeHubService;
 import com.evefarm.service.TransactionService;
@@ -161,11 +163,8 @@ public final class AppContext {
     public final CharacterDao characterDao;
     public final TokenDao tokenDao;
     public final AssetDao assetDao;
-    public final SnapshotDao snapshotDao;
-    public final SkillPointFilterDao skillPointFilterDao;
     public final WalletJournalDao walletJournalDao;
     public final MarketOrderDao marketOrderDao;
-    public final SavedFilterDao savedFilterDao;
     public final UpdateCooldownDao updateCooldownDao;
     public final WalletTransactionDao walletTransactionDao;
     public final ContractDao contractDao;
@@ -188,6 +187,7 @@ public final class AppContext {
     public final EntityNameCacheService entityNameCacheService;
     public final AssetService assetService;
     public final TrackerSnapshotService trackerSnapshotService;
+    public final TrackerHistoryService trackerHistoryService;
     public final JournalService journalService;
     public final MarketOrderService marketOrderService;
     public final MarketWatchService marketWatchService;
@@ -244,6 +244,7 @@ public final class AppContext {
     public final CorporationService corporationService;
     public final CorporationTracker corporationTracker;
     public final ForecastSettings forecastSettings;
+    public final SavedFilterService savedFilterService;
     public final NotificationService notificationService;
     public final SchedulerService schedulerService;
     public final BackupRestoreService backupRestoreService;
@@ -260,11 +261,11 @@ public final class AppContext {
         LocationCacheDao locationCacheDao = new LocationCacheDao(database);
         PriceCacheDao priceCacheDao = new PriceCacheDao(database);
         this.assetDao = new AssetDao(database);
-        this.snapshotDao = new SnapshotDao(database);
-        this.skillPointFilterDao = new SkillPointFilterDao(database);
+        SnapshotDao snapshotDao = new SnapshotDao(database);
+        SkillPointFilterDao skillPointFilterDao = new SkillPointFilterDao(database);
         this.walletJournalDao = new WalletJournalDao(database);
         this.marketOrderDao = new MarketOrderDao(database);
-        this.savedFilterDao = new SavedFilterDao(database);
+        this.savedFilterService = new SavedFilterService(new SavedFilterDao(database));
         this.updateCooldownDao = new UpdateCooldownDao(database);
         this.walletTransactionDao = new WalletTransactionDao(database);
         this.contractDao = new ContractDao(database);
@@ -395,6 +396,7 @@ public final class AppContext {
         CorporationIndustryDao corporationIndustryDao = new CorporationIndustryDao(database);
         this.corporationTracker = new CorporationTracker(corporationDao, corporationMarketDao, corporationIndustryDao,
                 new CorporationSnapshotDao(database), industryCatalogService, priceService, Clock.systemDefaultZone());
+        this.trackerHistoryService = new TrackerHistoryService(snapshotDao, corporationTracker, skillPointFilterDao);
         this.trackerCombinationService = new TrackerCombinationService(snapshotDao, walletJournalDao, incomeSources,
                 settingsDao, corporationTracker, Clock.systemDefaultZone());
         this.forecastSettings = new ForecastSettings(settingsDao);

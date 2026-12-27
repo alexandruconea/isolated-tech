@@ -22,26 +22,34 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class SkillPointFilterDialog extends JDialog {
 
+    private static final String TITLE = "Skill Point Filters";
     private static final int SCROLL_BAR_ROOM = 24;
 
     private final AppContext appContext;
     private final Map<Long, JCheckBox> enabledBoxes = new LinkedHashMap<>();
     private final Map<Long, JSpinner> minimumSpinners = new LinkedHashMap<>();
 
-    public SkillPointFilterDialog(Window owner, AppContext appContext) {
-        super(owner, "Skill Point Filters", ModalityType.APPLICATION_MODAL);
+    static void open(Window owner, AppContext appContext) {
+        BackgroundLoader.loadToOpen(owner, TITLE, appContext.trackerHistoryService::skillPointFilters,
+                filters -> new SkillPointFilterDialog(owner, appContext, filters).setVisible(true),
+                "the skill point filters");
+    }
+
+    SkillPointFilterDialog(Window owner, AppContext appContext, Map<Long, SkillPointFilter> filters) {
+        super(owner, TITLE, ModalityType.APPLICATION_MODAL);
         this.appContext = appContext;
-        buildUi();
+        buildUi(filters);
         pack();
         setLocationRelativeTo(owner);
     }
 
-    private void buildUi() {
+    private void buildUi(Map<Long, SkillPointFilter> filters) {
         Long mainCharacterId = appContext.characterService.mainCharacterId().orElse(null);
         JPanel rows = new JPanel(new GridBagLayout());
         JLabel extraHeader = UiColors.mutedLabel("Extra SP kept");
@@ -50,7 +58,7 @@ public final class SkillPointFilterDialog extends JDialog {
 
         for (EveCharacter character : appContext.characterService.listCharactersMainFirst()) {
             long characterId = character.characterId();
-            SkillPointFilter filter = appContext.skillPointFilterDao.find(characterId);
+            SkillPointFilter filter = filters.getOrDefault(characterId, SkillPointFilter.AT_FIRST);
             JLabel name = new JLabel(character.characterName(), MainCharacterMarks.portrait(
                     appContext.itemIconService, mainCharacterId, characterId, ItemIconService.RENDER_SIZE),
                     SwingConstants.LEADING);
@@ -86,12 +94,10 @@ public final class SkillPointFilterDialog extends JDialog {
     }
 
     private void onSave() {
-        for (Map.Entry<Long, JCheckBox> entry : enabledBoxes.entrySet()) {
-            long characterId = entry.getKey();
-            boolean enabled = entry.getValue().isSelected();
-            long minimumSp = ((Number) minimumSpinners.get(characterId).getValue()).longValue();
-            appContext.skillPointFilterDao.upsert(characterId, enabled, minimumSp);
-        }
-        dispose();
+        Map<Long, SkillPointFilter> filters = new HashMap<>();
+        enabledBoxes.forEach((characterId, enabledBox) -> filters.put(characterId, new SkillPointFilter(
+                enabledBox.isSelected(), ((Number) minimumSpinners.get(characterId).getValue()).longValue())));
+        BackgroundSaver.save(this, TITLE, "save the filters",
+                () -> appContext.trackerHistoryService.saveSkillPointFilters(filters), this::dispose);
     }
 }

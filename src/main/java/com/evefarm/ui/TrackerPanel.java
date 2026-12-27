@@ -30,11 +30,9 @@ import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
-
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -48,8 +46,6 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -58,6 +54,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -79,7 +76,6 @@ public final class TrackerPanel extends TabPanel {
     private final AtomicInteger reloadGeneration = new AtomicInteger(0);
     private final CharacterSelection characters;
     private final DateRangeControls dates;
-    private final JButton manageSnapshotsButton = new JButton("Manage Snapshots...", Icons.ARCHIVE);
     private final DefaultListModel<Corporation> corporationListModel = new DefaultListModel<>();
     private final JList<Corporation> corporationList;
     private JLabel corporationsTitle;
@@ -120,7 +116,8 @@ public final class TrackerPanel extends TabPanel {
         showButton.addActionListener(e -> reloadChart());
         JButton skillPointFiltersButton = new JButton("Skill Point Filters...", Icons.TARGET);
         skillPointFiltersButton.addActionListener(e ->
-                new SkillPointFilterDialog(SwingUtilities.getWindowAncestor(this), appContext).setVisible(true));
+                SkillPointFilterDialog.open(SwingUtilities.getWindowAncestor(this), appContext));
+        JButton manageSnapshotsButton = new JButton("Manage Snapshots...", Icons.ARCHIVE);
         manageSnapshotsButton.addActionListener(e -> openSnapshotManager());
 
         for (String name : TrackerChartFactory.SERIES_NAMES) {
@@ -254,27 +251,6 @@ public final class TrackerPanel extends TabPanel {
                 .collect(Collectors.toSet());
     }
 
-    private List<TrackerSnapshot> snapshots(Set<Long> characterIds, Set<Long> corporationIds, Instant from,
-                                            Instant to) {
-        List<TrackerSnapshot> snapshots = new ArrayList<>();
-        if (!characterIds.isEmpty()) {
-            snapshots.addAll(appContext.snapshotDao.listBetween(characterIds, from, to));
-        }
-        if (!corporationIds.isEmpty()) {
-            snapshots.addAll(appContext.corporationTracker.snapshots(corporationIds, from, to));
-        }
-        snapshots.sort(Comparator.comparing(TrackerSnapshot::capturedAt));
-        return snapshots;
-    }
-
-    static void delete(AppContext appContext, TrackerSnapshot snapshot) {
-        if (snapshot.corporation()) {
-            appContext.corporationTracker.delete(snapshot);
-        } else {
-            appContext.snapshotDao.delete(snapshot.characterId(), snapshot.capturedAt());
-        }
-    }
-
     private Set<String> visibleSeriesNames() {
         return seriesCheckBoxes.entrySet().stream()
                 .filter(e -> e.getValue().isSelected())
@@ -286,13 +262,17 @@ public final class TrackerPanel extends TabPanel {
         if (chartPanel == null) {
             return;
         }
-        Set<Long> characterIds = characters.selectedIds();
         Set<String> visibleSeries = visibleSeriesNames();
+        BackgroundLoader.load(reloadGeneration, chosenSnapshots(),
+                snapshots -> applyDataset(snapshots, visibleSeries), "the tracker chart");
+    }
+
+    private Supplier<List<TrackerSnapshot>> chosenSnapshots() {
+        Set<Long> characterIds = characters.selectedIds();
+        Set<Long> corporationIds = selectedCorporationIds();
         Instant from = dates.from();
         Instant to = dates.to();
-        Set<Long> corporationIds = selectedCorporationIds();
-        BackgroundLoader.load(reloadGeneration, () -> snapshots(characterIds, corporationIds, from, to),
-                snapshots -> applyDataset(snapshots, visibleSeries), "the tracker chart");
+        return () -> appContext.trackerHistoryService.snapshots(characterIds, corporationIds, from, to);
     }
 
     private void applyDataset(List<TrackerSnapshot> snapshots, Set<String> visibleSeries) {
@@ -415,53 +395,13 @@ public final class TrackerPanel extends TabPanel {
         if (result != JOptionPane.OK_OPTION) {
             return;
         }
-        new SwingWorker<Void, Void>() {
-            @Override
-            protected Void doInBackground() {
-                for (TrackerSnapshot snapshot : snapshots) {
-                    delete(appContext, snapshot);
-                }
-                return null;
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    get();
-                } catch (Exception e) {
-                    LOG.log(Level.WARNING, "Failed to delete the snapshot from " + point, e);
-                    JOptionPane.showMessageDialog(TrackerPanel.this, "Couldn't delete the snapshot. Details are in the log.",
-                            "Delete Snapshot", JOptionPane.ERROR_MESSAGE);
-                }
-                reloadChart();
-            }
-        }.execute();
+        BackgroundSaver.save(this, "Delete Snapshot", "delete the snapshot",
+                () -> appContext.trackerHistoryService.delete(snapshots), this::reloadChart);
     }
 
     private void openSnapshotManager() {
-        Set<Long> characterIds = characters.selectedIds();
-        Set<Long> corporationIds = selectedCorporationIds();
-        Instant from = dates.from();
-        Instant to = dates.to();
-
-        manageSnapshotsButton.setEnabled(false);
-        new SwingWorker<List<TrackerSnapshot>, Void>() {
-            @Override
-            protected List<TrackerSnapshot> doInBackground() {
-                return snapshots(characterIds, corporationIds, from, to);
-            }
-
-            @Override
-            protected void done() {
-                manageSnapshotsButton.setEnabled(true);
-                try {
-                    new SnapshotManagerDialog(SwingUtilities.getWindowAncestor(TrackerPanel.this),
-                            appContext, get(), TrackerPanel.this::reloadChart)
-                            .setVisible(true);
-                } catch (Exception e) {
-                    LOG.log(Level.WARNING, "Failed to load snapshots for Manage Snapshots", e);
-                }
-            }
-        }.execute();
+        BackgroundLoader.loadToOpen(this, "Manage Snapshots", chosenSnapshots(),
+                snapshots -> new SnapshotManagerDialog(SwingUtilities.getWindowAncestor(this), appContext, snapshots,
+                        this::reloadChart).setVisible(true), "the snapshots");
     }
 }

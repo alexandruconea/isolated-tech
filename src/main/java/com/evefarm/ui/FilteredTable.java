@@ -56,7 +56,7 @@ final class FilteredTable<R> {
         hint = EmptyHint.in(table);
 
         filterBarPanel = new FilterBarPanel(panelKey, tableModel.columnNames(), table, sorter,
-                appContext.savedFilterDao);
+                appContext.savedFilterService);
         filterBarPanel.setOnFilterChanged(() -> {
             applyFilter();
             table.scrollRectToVisible(new Rectangle(0, 0, 1, 1));

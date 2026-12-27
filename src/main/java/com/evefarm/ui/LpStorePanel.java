@@ -94,7 +94,7 @@ public final class LpStorePanel extends TabPanel {
         ColumnVisibilitySupport.install(table, tableModel, PANEL_KEY, appContext.tableColumnStateDao);
 
         filterBarPanel = new FilterBarPanel(PANEL_KEY, tableModel.columnNames(), table, sorter,
-                appContext.savedFilterDao);
+                appContext.savedFilterService);
         filterBarPanel.setOnFilterChanged(this::applyFilter);
         filterBarContainer.setLayout(new BorderLayout());
         filterBarContainer.add(filterBarPanel, BorderLayout.CENTER);

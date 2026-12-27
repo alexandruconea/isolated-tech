@@ -61,12 +61,13 @@ public final class SnapshotDao {
         });
     }
 
-    public void delete(long characterId, Instant capturedAt) {
-        Queries.save(database, "DELETE FROM tracker_snapshot WHERE character_id = ? AND captured_at = ?",
-                "Failed to delete tracker snapshot for character " + characterId, ps -> {
-                    ps.setLong(1, characterId);
-                    ps.setString(2, capturedAt.toString());
-                });
+    public void delete(List<TrackerSnapshot> snapshots) {
+        database.transaction("Failed to delete the tracker snapshots", connection -> Queries.saveAll(connection,
+                "DELETE FROM tracker_snapshot WHERE character_id = ? AND captured_at = ?", snapshots,
+                (ps, snapshot) -> {
+                    ps.setLong(1, snapshot.characterId());
+                    ps.setString(2, snapshot.capturedAt().toString());
+                }));
     }
 
     public Optional<TrackerSnapshot> findLatest(long characterId) {

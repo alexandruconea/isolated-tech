@@ -19,8 +19,8 @@ import javax.swing.table.AbstractTableModel;
 import java.awt.Dimension;
 import java.awt.Window;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -88,13 +88,13 @@ public final class SnapshotManagerDialog extends JDialog {
         for (int row : selectedRows) {
             toDelete.add(snapshots.get(table.convertRowIndexToModel(row)));
         }
-        for (TrackerSnapshot snapshot : toDelete) {
-            TrackerPanel.delete(appContext, snapshot);
-        }
-        snapshots.removeAll(toDelete);
-        tableModel.fireTableDataChanged();
-        showCount();
-        onChanged.run();
+        BackgroundSaver.save(this, "Delete Snapshots", "delete the snapshots",
+                () -> appContext.trackerHistoryService.delete(toDelete), () -> {
+                    snapshots.removeAll(toDelete);
+                    tableModel.fireTableDataChanged();
+                    showCount();
+                    onChanged.run();
+                });
     }
 
     private final class SnapshotTableModel extends AbstractTableModel implements ColumnDescriptions {

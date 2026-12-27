@@ -1,14 +1,19 @@
 package com.evefarm.ui.filter;
 
+import com.evefarm.db.BusyDatabase;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SavedFilterDao;
+import com.evefarm.service.SavedFilterService;
 import com.evefarm.ui.Keys;
 import com.evefarm.ui.filter.FilterCondition.Operator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JOptionPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.RowFilter;
@@ -18,11 +23,16 @@ import javax.swing.table.TableRowSorter;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.event.KeyEvent;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.evefarm.util.Elsewhere.inTheWindow;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mockStatic;
 
 class FilterBarPanelTest {
 
@@ -36,13 +46,14 @@ class FilterBarPanelTest {
             {"Tritanium", "Material", "Jita"}}, COLUMNS.toArray());
     private final JTable table = new JTable(items);
     private final TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(items);
-    private SavedFilterDao saved;
+    private Database database;
+    private SavedFilterService saved;
 
     @BeforeEach
     void setUp() {
-        Database database = new Database(":memory:");
+        database = new Database(":memory:");
         MigrationRunner.run(database);
-        saved = new SavedFilterDao(database);
+        saved = new SavedFilterService(new SavedFilterDao(database));
     }
 
     private FilterBarPanel bar() {
@@ -104,6 +115,42 @@ class FilterBarPanelTest {
 
         assertEquals(List.of("Rifter", "Warrior II"), shown(reopened));
         assertEquals("Jita", searchField(reopened).getText());
+    }
+
+    private static void press(FilterBarPanel bar, String text) {
+        all(bar, JButton.class).stream().filter(button -> text.equals(button.getText())).findFirst().orElseThrow()
+                .doClick();
+    }
+
+    @Test
+    void aFilterIsSavedAndLoadedWithoutMakingTheWindowWait() throws Exception {
+        FilterBarPanel bar = bar();
+        MockedStatic<JOptionPane> dialogs;
+        try (BusyDatabase ignored = new BusyDatabase(database)) {
+            dialogs = inTheWindow(() -> {
+                MockedStatic<JOptionPane> made = mockStatic(JOptionPane.class);
+                made.when(() -> JOptionPane.showInputDialog(any(), any(), any(), anyInt())).thenReturn(" In Jita ");
+                made.when(() -> JOptionPane.showConfirmDialog(any(), any(), any(), anyInt(), anyInt()))
+                        .thenReturn(JOptionPane.OK_OPTION);
+                searchField(bar).setText("Jita");
+                press(bar, "Save...");
+                press(bar, "Clear");
+                press(bar, "Load...");
+                return made;
+            });
+            assertEquals("", inTheWindow(() -> searchField(bar).getText()), "it isn't saved yet");
+        }
+
+        Instant deadline = Instant.now().plusSeconds(10);
+        while (inTheWindow(() -> searchField(bar).getText()).isEmpty() && Instant.now().isBefore(deadline)) {
+            Thread.sleep(5);
+        }
+        assertEquals("Jita", inTheWindow(() -> searchField(bar).getText()));
+        assertEquals(List.of("In Jita"), List.copyOf(saved.byName("assets").keySet()));
+        inTheWindow(() -> {
+            dialogs.close();
+            return null;
+        });
     }
 
     @Test

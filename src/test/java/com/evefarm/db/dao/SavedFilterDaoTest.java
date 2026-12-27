@@ -6,7 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -30,8 +30,7 @@ class SavedFilterDaoTest {
         dao.save("assets", "Ships", SHIPS);
         dao.save("assets", "Ships", SHIPS_IN_JITA);
 
-        assertEquals(Optional.of(SHIPS_IN_JITA), dao.find("assets", "Ships"));
-        assertEquals(List.of("Ships"), dao.listNames("assets"));
+        assertEquals(Map.of("Ships", SHIPS_IN_JITA), dao.byName("assets"));
     }
 
     @Test
@@ -40,8 +39,7 @@ class SavedFilterDaoTest {
         dao.save("assets", "Ammo", "[]");
         dao.save("journal", "Bounties", "[]");
 
-        assertEquals(List.of("Ammo", "Ships"), dao.listNames("assets"));
-        assertEquals(List.of("Bounties"), dao.listNames("journal"));
-        assertEquals(Optional.empty(), dao.find("journal", "Ships"));
+        assertEquals(List.of("Ammo", "Ships"), List.copyOf(dao.byName("assets").keySet()));
+        assertEquals(Map.of("Bounties", "[]"), dao.byName("journal"));
     }
 }

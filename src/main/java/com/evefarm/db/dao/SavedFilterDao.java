@@ -2,8 +2,8 @@ package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
 
-import java.util.List;
-import java.util.Optional;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class SavedFilterDao {
 
@@ -26,16 +26,11 @@ public final class SavedFilterDao {
         });
     }
 
-    public List<String> listNames(String panelKey) {
-        return Queries.list(database, "SELECT name FROM saved_table_filter WHERE panel_key = ? ORDER BY name",
-                "the saved filters of " + panelKey, ps -> ps.setString(1, panelKey), rs -> rs.getString("name"));
-    }
-
-    public Optional<String> find(String panelKey, String name) {
-        return Queries.first(database, "SELECT conditions FROM saved_table_filter WHERE panel_key = ? AND name = ?",
-                "the saved filter '" + name + "' of " + panelKey, ps -> {
-                    ps.setString(1, panelKey);
-                    ps.setString(2, name);
-                }, rs -> rs.getString("conditions"));
+    public Map<String, String> byName(String panelKey) {
+        Map<String, String> filters = new LinkedHashMap<>();
+        Queries.each(database, "SELECT name, conditions FROM saved_table_filter WHERE panel_key = ? ORDER BY name",
+                "the saved filters of " + panelKey, ps -> ps.setString(1, panelKey),
+                rs -> filters.put(rs.getString("name"), rs.getString("conditions")));
+        return filters;
     }
 }

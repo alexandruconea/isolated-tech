@@ -52,6 +52,7 @@ public final class CharactersDialog extends JDialog {
     private final JCheckBox corporationBox = new JCheckBox("Also read the corporation");
     private final Map<CharacterRole, JComboBox<RoleChoice>> roleCombos = new EnumMap<>(CharacterRole.class);
     private JButton addButton;
+    private JButton removeButton;
     private JButton mainButton;
     private JTable table;
     private SwingWorker<CharacterIdentity, Void> loginWorker;
@@ -105,7 +106,7 @@ public final class CharactersDialog extends JDialog {
 
         addButton = new JButton("Add Character...", Icons.ADD);
         addButton.addActionListener(e -> onAddCharacter());
-        JButton removeButton = new JButton("Remove", Icons.REMOVE);
+        removeButton = new JButton("Remove", Icons.REMOVE);
         removeButton.addActionListener(e -> onRemoveCharacter());
         mainButton = new JButton("Set as Main", Icons.MAIN);
         mainButton.setToolTipText("The main character is listed first and selected first in Values and LP Store. It "
@@ -219,9 +220,13 @@ public final class CharactersDialog extends JDialog {
                         + "hidden until you add the character again.",
                 "Confirm removal", JOptionPane.YES_NO_OPTION);
         if (confirm == JOptionPane.YES_OPTION) {
-            appContext.characterService.removeCharacter(selected.characterId());
-            reloadCharacters();
-            onChanged.run();
+            removeButton.setEnabled(false);
+            BackgroundSaver.save(this, "Remove Character", "remove " + selected.characterName(),
+                    () -> appContext.characterService.removeCharacter(selected.characterId()), () -> {
+                        removeButton.setEnabled(true);
+                        reloadCharacters();
+                        onChanged.run();
+                    }, () -> removeButton.setEnabled(true));
         }
     }
 

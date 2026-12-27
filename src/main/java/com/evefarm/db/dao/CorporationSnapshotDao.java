@@ -47,12 +47,13 @@ public final class CorporationSnapshotDao {
         });
     }
 
-    public void delete(long corporationId, Instant capturedAt) {
-        Queries.save(database, "DELETE FROM corporation_snapshot WHERE corporation_id = ? AND captured_at = ?",
-                "Failed to delete the snapshot of corporation " + corporationId, ps -> {
-                    ps.setLong(1, corporationId);
-                    ps.setString(2, capturedAt.toString());
-                });
+    public void delete(List<TrackerSnapshot> snapshots) {
+        database.transaction("Failed to delete the corporation snapshots", connection -> Queries.saveAll(connection,
+                "DELETE FROM corporation_snapshot WHERE corporation_id = ? AND captured_at = ?", snapshots,
+                (ps, snapshot) -> {
+                    ps.setLong(1, snapshot.characterId());
+                    ps.setString(2, snapshot.capturedAt().toString());
+                }));
     }
 
     public List<TrackerSnapshot> listBetween(Set<Long> corporationIds, Instant from, Instant to) {

@@ -12,12 +12,13 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-final class BackgroundLoader {
+public final class BackgroundLoader {
 
     private static final Logger LOG = Logger.getLogger(BackgroundLoader.class.getName());
     private static final AtomicInteger OPENING = new AtomicInteger();
 
-    static <T> void loadToOpen(Component asker, String title, Supplier<T> query, Consumer<T> open, String what) {
+    public static <T> void loadToOpen(Component asker, String title, Supplier<T> query, Consumer<T> open,
+                                      String what) {
         load(OPENING, query, loaded -> openFrom(asker, () -> open.accept(loaded)), what,
                 failure -> openFrom(asker, () -> Dialogs.failed(asker, title, "read " + what, failure)));
     }
