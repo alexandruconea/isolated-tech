@@ -13,7 +13,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import java.awt.Component;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -42,12 +41,12 @@ final class SkillsHeader {
     }
 
     JPanel rows(CharacterCombo characterCombo, JLabel hintLabel) {
-        JPanel characterRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel characterRow = new JPanel(new WrapFlowLayout(6, 0));
         characterRow.add(new JLabel("Character:"));
         characterRow.add(characterCombo);
         characterRow.add(Box.createHorizontalStrut(12));
         characterRow.add(attributesLabel);
-        JPanel spRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel spRow = new JPanel(new WrapFlowLayout(6, 0));
         spRow.add(spLabel);
         spRow.add(Box.createHorizontalStrut(12));
         spRow.add(acceleratorLabel);

@@ -48,6 +48,16 @@ final class Parts {
                 .mapToObj(row -> String.valueOf(table.getValueAt(row, column))).toList();
     }
 
+    static void layOut(Container parent) {
+        parent.invalidate();
+        parent.doLayout();
+        for (Component child : parent.getComponents()) {
+            if (child instanceof Container container) {
+                layOut(container);
+            }
+        }
+    }
+
     static void until(BooleanSupplier condition, Supplier<Object> shown) throws Exception {
         Instant deadline = Instant.now().plusSeconds(10);
         boolean[] met = new boolean[1];

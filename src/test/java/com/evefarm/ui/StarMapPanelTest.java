@@ -98,6 +98,7 @@ import static com.evefarm.model.StarMapFixture.JITA_WAREHOUSE;
 import static com.evefarm.model.StarMapFixture.NIYABAINEN;
 import static com.evefarm.model.StarMapFixture.PERIMETER;
 import static com.evefarm.model.StarMapFixture.URLEN;
+import static com.evefarm.ui.Parts.layOut;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -274,16 +275,6 @@ class StarMapPanelTest {
     private static void settle(StarMapPanel page) throws Exception {
         for (int pass = 0; pass < 4; pass++) {
             SwingUtilities.invokeAndWait(() -> layOut(page));
-        }
-    }
-
-    private static void layOut(Container parent) {
-        parent.invalidate();
-        parent.doLayout();
-        for (Component child : parent.getComponents()) {
-            if (child instanceof Container container) {
-                layOut(container);
-            }
         }
     }
 

@@ -5,13 +5,12 @@ import org.junit.jupiter.api.Test;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static com.evefarm.ui.Parts.layOut;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class WrapFlowLayoutTest {
@@ -81,14 +80,6 @@ class WrapFlowLayoutTest {
             row.add(part);
         }
         return row;
-    }
-
-    private static void layOut(Container parent) {
-        parent.invalidate();
-        parent.doLayout();
-        for (Component child : parent.getComponents()) {
-            layOut((Container) child);
-        }
     }
 
     private static int askedWhenLaidOut(JPanel row, AtomicInteger asked, int width, int height) throws Exception {

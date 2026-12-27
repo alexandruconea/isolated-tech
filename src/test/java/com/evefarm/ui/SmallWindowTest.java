@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
+import static com.evefarm.ui.Parts.layOut;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockConstruction;
@@ -49,16 +50,6 @@ class SmallWindowTest {
         SwingUtilities.invokeAndWait(() -> look(shown[0], names, hidden));
         assertEquals(List.of(), hidden);
         assertTrue(names.containsAll(List.of(expected)), names::toString);
-    }
-
-    private static void layOut(Container parent) {
-        parent.invalidate();
-        parent.doLayout();
-        for (Component child : parent.getComponents()) {
-            if (child instanceof Container container) {
-                layOut(container);
-            }
-        }
     }
 
     private static void look(Container parent, List<String> names, List<String> hidden) {
