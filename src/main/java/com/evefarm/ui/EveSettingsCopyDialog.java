@@ -13,6 +13,7 @@ import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.ComboFilter;
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.FileChoice;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.util.Platform;
 
@@ -22,7 +23,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -233,16 +233,8 @@ public final class EveSettingsCopyDialog extends JDialog {
     }
 
     private void browse() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Select the EVE folder ending in _tranquility");
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setFileHidingEnabled(false);
-        if (scan != null) {
-            chooser.setCurrentDirectory(scan.settingsRoot().toFile());
-        }
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            useFolder(chooser.getSelectedFile().toPath());
-        }
+        FileChoice.folder(this, "Select the EVE folder ending in _tranquility",
+                scan == null ? "" : scan.settingsRoot().toString(), true).ifPresent(this::useFolder);
     }
 
     void useFolder(Path chosen) {

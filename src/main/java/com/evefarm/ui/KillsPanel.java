@@ -7,6 +7,7 @@ import com.evefarm.service.KillsReportService;
 import com.evefarm.service.TableServices;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.FileChoice;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.column.TableStyler;
 
@@ -15,15 +16,13 @@ import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingWorker;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
-import java.io.File;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -248,24 +247,16 @@ public final class KillsPanel extends TabPanel {
     }
 
     private void exportPdf() {
-        List<KillDayTypeRow> rows = killsTableModel.rows();
-
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Export Kills Report");
         String faction = (String) factionCombo.getSelectedItem();
         String slug = faction == null ? "kills" : faction.toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
-        chooser.setSelectedFile(new File("kills-report-" + (slug.isBlank() ? "all" : slug) + ".pdf"));
-        chooser.setFileFilter(new FileNameExtensionFilter("PDF document (*.pdf)", "pdf"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-        File target = chooser.getSelectedFile();
-        if (!target.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            target = new File(target.getParentFile(), target.getName() + ".pdf");
-        }
-        File finalTarget = target;
+        FileChoice.toSave(this, "Export Kills Report", "PDF document",
+                "kills-report-" + (slug.isBlank() ? "all" : slug) + ".pdf")
+                .ifPresent(target -> exportPdf(target, faction));
+    }
 
+    private void exportPdf(Path target, String faction) {
+        List<KillDayTypeRow> rows = killsTableModel.rows();
         KillsReportService.ReportFilters filters = new KillsReportService.ReportFilters(
                 characters.label(),
                 faction == null ? "(no faction)" : faction,
@@ -277,7 +268,7 @@ public final class KillsPanel extends TabPanel {
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
-                killsReportService.generateReport(finalTarget.toPath(), filters, rows);
+                killsReportService.generateReport(target, filters, rows);
                 return null;
             }
 
@@ -287,7 +278,7 @@ public final class KillsPanel extends TabPanel {
                 try {
                     get();
                     JOptionPane.showMessageDialog(KillsPanel.this,
-                            "Report saved to:\n" + finalTarget,
+                            "Report saved to:\n" + target,
                             "Export Kills Report", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;

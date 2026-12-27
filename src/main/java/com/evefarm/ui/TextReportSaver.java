@@ -1,16 +1,14 @@
 package com.evefarm.ui;
 
-import javax.swing.JFileChooser;
+import com.evefarm.ui.base.FileChoice;
+
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.Component;
-import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -22,18 +20,12 @@ final class TextReportSaver {
 
     static void save(Component parent, String title, String fileName, Supplier<List<String>> lines,
                      Consumer<Boolean> busy) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(title);
-        chooser.setSelectedFile(new File(fileName));
-        chooser.setFileFilter(new FileNameExtensionFilter("Text file (*.txt)", "txt"));
-        if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-        Path target = withTxtExtension(chooser.getSelectedFile());
-        if (Files.exists(target) && JOptionPane.showConfirmDialog(parent, target.getFileName()
-                + " already exists. Replace it?", title, JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-            return;
-        }
+        FileChoice.toSave(parent, title, "Text file", fileName)
+                .ifPresent(target -> save(parent, title, target, lines, busy));
+    }
+
+    private static void save(Component parent, String title, Path target, Supplier<List<String>> lines,
+                             Consumer<Boolean> busy) {
         busy.accept(true);
         new SwingWorker<Void, Void>() {
             @Override
@@ -57,11 +49,6 @@ final class TextReportSaver {
                 }
             }
         }.execute();
-    }
-
-    static Path withTxtExtension(File chosen) {
-        return chosen.getName().toLowerCase(Locale.ROOT).endsWith(".txt") ? chosen.toPath()
-                : chosen.toPath().resolveSibling(chosen.getName() + ".txt");
     }
 
     private TextReportSaver() {

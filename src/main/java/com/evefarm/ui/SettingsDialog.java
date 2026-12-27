@@ -5,6 +5,7 @@ import com.evefarm.model.PriceMode;
 import com.evefarm.service.PriceService;
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.FileChoice;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Browser;
@@ -15,7 +16,6 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -29,7 +29,6 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
-import java.io.File;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -196,30 +195,13 @@ public final class SettingsDialog extends JDialog {
     }
 
     private void browseForGameLogDirectory() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("EVE Gamelogs folder");
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setFileHidingEnabled(false);
-        String current = gameLogDirectoryField.getText().trim();
-        if (!current.isEmpty()) {
-            chooser.setCurrentDirectory(new File(current));
-        }
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            gameLogDirectoryField.setText(chooser.getSelectedFile().getAbsolutePath());
-        }
+        FileChoice.folder(this, "EVE Gamelogs folder", gameLogDirectoryField.getText(), true)
+                .ifPresent(chosen -> gameLogDirectoryField.setText(chosen.toString()));
     }
 
     private void browseForBackupCopyDirectory() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Extra backup copy folder");
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        String current = backupCopyDirectoryField.getText().trim();
-        if (!current.isEmpty()) {
-            chooser.setCurrentDirectory(new File(current));
-        }
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            backupCopyDirectoryField.setText(chooser.getSelectedFile().getAbsolutePath());
-        }
+        FileChoice.folder(this, "Extra backup copy folder", backupCopyDirectoryField.getText(), false)
+                .ifPresent(chosen -> backupCopyDirectoryField.setText(chosen.toString()));
     }
 
     private void showJaniceApiKeyHelp() {

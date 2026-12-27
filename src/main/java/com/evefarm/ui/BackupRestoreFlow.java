@@ -1,11 +1,11 @@
 package com.evefarm.ui;
 
 import com.evefarm.service.BackupRestoreService;
+import com.evefarm.ui.base.FileChoice;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Text;
 import com.evefarm.util.WrongPasswordException;
 
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -15,19 +15,18 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 
 final class BackupRestoreFlow {
 
     private static final String BACKUP_TITLE = "Backup Data";
     private static final String RESTORE_TITLE = "Restore Data";
+    private static final String BACKUP_FILE = "Isolated Tech database";
 
     private final JFrame owner;
     private final BackupRestoreService backupRestoreService;
@@ -46,18 +45,11 @@ final class BackupRestoreFlow {
     }
 
     void backup() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(BACKUP_TITLE);
-        chooser.setSelectedFile(new File(BackupRestoreService.defaultBackupFileName()));
-        chooser.setFileFilter(new FileNameExtensionFilter("Isolated Tech database (*.db)", "db"));
-        if (chooser.showSaveDialog(owner) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-        File target = chooser.getSelectedFile();
-        if (!target.getName().toLowerCase(Locale.ROOT).endsWith(".db")) {
-            target = new File(target.getParentFile(), target.getName() + ".db");
-        }
-        Path destination = target.toPath();
+        FileChoice.toSave(owner, BACKUP_TITLE, BACKUP_FILE, BackupRestoreService.defaultBackupFileName())
+                .ifPresent(this::backupTo);
+    }
+
+    private void backupTo(Path destination) {
         setMenusEnabled.accept(false);
         new SwingWorker<Void, Void>() {
             @Override
@@ -93,17 +85,10 @@ final class BackupRestoreFlow {
             return;
         }
 
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(RESTORE_TITLE);
-        chooser.setFileFilter(new FileNameExtensionFilter("Isolated Tech database (*.db)", "db"));
-        File autoBackups = AppPaths.backupDir().toFile();
-        if (autoBackups.isDirectory()) {
-            chooser.setCurrentDirectory(autoBackups);
-        }
-        if (chooser.showOpenDialog(owner) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-        Path source = chooser.getSelectedFile().toPath();
+        FileChoice.toOpen(owner, RESTORE_TITLE, BACKUP_FILE, "db", AppPaths.backupDir()).ifPresent(this::restoreFrom);
+    }
+
+    private void restoreFrom(Path source) {
         setMenusEnabled.accept(false);
         new SwingWorker<RestoreCheck, Void>() {
             @Override

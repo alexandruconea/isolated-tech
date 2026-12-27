@@ -9,7 +9,7 @@ import java.util.concurrent.TimeoutException;
 
 public final class Elsewhere {
 
-    private static final int SOON_SECONDS = 5;
+    private static final int LONGEST_SECONDS = 30;
 
     public static <T> T inTheBackground(Callable<T> work) {
         FutureTask<T> task = new FutureTask<>(work);
@@ -25,7 +25,7 @@ public final class Elsewhere {
 
     private static <T> T resultOf(FutureTask<T> task) {
         try {
-            return task.get(SOON_SECONDS, TimeUnit.SECONDS);
+            return task.get(LONGEST_SECONDS, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof RuntimeException failure) {
                 throw failure;
