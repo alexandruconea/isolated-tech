@@ -23,6 +23,7 @@ import com.evefarm.model.SkillRequirement;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class SkillService {
@@ -134,8 +135,8 @@ public final class SkillService {
         skillPlanDao.delete(plan.planId());
     }
 
-    public List<SkillPlanEntry> entries(SkillPlan plan) {
-        return skillPlanDao.entries(plan.planId());
+    public Map<Long, List<SkillPlanEntry>> entriesByPlan(long characterId) {
+        return skillPlanDao.entriesByPlan(characterId);
     }
 
     public void saveEntries(SkillPlan plan, List<SkillPlanEntry> entries) {

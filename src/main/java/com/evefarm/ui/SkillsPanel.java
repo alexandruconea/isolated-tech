@@ -54,6 +54,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -63,6 +64,8 @@ public final class SkillsPanel extends TabPanel {
     private static final Logger LOG = Logger.getLogger(SkillsPanel.class.getName());
     private static final String TABLE_KEY = "skillPlan";
     private static final int DEFAULT_DIVIDER = 230;
+    private static final Runnable NOTHING = () -> {
+    };
 
     private final AppContext appContext;
     private final CharacterCombo characterCombo;
@@ -104,7 +107,11 @@ public final class SkillsPanel extends TabPanel {
     private Map<Integer, OwnedSkill> owned = Map.of();
     private Map<Integer, Integer> trained = Map.of();
     private SkillPlan plan;
+    private Map<Long, List<SkillPlanEntry>> planEntries = new HashMap<>();
     private List<SkillPlanEntry> entries = List.of();
+    private int changes;
+    private SkillPlan planToOpen;
+    private Runnable whenLoaded = NOTHING;
     private boolean updatingCharacters;
     private boolean updatingPlans;
 
@@ -181,30 +188,43 @@ public final class SkillsPanel extends TabPanel {
     }
 
     private record Loaded(Map<Integer, SkillInfo> catalog, CharacterSkills skills, CharacterAccelerator accelerator,
-                          List<SkillPlan> plans) {
+                          List<SkillPlan> plans, Map<Long, List<SkillPlanEntry>> entries) {
     }
 
     private void loadCharacter() {
         EveCharacter character = selectedCharacter();
-        Long previousPlan = plan == null ? null : plan.planId();
-        BackgroundLoader.load(loadGeneration, () -> loadData(character), loaded -> apply(loaded, previousPlan),
-                "the skills tab", failure -> hintLabel.setText("Couldn't load the skills - see the log"));
+        int known = changes;
+        BackgroundLoader.load(loadGeneration, () -> loadData(character), loaded -> {
+            if (known == changes) {
+                apply(loaded);
+            } else {
+                loadCharacter();
+            }
+        }, "the skills tab", failure -> {
+            planToOpen = null;
+            whenLoaded = NOTHING;
+            hintLabel.setText("Couldn't load the skills - see the log");
+        });
     }
 
     private Loaded loadData(EveCharacter character) {
         Map<Integer, SkillInfo> skillCatalog = appContext.skillCatalogService.catalog();
         if (character == null) {
-            return new Loaded(skillCatalog, null, null, List.of());
+            return new Loaded(skillCatalog, null, null, List.of(), Map.of());
         }
         CharacterSkills characterSkills = appContext.skillService.skills(character.characterId()).orElse(null);
         CharacterAccelerator characterAccelerator = characterSkills == null ? null
                 : appContext.skillService.accelerator(character.characterId()).orElse(null);
         return new Loaded(skillCatalog, characterSkills, characterAccelerator,
-                appContext.skillService.plans(character.characterId()));
+                appContext.skillService.plans(character.characterId()),
+                appContext.skillService.entriesByPlan(character.characterId()));
     }
 
-    private void apply(Loaded loaded, Long previousPlan) {
+    private void apply(Loaded loaded) {
+        SkillPlan wanted = planToOpen == null ? plan : planToOpen;
+        planToOpen = null;
         catalog = loaded.catalog();
+        planEntries = new HashMap<>(loaded.entries());
         skills = loaded.skills();
         attributes = skills == null ? CharacterAttributes.NONE : skills.attributes();
         accelerator = loaded.accelerator();
@@ -220,7 +240,7 @@ public final class SkillsPanel extends TabPanel {
             loaded.plans().forEach(planListModel::addElement);
             int index = 0;
             for (int i = 0; i < planListModel.size(); i++) {
-                if (previousPlan != null && planListModel.get(i).planId() == previousPlan) {
+                if (wanted != null && planListModel.get(i).planId() == wanted.planId()) {
                     index = i;
                 }
             }
@@ -231,6 +251,9 @@ public final class SkillsPanel extends TabPanel {
             updatingPlans = false;
         }
         showPlan(planList.getSelectedValue());
+        Runnable next = whenLoaded;
+        whenLoaded = NOTHING;
+        next.run();
     }
 
     private void updateCharacterLabels() {
@@ -298,8 +321,8 @@ public final class SkillsPanel extends TabPanel {
                     "Accelerator", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        appContext.skillService.setAcceleratorEnd(current, end);
         accelerator = current.withEnd(end, true);
+        save("save when the accelerator ends", () -> appContext.skillService.setAcceleratorEnd(current, end));
         updateAcceleratorLabel();
         refreshTable();
     }
@@ -319,20 +342,31 @@ public final class SkillsPanel extends TabPanel {
 
     private void showPlan(SkillPlan selected) {
         plan = selected;
-        List<SkillPlanEntry> loaded = plan == null ? List.of() : appContext.skillService.entries(plan);
-        List<SkillPlanEntry> remaining = SkillPlanner.withoutTrained(loaded, trained);
-        if (plan != null && remaining.size() != loaded.size()) {
-            appContext.skillService.saveEntries(plan, remaining);
-            flashHint((loaded.size() - remaining.size()) + " trained skill level(s) were taken off the plan.");
+        List<SkillPlanEntry> saved = plan == null ? List.of() : planEntries.getOrDefault(plan.planId(), List.of());
+        entries = SkillPlanner.withoutTrained(saved, trained);
+        if (entries.size() != saved.size()) {
+            saveEntries();
+            flashHint((saved.size() - entries.size()) + " trained skill level(s) were taken off the plan.");
         }
-        entries = remaining;
         refreshTable();
     }
 
     private void setEntries(List<SkillPlanEntry> updated) {
         entries = updated;
-        appContext.skillService.saveEntries(plan, entries);
+        saveEntries();
         refreshTable();
+    }
+
+    private void saveEntries() {
+        SkillPlan changed = plan;
+        List<SkillPlanEntry> updated = entries;
+        planEntries.put(changed.planId(), updated);
+        save("save the plan", () -> appContext.skillService.saveEntries(changed, updated));
+    }
+
+    private void save(String what, Runnable work) {
+        changes++;
+        BackgroundSaver.save(this, "Skill Plan", what, work, NOTHING, this::loadCharacter);
     }
 
     private void refreshTable() {
@@ -473,18 +507,12 @@ public final class SkillsPanel extends TabPanel {
         });
     }
 
-    private interface PlanChange {
-        SkillPlan run();
-    }
-
-    private void runPlanChange(PlanChange change) {
-        try {
-            SkillPlan selected = change.run();
-            plan = selected;
+    private void runPlanChange(Supplier<SkillPlan> change) {
+        BackgroundSaver.save(change, changed -> {
+            planToOpen = changed;
             loadCharacter();
-        } catch (RuntimeException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Skill Plan", JOptionPane.WARNING_MESSAGE);
-        }
+        }, "change the skill plans", failure -> JOptionPane.showMessageDialog(this, failure.getMessage(), "Skill Plan",
+                JOptionPane.WARNING_MESSAGE));
     }
 
     private boolean catalogReady() {
@@ -637,9 +665,6 @@ public final class SkillsPanel extends TabPanel {
         }.execute();
     }
 
-    private record QueueImport(Loaded loaded, List<SkillRequirement> queue) {
-    }
-
     private void importQueue() {
         EveCharacter character = selectedCharacter();
         if (plan == null || character == null || !catalogReady()) {
@@ -647,39 +672,35 @@ public final class SkillsPanel extends TabPanel {
         }
         long planId = plan.planId();
         queueButton.setEnabled(false);
-        new SwingWorker<QueueImport, Void>() {
-            @Override
-            protected QueueImport doInBackground() {
-                List<SkillRequirement> queue = appContext.skillService.skillQueue(character.characterId());
-                appContext.skillService.refreshSkillsForCharacter(character.characterId());
-                return new QueueImport(loadData(character), queue);
+        BackgroundLoader.load(() -> {
+            List<SkillRequirement> queue = appContext.skillService.skillQueue(character.characterId());
+            appContext.skillService.refreshSkillsForCharacter(character.characterId());
+            return queue;
+        }, queue -> {
+            updateButtons();
+            if (isOpen(planId)) {
+                whenLoaded = () -> addQueue(planId, character, queue);
+                loadCharacter();
             }
+        }, "the skill queue", failure -> {
+            updateButtons();
+            if (isOpen(planId)) {
+                JOptionPane.showMessageDialog(this, "Couldn't read the skill queue: " + failure.getMessage(),
+                        "Skill Queue", JOptionPane.WARNING_MESSAGE);
+            }
+        });
+    }
 
-            @Override
-            protected void done() {
-                updateButtons();
-                if (!isOpen(planId)) {
-                    return;
-                }
-                try {
-                    QueueImport result = get();
-                    apply(result.loaded(), planId);
-                    List<SkillRequirement> queue = result.queue();
-                    if (queue.isEmpty()) {
-                        JOptionPane.showMessageDialog(SkillsPanel.this, "The training queue of "
-                                        + character.characterName() + " is empty in EVE.", "Skill Queue",
-                                JOptionPane.INFORMATION_MESSAGE);
-                        return;
-                    }
-                    applyImport(new SkillCatalogService.ItemRequirements(queue, List.of()));
-                } catch (Exception e) {
-                    Throwable cause = e.getCause() == null ? e : e.getCause();
-                    LOG.log(Level.WARNING, "Failed to read the skill queue", cause);
-                    JOptionPane.showMessageDialog(SkillsPanel.this, "Couldn't read the skill queue: "
-                            + cause.getMessage(), "Skill Queue", JOptionPane.WARNING_MESSAGE);
-                }
-            }
-        }.execute();
+    private void addQueue(long planId, EveCharacter character, List<SkillRequirement> queue) {
+        if (!isOpen(planId)) {
+            return;
+        }
+        if (queue.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "The training queue of " + character.characterName()
+                    + " is empty in EVE.", "Skill Queue", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        applyImport(new SkillCatalogService.ItemRequirements(queue, List.of()));
     }
 
     private boolean isOpen(long planId) {

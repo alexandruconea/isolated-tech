@@ -9,7 +9,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class SkillPlanDao {
 
@@ -64,11 +67,22 @@ public final class SkillPlanDao {
     }
 
     public List<SkillPlanEntry> entries(long planId) {
-        return Queries.list(database,
-                "SELECT skill_id, level, planned, notes FROM skill_plan_entry WHERE plan_id = ? ORDER BY position",
-                "skill plan " + planId, ps -> ps.setLong(1, planId),
-                rs -> new SkillPlanEntry(rs.getInt("skill_id"), rs.getInt("level"), rs.getInt("planned") != 0,
-                        rs.getString("notes")));
+        return entries("p.plan_id = ?", planId).getOrDefault(planId, List.of());
+    }
+
+    public Map<Long, List<SkillPlanEntry>> entriesByPlan(long characterId) {
+        return entries("p.character_id = ?", characterId);
+    }
+
+    private Map<Long, List<SkillPlanEntry>> entries(String which, long id) {
+        Map<Long, List<SkillPlanEntry>> byPlan = new HashMap<>();
+        Queries.each(database, "SELECT plan_id, skill_id, level, planned, notes FROM skill_plan_entry "
+                + "JOIN skill_plan p USING (plan_id) WHERE " + which + " ORDER BY plan_id, position",
+                "the skill plans", ps -> ps.setLong(1, id),
+                rs -> byPlan.computeIfAbsent(rs.getLong("plan_id"), plan -> new ArrayList<>()).add(
+                        new SkillPlanEntry(rs.getInt("skill_id"), rs.getInt("level"), rs.getInt("planned") != 0,
+                                rs.getString("notes"))));
+        return byPlan;
     }
 
     public void replaceEntries(long planId, List<SkillPlanEntry> entries) {
