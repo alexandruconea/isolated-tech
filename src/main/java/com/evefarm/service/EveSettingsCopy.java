@@ -32,10 +32,19 @@ final class EveSettingsCopy {
     private static final DateTimeFormatter BACKUP_TIMESTAMP =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS").withZone(ZoneOffset.UTC);
 
+    @FunctionalInterface
+    interface Replacement {
+        void replace(Path source, Path target) throws IOException;
+    }
+
     private record FileCopy(Path source, Path target) {
     }
 
     static CopyResult copy(CopyRequest request) throws IOException {
+        return copy(request, EveSettingsCopy::replace);
+    }
+
+    static CopyResult copy(CopyRequest request, Replacement replacement) throws IOException {
         Path root = requireRoot(request.settingsRoot());
         List<FileCopy> copies = validated(root, request);
         Map<Path, Path> staged = new LinkedHashMap<>();
@@ -45,7 +54,7 @@ final class EveSettingsCopy {
             stage(copies, staged);
             Optional<Path> backupDirectory = backUp(root, copies, backups);
             for (FileCopy copy : copies) {
-                replace(staged.remove(copy.target()), copy.target());
+                replacement.replace(staged.get(copy.target()), copy.target());
                 committed.add(copy.target());
             }
             return new CopyResult(List.copyOf(committed), backupDirectory);
