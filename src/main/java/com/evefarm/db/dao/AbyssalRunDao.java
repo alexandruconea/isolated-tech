@@ -15,12 +15,20 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 public final class AbyssalRunDao {
+
+    private static final String RUNS = """
+            SELECT r.*, c.character_name
+            FROM abyssal_run r
+            JOIN characters c ON c.character_id = r.character_id
+            WHERE c.removed_at IS NULL
+            """;
 
     private final Database database;
 
@@ -133,14 +141,20 @@ public final class AbyssalRunDao {
     }
 
     public List<AbyssalRun> listRuns() {
-        String sql = """
-                SELECT r.*, c.character_name
-                FROM abyssal_run r
-                JOIN characters c ON c.character_id = r.character_id
-                WHERE c.removed_at IS NULL
-                ORDER BY r.started_at DESC, r.id DESC
-                """;
-        return Queries.list(database, sql, "the Abyssal runs", AbyssalRunDao::run);
+        return Queries.list(database, RUNS + "ORDER BY r.started_at DESC, r.id DESC", "the Abyssal runs",
+                AbyssalRunDao::run);
+    }
+
+    public Optional<AbyssalRun> find(long runId) {
+        return Queries.first(database, RUNS + "AND r.id = ?", "Abyssal run " + runId, ps -> ps.setLong(1, runId),
+                AbyssalRunDao::run);
+    }
+
+    public Optional<Long> findLatestId(long characterId) {
+        return Queries.first(database,
+                "SELECT id FROM abyssal_run WHERE character_id = ? ORDER BY started_at DESC, id DESC LIMIT 1",
+                "the latest Abyssal run of character " + characterId, ps -> ps.setLong(1, characterId),
+                rs -> rs.getLong("id"));
     }
 
     private static AbyssalRun run(ResultSet rs) throws SQLException {
@@ -185,17 +199,19 @@ public final class AbyssalRunDao {
         return items;
     }
 
-    public void ignoreItem(int typeId, String typeName) {
-        Queries.save(database, "INSERT OR REPLACE INTO abyssal_ignored_item(type_id, type_name) VALUES (?, ?)",
-                "Failed to ignore item " + typeId + " as Abyssal loot", ps -> {
-                    ps.setInt(1, typeId);
-                    ps.setString(2, typeName);
-                });
+    public void ignoreItems(Map<Integer, String> namesByType) {
+        database.transaction("Failed to ignore items as Abyssal loot", connection -> Queries.saveAll(connection,
+                "INSERT OR REPLACE INTO abyssal_ignored_item(type_id, type_name) VALUES (?, ?)",
+                namesByType.entrySet(), (ps, item) -> {
+                    ps.setInt(1, item.getKey());
+                    ps.setString(2, item.getValue());
+                }));
     }
 
-    public void unignoreItem(int typeId) {
-        Queries.save(database, "DELETE FROM abyssal_ignored_item WHERE type_id = ?",
-                "Failed to stop ignoring item " + typeId, ps -> ps.setInt(1, typeId));
+    public void unignoreItems(Collection<Integer> typeIds) {
+        database.transaction("Failed to stop ignoring items", connection -> Queries.saveAll(connection,
+                "DELETE FROM abyssal_ignored_item WHERE type_id = ?", typeIds,
+                (ps, typeId) -> ps.setInt(1, typeId)));
     }
 
     private static AbyssTier tierOf(int level) {

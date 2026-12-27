@@ -1,7 +1,10 @@
 package com.evefarm.ui;
 
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import java.awt.Component;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -11,6 +14,11 @@ import java.util.logging.Logger;
 final class BackgroundLoader {
 
     private static final Logger LOG = Logger.getLogger(BackgroundLoader.class.getName());
+
+    static <T> void loadToOpen(Component asker, String title, Supplier<T> query, Consumer<T> open, String what) {
+        load(query, loaded -> SwingUtilities.invokeLater(() -> open.accept(loaded)), what,
+                failure -> SwingUtilities.invokeLater(() -> Dialogs.failed(asker, title, "read " + what, failure)));
+    }
 
     static <T> void load(Supplier<T> query, Consumer<T> apply, String what, Consumer<Throwable> onFailure) {
         load(0, new AtomicInteger(), query, apply, what, onFailure);
@@ -33,9 +41,11 @@ final class BackgroundLoader {
 
     static <T> void load(int current, AtomicInteger generation, Supplier<T> query, Consumer<T> apply, String what,
                          Consumer<Throwable> onFailure) {
+        Future<?> savedBefore = BackgroundSaver.last();
         new SwingWorker<T, Void>() {
             @Override
-            protected T doInBackground() {
+            protected T doInBackground() throws Exception {
+                savedBefore.get();
                 return query.get();
             }
 

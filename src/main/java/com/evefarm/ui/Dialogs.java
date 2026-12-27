@@ -4,9 +4,11 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.GridBagLayout;
 import java.awt.event.KeyEvent;
 
@@ -70,6 +72,11 @@ public final class Dialogs {
         JButton button = new JButton(text, Icons.CANCEL);
         button.addActionListener(e -> dialog.dispose());
         return button;
+    }
+
+    static void failed(Component asker, String title, String what, Throwable failure) {
+        JOptionPane.showMessageDialog(asker, "Couldn't " + what + ": " + failure.getMessage(), title,
+                JOptionPane.ERROR_MESSAGE);
     }
 
     private Dialogs() {

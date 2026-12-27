@@ -77,6 +77,7 @@ import com.evefarm.esi.StaticData;
 import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.WalletApi;
 import com.evefarm.service.AbyssLootService;
+import com.evefarm.service.AbyssRunService;
 import com.evefarm.service.AbyssTrackerService;
 import com.evefarm.service.AgentImportService;
 import com.evefarm.service.AggroWatchService;
@@ -218,6 +219,7 @@ public final class AppContext {
     public final OfficerService officerService;
     public final KillsReportService killsReportService;
     public final AgentImportService agentImportService;
+    public final AbyssRunService abyssRunService;
     public final AbyssLootService abyssLootService;
     public final AbyssTrackerService abyssTrackerService;
     public final AggroWatchService aggroWatchService;
@@ -314,6 +316,7 @@ public final class AppContext {
                 npcCatalogService, priceService, universeApi);
         this.killsReportService = new KillsReportService();
         this.agentImportService = new AgentImportService(staticData, agentDao, settingsDao);
+        this.abyssRunService = new AbyssRunService(abyssalRunDao, settingsDao);
         this.abyssLootService = new AbyssLootService(itemTypeDao, priceService, abyssalRunDao);
         this.abyssTrackerService = new AbyssTrackerService(authService, locationApi, typeNameCacheService,
                 abyssLootService, abyssalRunDao);

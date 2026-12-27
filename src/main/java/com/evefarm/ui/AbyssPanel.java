@@ -10,6 +10,7 @@ import com.evefarm.model.AbyssalRun;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.AbyssCargoRouter;
 import com.evefarm.service.AbyssLootService;
+import com.evefarm.service.AbyssRunService.Details;
 import com.evefarm.service.AbyssStats;
 import com.evefarm.service.AbyssTrackerService;
 import com.evefarm.service.CargoParser;
@@ -46,6 +47,7 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Window;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -165,12 +167,13 @@ public final class AbyssPanel extends TabPanel {
         editButton.addActionListener(e -> editSelected());
         deleteButton.addActionListener(e -> deleteSelected());
         ignoredButton.setToolTipText("Items that are never counted as loot, such as your own ammo");
-        ignoredButton.addActionListener(e -> AbyssIgnoredItemsDialog.showDialog(SwingUtilities.getWindowAncestor(this),
-                appContext));
+        ignoredButton.addActionListener(e -> AbyssIgnoredItemsDialog.open(SwingUtilities.getWindowAncestor(this),
+                appContext, () -> {
+                }));
         groupByCombo.addActionListener(e -> refreshStats());
 
         support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "runs", appContext.abyssalRunDao::listRuns);
+                countLabel, "runs", appContext.abyssRunService::runs);
         support.setOnRowsShown(this::refreshStats);
         support.setEmptyText("No runs yet.\nClick Start Tracking before you take a filament in EVE, or Add Run... to "
                 + "write one down.");
@@ -305,7 +308,8 @@ public final class AbyssPanel extends TabPanel {
                 run.characterName() + " left the Abyss after " + time
                         + ". Copy your cargo in EVE (Ctrl+A, Ctrl+C) to count the loot.");
         if (lootPromptCheck.isSelected() && (lootDialog == null || !lootDialog.isDisplayable())) {
-            lootDialog = new AbyssRunDialog(SwingUtilities.getWindowAncestor(this), appContext, run, support::reload);
+            lootDialog = new AbyssRunDialog(SwingUtilities.getWindowAncestor(this), appContext, run,
+                    Details.OF_A_NEW_RUN, support::reload);
             lootDialog.setAutoRequestFocus(false);
             lootDialog.setVisible(true);
         }
@@ -381,14 +385,8 @@ public final class AbyssPanel extends TabPanel {
             @Override
             protected AbyssalRun doInBackground() {
                 result = appContext.abyssLootService.calculate(before, after);
-                AbyssalRun current = appContext.abyssalRunDao.listRuns().stream()
-                        .filter(saved -> saved.id() == run.id()).findFirst().orElse(null);
-                if (current == null) {
-                    return null;
-                }
-                AbyssalRun counted = current.withLootValue(result.totalValue());
-                appContext.abyssalRunDao.save(counted, result.items(), new AbyssalCargo(before, after));
-                return counted;
+                return appContext.abyssRunService.saveLoot(run.id(), result, new AbyssalCargo(before, after))
+                        .orElse(null);
             }
 
             @Override
@@ -527,7 +525,14 @@ public final class AbyssPanel extends TabPanel {
     }
 
     private void openRun(AbyssalRun run) {
-        new AbyssRunDialog(SwingUtilities.getWindowAncestor(this), appContext, run, support::reload).setVisible(true);
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        if (run == null) {
+            new AbyssRunDialog(owner, appContext, null, Details.OF_A_NEW_RUN, support::reload).setVisible(true);
+            return;
+        }
+        BackgroundLoader.loadToOpen(this, "Abyss Run", () -> appContext.abyssRunService.details(run),
+                details -> new AbyssRunDialog(owner, appContext, run, details, support::reload).setVisible(true),
+                "the run");
     }
 
     private void updateRunButtons() {
@@ -555,15 +560,8 @@ public final class AbyssPanel extends TabPanel {
         if (choice != JOptionPane.YES_OPTION) {
             return;
         }
-        try {
-            appContext.abyssalRunDao.delete(run.id());
-        } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "Failed to delete Abyssal run " + run.id(), e);
-            JOptionPane.showMessageDialog(this, "Couldn't delete the run: " + e.getMessage(), "Delete Run",
-                    JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        support.reload();
+        BackgroundSaver.save(this, "Delete Run", "delete the run", () -> appContext.abyssRunService.delete(run.id()),
+                support::reload);
     }
 
     private void refreshStats() {

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalDouble;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,7 +68,7 @@ class AbyssLootServiceTest {
 
     @Test
     void ignoredItemsAreLeftOutOfTheLoot() {
-        runs.ignoreItem(TRITANIUM, "Tritanium");
+        runs.ignoreItems(Map.of(TRITANIUM, "Tritanium"));
 
         AbyssLootService.LootResult result = service.calculate("Tritanium\t100",
                 "Tritanium\t400\nTriglavian Survey Database\t2");
