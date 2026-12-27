@@ -95,16 +95,29 @@ public final class Main {
         return root == error || root.getMessage() == null ? top : top + "\n(" + root.getMessage() + ")";
     }
 
-    private record OpenedData(Database database, AppContext appContext) {
+    record OpenedData(Database database, AppContext appContext, Optional<String> restoreProblem) {
     }
 
-    private static OpenedData openData() {
+    static OpenedData openData(BackupRestoreService.Restore restore) throws IOException {
+        try {
+            return openData(restoreProblem(restore.failed(), false));
+        } catch (RuntimeException e) {
+            if (restore.previous().isEmpty()) {
+                throw e;
+            }
+            LOG.log(Level.SEVERE, "The restored database couldn't be opened", e);
+            BackupRestoreService.undoRestore(restore.previous().get());
+            return openData(restoreProblem(false, true));
+        }
+    }
+
+    private static OpenedData openData(Optional<String> restoreProblem) {
         Database database = new Database();
         try {
             MigrationRunner.run(database);
             AppContext appContext = new AppContext(database);
             appContext.authService.encryptOldLogins();
-            return new OpenedData(database, appContext);
+            return new OpenedData(database, appContext, restoreProblem);
         } catch (RuntimeException e) {
             database.close();
             throw e;
@@ -123,24 +136,9 @@ public final class Main {
     }
 
     private static void startApp(SingleInstance instance) throws IOException {
-        BackupRestoreService.Restore restore = BackupRestoreService.applyPendingRestoreIfAny();
-
-        OpenedData data;
-        boolean restoreUndone = false;
-        try {
-            data = openData();
-        } catch (RuntimeException e) {
-            if (restore.previous().isEmpty()) {
-                throw e;
-            }
-            LOG.log(Level.SEVERE, "The restored database couldn't be opened", e);
-            BackupRestoreService.undoRestore(restore.previous().get());
-            data = openData();
-            restoreUndone = true;
-        }
+        OpenedData data = openData(BackupRestoreService.applyPendingRestoreIfAny());
         Database database = data.database();
         AppContext appContext = data.appContext();
-        Optional<String> restoreProblem = restoreProblem(restore.failed(), restoreUndone);
 
         installLookAndFeel(appContext.settingsDao.getOrDefault(SettingsDao.LAF_THEME, SettingsDao.DEFAULT_LAF_THEME));
         if (appContext.authService.hasLogins()) {
@@ -153,7 +151,7 @@ public final class Main {
 
         SwingUtilities.invokeLater(() -> {
             try {
-                openWindow(appContext, instance, restoreProblem);
+                openWindow(appContext, instance, data.restoreProblem());
             } catch (RuntimeException | LinkageError e) {
                 giveUp(e);
             }
@@ -188,7 +186,7 @@ public final class Main {
                 "Secret Storage Unavailable", JOptionPane.WARNING_MESSAGE);
     }
 
-    private static void installLookAndFeel(String theme) {
+    static void installLookAndFeel(String theme) {
         try {
             FlatLaf.registerCustomDefaultsSource("com.evefarm.ui.theme");
             if ("flatlaf-dark".equals(theme)) {

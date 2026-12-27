@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,10 +37,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 class UpdateInstallerTest {
 
@@ -55,6 +59,8 @@ class UpdateInstallerTest {
     private String privateKey;
     private String publicKey;
     private BackupRestoreService backups;
+    private final List<ProcessBuilder> started = new ArrayList<>();
+    private String answerOfWindows;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -100,7 +106,7 @@ class UpdateInstallerTest {
 
     private UpdateInstaller installer(AppLayout layout, Duration silenceLimit) {
         return new UpdateInstaller(backups, layout, publicKey, url -> url.startsWith(base()), temp.resolve("work"),
-                temp.resolve("backups"), silenceLimit);
+                temp.resolve("backups"), silenceLimit, this::startNothing);
     }
 
     private void assertNothingWasLeftBehind(Path install) throws IOException {
@@ -612,5 +618,110 @@ class UpdateInstallerTest {
 
         assertTrue(error.getMessage().contains("bin/IsolatedTech"));
         assertNothingWasLeftBehind(install);
+    }
+
+    private Process startNothing(ProcessBuilder program) throws IOException {
+        started.add(program);
+        if (answerOfWindows != null) {
+            assertFalse(Files.exists(temp.resolve("work").resolve("elevation.txt")), "an answer from before is gone");
+            Files.writeString(temp.resolve("work").resolve("elevation.txt"), answerOfWindows);
+        }
+        return new FakeProcess(false);
+    }
+
+    private String argument(String name) {
+        List<String> command = started.getFirst().command();
+        return command.get(command.indexOf(name) + 1);
+    }
+
+    @Test
+    void theSwapIsStartedWithItsScriptForThisApp() throws Exception {
+        Path install = installedOldVersion();
+        Path staged = install.resolveSibling("IsolatedTech.update");
+
+        assertTrue(installer().launchSwap(new UpdateInstaller.PreparedUpdate(install, staged)));
+
+        Path script = temp.resolve("work").resolve("apply-update.ps1");
+        assertEquals(1, started.size());
+        assertArrayEquals(UpdateInstaller.scriptBytes("apply-update.ps1"), Files.readAllBytes(script));
+        assertEquals(script.toString(), argument("-File"));
+        assertEquals(String.valueOf(ProcessHandle.current().pid()), argument("-ProcessId"));
+        assertEquals(install.toString(), argument("-InstallDir"));
+        assertEquals(staged.toString(), argument("-StagedDir"));
+        assertTrue(Files.isDirectory(Path.of(argument("-LogFile")).getParent()), "the script can write its log");
+    }
+
+    @Test
+    void onLinuxTheScriptIsWrittenWithTheLineEndsAShellNeeds() throws Exception {
+        Path install = temp.resolve("apps").resolve("IsolatedTech");
+
+        assertTrue(installer(AppLayout.LINUX).launchSwap(new UpdateInstaller.PreparedUpdate(install,
+                install.resolveSibling("IsolatedTech.update"))));
+
+        String script = Files.readString(temp.resolve("work").resolve("apply-update.sh"));
+        assertTrue(script.startsWith("#!/bin/sh\n"), script.substring(0, 20));
+        assertFalse(script.contains("\r"));
+        assertEquals("/bin/sh", started.getFirst().command().getFirst());
+    }
+
+    private UpdateInstaller.PreparedUpdate forAnAdministrator() throws IOException {
+        Path install = temp.resolve("Program Files").resolve("IsolatedTech");
+        Path archive = Files.createDirectories(temp.resolve("work")).resolve(ZIP_NAME);
+        Files.writeString(archive, "the signed zip");
+        Files.writeString(temp.resolve("work").resolve("elevation.txt"), "allowed");
+        return new UpdateInstaller.PreparedUpdate(install, install.resolveSibling("IsolatedTech.update"), archive,
+                ReleaseSignature.sha256Hex(archive));
+    }
+
+    @Test
+    void whenWindowsAllowsItTheAdministratorGetsExactlyTheScriptThatWasWritten() throws Exception {
+        UpdateInstaller.PreparedUpdate update = forAnAdministrator();
+        answerOfWindows = "allowed\r\n";
+
+        assertTrue(installer().launchSwap(update));
+
+        Path script = temp.resolve("work").resolve("apply-update-as-administrator.ps1");
+        String command = new String(Base64.getDecoder().decode(argument("-SwapCommand")), StandardCharsets.UTF_16LE);
+        assertTrue(command.contains(UpdateInstaller.quoted(script)), command);
+        assertTrue(command.contains(ReleaseSignature.sha256Hex(script)), command);
+        assertTrue(Files.readString(script).contains(" -ArchiveSha256 '" + update.archiveSha256() + "'"));
+        assertArrayEquals(UpdateInstaller.scriptBytes("elevate-update.ps1"),
+                Files.readAllBytes(Path.of(argument("-File"))));
+        assertTrue(Files.exists(update.archive()), "the administrator's script unpacks it");
+    }
+
+    @Test
+    void whenWindowsDoesNotAllowItTheDownloadIsRemoved() throws Exception {
+        UpdateInstaller.PreparedUpdate update = forAnAdministrator();
+        answerOfWindows = "declined\r\n";
+
+        assertFalse(installer().launchSwap(update));
+
+        assertFalse(Files.exists(update.archive()));
+    }
+
+    @Test
+    void whatAnUpdateLeavesBehindIsRemovedAtTheNextStart() throws Exception {
+        Path install = installedOldVersion();
+        Files.createDirectories(install.resolveSibling("IsolatedTech.old").resolve("app"));
+        Files.createDirectories(install.resolveSibling("IsolatedTech.update"));
+        String home = System.setProperty("user.home", temp.resolve("home").toString());
+        try (MockedStatic<AppLayout> layouts = mockStatic(AppLayout.class, CALLS_REAL_METHODS)) {
+            Path downloads = Files.createDirectories(AppPaths.appDataDir().resolve("updates").resolve(VERSION));
+            layouts.when(AppLayout::current).thenReturn(Optional.of(AppLayout.WINDOWS));
+            System.setProperty("jpackage.app-path", install.resolve("IsolatedTech.exe").toString());
+
+            UpdateInstaller.cleanUpAfterUpdate();
+
+            assertEquals(Optional.of(install), UpdateInstaller.installDirectory());
+            assertTrue(Files.exists(install.resolve("IsolatedTech.exe")));
+            assertFalse(Files.exists(install.resolveSibling("IsolatedTech.old")));
+            assertFalse(Files.exists(install.resolveSibling("IsolatedTech.update")));
+            assertFalse(Files.exists(downloads));
+        } finally {
+            System.clearProperty("jpackage.app-path");
+            System.setProperty("user.home", home);
+        }
+        assertEquals(Optional.empty(), UpdateInstaller.installDirectory(), "not installed, but run from its jar");
     }
 }

@@ -58,6 +58,10 @@ public final class UpdateInstaller {
         }
     }
 
+    interface Programs {
+        Process start(ProcessBuilder program) throws IOException;
+    }
+
     private final BackupRestoreService backupRestoreService;
     private final AppLayout layout;
     private final String publicKey;
@@ -65,15 +69,17 @@ public final class UpdateInstaller {
     private final Path workDir;
     private final Path backupDir;
     private final Duration silenceLimit;
+    private final Programs programs;
 
     public UpdateInstaller(BackupRestoreService backupRestoreService) {
         this(backupRestoreService, AppLayout.current().orElse(AppLayout.WINDOWS), ReleaseSignature.RELEASE_PUBLIC_KEY,
                 UpdateInstaller::isOwnDownload, AppPaths.appDataDir().resolve("updates"), AppPaths.backupDir(),
-                SILENCE_LIMIT);
+                SILENCE_LIMIT, ProcessBuilder::start);
     }
 
     UpdateInstaller(BackupRestoreService backupRestoreService, AppLayout layout, String publicKey,
-                    Predicate<String> trustedDownload, Path workDir, Path backupDir, Duration silenceLimit) {
+                    Predicate<String> trustedDownload, Path workDir, Path backupDir, Duration silenceLimit,
+                    Programs programs) {
         this.backupRestoreService = backupRestoreService;
         this.layout = layout;
         this.publicKey = publicKey;
@@ -81,6 +87,7 @@ public final class UpdateInstaller {
         this.workDir = workDir;
         this.backupDir = backupDir;
         this.silenceLimit = silenceLimit;
+        this.programs = programs;
     }
 
     public static Optional<Path> installDirectory() {
@@ -172,13 +179,13 @@ public final class UpdateInstaller {
             Path script = workDir.resolve("apply-update.sh");
             Files.write(script, new String(scriptBytes("apply-update.sh"), StandardCharsets.UTF_8)
                     .replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8));
-            swapProcess(layout, script, workDir, update, log, processId).start();
+            programs.start(swapProcess(layout, script, workDir, update, log, processId));
             return true;
         }
         if (!update.needsAdministrator()) {
             Path script = workDir.resolve("apply-update.ps1");
             Files.write(script, scriptBytes("apply-update.ps1"));
-            swapProcess(layout, script, workDir, update, log, processId).start();
+            programs.start(swapProcess(layout, script, workDir, update, log, processId));
             return true;
         }
         Path script = workDir.resolve("apply-update-as-administrator.ps1");
@@ -191,8 +198,8 @@ public final class UpdateInstaller {
         Files.deleteIfExists(result);
         String command = elevatedCommand(script, ReleaseSignature.sha256Hex(swap),
                 log.resolveSibling("update-failed.txt"));
-        Process asking = elevateProcess(elevate, workDir, update, encodeCommand(command), log, result, processId)
-                .start();
+        Process asking = programs.start(elevateProcess(elevate, workDir, update, encodeCommand(command), log, result,
+                processId));
         boolean allowed = awaitElevation(asking, result);
         if (!allowed) {
             Files.deleteIfExists(update.archive());
