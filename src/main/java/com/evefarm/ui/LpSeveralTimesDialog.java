@@ -1,18 +1,24 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TypeNameCacheService;
-import com.evefarm.service.TableServices;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.SellingFees;
+import com.evefarm.service.LpOfferDepthService;
 import com.evefarm.service.LpOfferDepthService.JitaOrders;
 import com.evefarm.service.LpOfferDepthService.Purchase;
 import com.evefarm.service.LpOfferDepthService.Result;
 import com.evefarm.service.LpOfferDepthService.Sale;
-import com.evefarm.service.LpOfferDepthService;
+import com.evefarm.service.TableServices;
+import com.evefarm.service.TypeNameCacheService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Isk;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;

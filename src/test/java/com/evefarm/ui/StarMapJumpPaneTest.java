@@ -12,6 +12,7 @@ import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.JumpService;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
+import com.evefarm.ui.base.Mouse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

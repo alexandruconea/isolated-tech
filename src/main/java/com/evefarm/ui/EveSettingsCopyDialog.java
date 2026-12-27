@@ -8,6 +8,12 @@ import com.evefarm.service.EveSettingsService.CopyResult;
 import com.evefarm.service.EveSettingsService.Profile;
 import com.evefarm.service.EveSettingsService.ScanResult;
 import com.evefarm.service.EveSettingsService.SettingsFile;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
 import com.evefarm.util.Platform;
 
 import javax.swing.BorderFactory;

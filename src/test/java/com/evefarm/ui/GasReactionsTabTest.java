@@ -9,6 +9,7 @@ import com.evefarm.service.IndustryCalculator.Facility;
 import com.evefarm.service.IndustryCalculator.Security;
 import com.evefarm.service.IndustryCalculator.Structure;
 import com.evefarm.service.OreValues.Sale;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JTable;

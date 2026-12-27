@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.service.CloneService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 

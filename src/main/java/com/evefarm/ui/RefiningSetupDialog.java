@@ -1,15 +1,19 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.RefiningService;
-import com.evefarm.service.CharacterService;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.Refinery;
 import com.evefarm.model.Refinery.Implant;
 import com.evefarm.model.Refinery.Location;
 import com.evefarm.model.Refinery.Rig;
 import com.evefarm.model.RefiningSetup;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.Refining;
 import com.evefarm.service.RefiningGroup;
+import com.evefarm.service.RefiningService;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;

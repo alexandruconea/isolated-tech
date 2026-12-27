@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.service.JumpPlanner.Way;
+import com.evefarm.ui.base.Shapes;
 
 import java.awt.BasicStroke;
 import java.awt.Color;

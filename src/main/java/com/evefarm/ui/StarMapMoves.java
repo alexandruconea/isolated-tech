@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.StarMapHistory.Place;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.Icons;
 
 import javax.swing.AbstractAction;
 import javax.swing.Icon;

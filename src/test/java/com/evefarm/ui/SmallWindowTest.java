@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.esi.EsiHttpClient;
@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-import static com.evefarm.ui.Parts.layOut;
+import static com.evefarm.ui.base.Parts.layOut;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockConstruction;

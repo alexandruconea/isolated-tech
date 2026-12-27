@@ -6,6 +6,7 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.EntityNameCacheService;
 import com.evefarm.service.EveSettingsService;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

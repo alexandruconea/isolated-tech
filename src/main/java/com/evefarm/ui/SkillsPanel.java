@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.CharacterAccelerator;
 import com.evefarm.model.CharacterAttributes;
@@ -15,8 +15,15 @@ import com.evefarm.model.SkillRequirement;
 import com.evefarm.service.SkillCatalogService.ItemRequirements;
 import com.evefarm.service.SkillPlanText;
 import com.evefarm.service.SkillPlanner;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.ColumnVisibilitySupport;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;

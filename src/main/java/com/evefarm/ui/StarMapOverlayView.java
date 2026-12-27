@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.StarMapOverlaySettings.Dial;
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.Icon;

@@ -1,10 +1,16 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.CharacterService;
-import com.evefarm.service.TrackerHistoryService;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.SkillPointFilter;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.ItemIconService;
+import com.evefarm.service.TrackerHistoryService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.MainCharacterMarks;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JCheckBox;

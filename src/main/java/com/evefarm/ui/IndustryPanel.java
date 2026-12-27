@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.model.BlueprintRow;
@@ -12,6 +12,11 @@ import com.evefarm.service.IndustryCalculator;
 import com.evefarm.service.IndustryCalculator.Invention;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.DateUtil;
 
 import javax.swing.BorderFactory;

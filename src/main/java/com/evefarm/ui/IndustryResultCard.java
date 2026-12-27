@@ -2,6 +2,7 @@ package com.evefarm.ui;
 
 import com.evefarm.service.BuildPlanner;
 import com.evefarm.service.IndustryService;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.IskFormatter;
 import com.formdev.flatlaf.FlatLaf;
 

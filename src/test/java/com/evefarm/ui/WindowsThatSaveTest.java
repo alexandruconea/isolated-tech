@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.BusyDatabase;
 import com.evefarm.db.Database;
 import com.evefarm.db.dao.CharacterDao;
@@ -8,6 +8,7 @@ import com.evefarm.db.dao.SkillPointFilterDao;
 import com.evefarm.db.dao.SnapshotDao;
 import com.evefarm.model.SkillPointFilter;
 import com.evefarm.model.TrackerSnapshot;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;

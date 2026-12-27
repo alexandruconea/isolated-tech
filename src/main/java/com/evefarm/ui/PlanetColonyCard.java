@@ -10,6 +10,7 @@ import com.evefarm.service.PlanetPlan;
 import com.evefarm.service.PlanetPlan.Colony;
 import com.evefarm.ui.CardParts.Column;
 import com.evefarm.ui.CardParts.FixedWidth;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;

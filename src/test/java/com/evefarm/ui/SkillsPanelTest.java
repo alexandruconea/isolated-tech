@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.CharacterDao;
@@ -11,6 +11,8 @@ import com.evefarm.model.SkillPlanEntry;
 import com.evefarm.model.SkillRequirement;
 import com.evefarm.service.SkillCatalogService;
 import com.evefarm.service.SkillService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

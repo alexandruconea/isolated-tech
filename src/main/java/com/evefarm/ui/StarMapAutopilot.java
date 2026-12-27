@@ -7,6 +7,7 @@ import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.BackgroundLoader;
 
 import javax.swing.Icon;
 import javax.swing.JComponent;

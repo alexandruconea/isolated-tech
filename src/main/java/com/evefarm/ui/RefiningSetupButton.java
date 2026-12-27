@@ -1,10 +1,11 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.RefiningService;
-import com.evefarm.service.CharacterService;
 import com.evefarm.model.OreKind;
 import com.evefarm.model.RefiningSetup;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.Refining;
+import com.evefarm.service.RefiningService;
+import com.evefarm.ui.base.Icons;
 
 import javax.swing.JButton;
 import javax.swing.SwingUtilities;

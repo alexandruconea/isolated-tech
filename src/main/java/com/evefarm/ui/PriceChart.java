@@ -5,6 +5,8 @@ import com.evefarm.model.PriceDay;
 import com.evefarm.service.PriceCurve;
 import com.evefarm.service.PriceTrend.ForecastPoint;
 import com.evefarm.service.PriceTrend.Point;
+import com.evefarm.ui.base.IconRow;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.ui.FlatUIUtils;

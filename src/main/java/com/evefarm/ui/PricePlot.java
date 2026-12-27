@@ -4,6 +4,7 @@ import com.evefarm.model.PriceDay;
 import com.evefarm.service.PriceCurve;
 import com.evefarm.service.PriceTrend.ForecastPoint;
 import com.evefarm.service.PriceTrend.Point;
+import com.evefarm.ui.base.UiColors;
 import org.jfree.chart.axis.DateAxis;
 import org.jfree.chart.axis.ValueTick;
 import org.jfree.chart.plot.CrosshairState;

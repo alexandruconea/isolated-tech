@@ -1,10 +1,12 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.RefiningService;
-import com.evefarm.service.CharacterService;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.Refining;
+import com.evefarm.service.RefiningService;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;

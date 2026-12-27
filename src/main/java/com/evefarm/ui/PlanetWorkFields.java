@@ -1,11 +1,16 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.PlanetPlanService;
-import com.evefarm.service.TableServices;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.model.PlanetTier;
 import com.evefarm.service.PlanetPlan.Colonist;
+import com.evefarm.service.PlanetPlanService;
 import com.evefarm.service.PlanetPlanService.Situation;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;

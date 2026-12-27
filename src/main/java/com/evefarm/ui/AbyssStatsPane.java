@@ -8,6 +8,7 @@ import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.JComboBox;
 import javax.swing.JComponent;

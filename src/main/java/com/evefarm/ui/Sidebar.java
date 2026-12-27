@@ -1,5 +1,8 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.UiColors;
+
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;

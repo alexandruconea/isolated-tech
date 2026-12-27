@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.ContractRow;
+import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.Isk;

@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Shapes;
+
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import java.awt.Component;

@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.OreCatalog;
 import com.evefarm.model.RefiningSetup;

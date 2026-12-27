@@ -1,7 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TradeHubService;
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.TableColumnStateDao;
 import com.evefarm.model.TypeQuantity;
@@ -11,7 +9,15 @@ import com.evefarm.service.IndustryCalculator;
 import com.evefarm.service.IndustryCalculator.MaterialLine;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.ItemIconService;
+import com.evefarm.service.TableServices;
+import com.evefarm.service.TradeHubService;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnCopySupport;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;

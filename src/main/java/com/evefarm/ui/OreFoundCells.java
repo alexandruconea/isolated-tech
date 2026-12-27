@@ -1,6 +1,9 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.OrePlace.Space;
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.TableStyler;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.JComponent;

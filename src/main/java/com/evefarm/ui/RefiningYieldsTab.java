@@ -1,10 +1,11 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.RefiningService;
-import com.evefarm.service.TableServices;
 import com.evefarm.model.Refinery;
 import com.evefarm.model.RefiningSetup;
+import com.evefarm.service.RefiningService;
 import com.evefarm.service.RefiningService.Refiner;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;

@@ -4,6 +4,8 @@ import com.evefarm.model.PlanRow;
 import com.evefarm.model.SkillPlanEntry;
 import com.evefarm.service.InjectorCalculator;
 import com.evefarm.service.PriceService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JPanel;

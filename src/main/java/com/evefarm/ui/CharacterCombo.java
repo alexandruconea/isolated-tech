@@ -2,6 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CharacterService;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.MainCharacterMarks;
 
 import javax.swing.JComboBox;
 import java.util.List;

@@ -9,6 +9,8 @@ import com.evefarm.ui.StarMapOverlaySettings.Dial;
 import com.evefarm.ui.StarMapOverlaySettings.Part;
 import com.evefarm.ui.StarMapOverlaySettings.Piece;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
 
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;

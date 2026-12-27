@@ -8,6 +8,7 @@ import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.service.WormholeService;
+import com.evefarm.ui.base.BackgroundLoader;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;

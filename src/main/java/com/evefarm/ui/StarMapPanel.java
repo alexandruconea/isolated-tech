@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AgentRow;
 import com.evefarm.model.EveCharacter;
@@ -24,6 +24,12 @@ import com.evefarm.service.StarMapService;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.service.WormholeService;
 import com.evefarm.ui.StarMapFacts.Fact;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.util.DateUtil;
 
 import javax.swing.BorderFactory;

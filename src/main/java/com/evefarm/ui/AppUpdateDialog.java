@@ -1,8 +1,10 @@
 package com.evefarm.ui;
 
-import com.evefarm.update.UpdateService;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
 import com.evefarm.update.ReleaseInfo;
 import com.evefarm.update.UpdateInstaller;
+import com.evefarm.update.UpdateService;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.Browser;
 import com.evefarm.util.Text;

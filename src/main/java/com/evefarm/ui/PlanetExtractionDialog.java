@@ -4,6 +4,10 @@ import com.evefarm.model.OrePlace.Space;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.service.PlanetPlanService.Extraction;
 import com.evefarm.service.PlanetPlanService.Situation;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.JComponent;
 import javax.swing.JDialog;

@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.ItemType;
 import com.evefarm.model.MarketPlace;
@@ -11,7 +11,15 @@ import com.evefarm.service.PriceHistoryService.Histories;
 import com.evefarm.service.PriceListService;
 import com.evefarm.service.PriceListService.Item;
 import com.evefarm.service.PriceListService.Row;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.ColumnCopySupport;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.Completions;
 
 import javax.swing.BorderFactory;

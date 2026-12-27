@@ -3,7 +3,9 @@ package com.evefarm.ui;
 import com.evefarm.db.dao.TableColumnStateDao;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.TradeHubService;
+import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.column.ColumnCopySupport;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;

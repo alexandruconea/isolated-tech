@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.auth.OAuthConfig;
 import com.evefarm.db.Database;
 import com.evefarm.db.dao.AbyssalRunDao;
@@ -21,6 +21,9 @@ import com.evefarm.service.AbyssTrackerService.Event;
 import com.evefarm.service.AbyssTrackerService.EventType;
 import com.evefarm.service.AbyssTrackerService.Phase;
 import com.evefarm.service.AbyssTrackerService.Status;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,9 +1,9 @@
 package com.evefarm.ui.column;
 
-import com.evefarm.ui.ButtonSizing;
-import com.evefarm.ui.CheckList;
-import com.evefarm.ui.Dialogs;
-import com.evefarm.ui.Icons;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.CheckList;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;

@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.auth.CharacterIdentity;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.CharacterRole;
@@ -8,8 +8,16 @@ import com.evefarm.model.Corporation;
 import com.evefarm.model.CorporationAccess;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CorporationService;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.MainCharacterMarks;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.DateUtil;
 
 import javax.swing.DefaultComboBoxModel;

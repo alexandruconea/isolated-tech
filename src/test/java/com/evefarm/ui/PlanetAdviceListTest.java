@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.model.MarketPrice;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.model.StarMap.Kind;
@@ -14,6 +14,9 @@ import com.evefarm.service.PlanetAdvisor.Training;
 import com.evefarm.service.PlanetAnalysis.Chosen;
 import com.evefarm.service.PlanetAnalysis.Selling;
 import com.evefarm.service.PlanetPlanService;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.base.Tile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

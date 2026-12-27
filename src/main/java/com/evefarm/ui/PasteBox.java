@@ -1,6 +1,9 @@
 package com.evefarm.ui;
 
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;

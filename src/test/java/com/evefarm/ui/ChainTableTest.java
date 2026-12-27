@@ -2,6 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.ChainTableModel.Input;
 import com.evefarm.ui.ChainTableModel.Job;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.column.TableStyler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

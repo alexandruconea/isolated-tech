@@ -1,9 +1,10 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.UpdateCategories;
+import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.util.Threads;
 
 import javax.swing.SwingUtilities;

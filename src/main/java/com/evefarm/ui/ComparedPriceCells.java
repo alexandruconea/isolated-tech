@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.Change;
+import com.evefarm.ui.column.TableStyler;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.JComponent;

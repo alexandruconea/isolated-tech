@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Icons;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

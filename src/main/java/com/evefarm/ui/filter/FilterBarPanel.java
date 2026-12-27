@@ -1,16 +1,16 @@
 package com.evefarm.ui.filter;
 
 import com.evefarm.service.SavedFilterService;
-import com.evefarm.ui.BackgroundLoader;
-import com.evefarm.ui.BackgroundSaver;
-import com.evefarm.ui.ComboSizing;
-import com.evefarm.ui.FoldButton;
-import com.evefarm.ui.Icons;
-import com.evefarm.ui.InlineCompletion;
-import com.evefarm.ui.Inputs;
-import com.evefarm.ui.Tile;
-import com.evefarm.ui.UiColors;
-import com.evefarm.ui.WrapFlowLayout;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.FoldButton;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.util.Json;
 import com.evefarm.util.Text;
 

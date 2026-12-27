@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.CharacterSkillDao;
 import com.evefarm.model.CharacterAttributes;
@@ -8,6 +8,7 @@ import com.evefarm.model.CharacterSkills;
 import com.evefarm.model.Refinery;
 import com.evefarm.model.Refinery.Implant;
 import com.evefarm.model.RefiningSetup;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

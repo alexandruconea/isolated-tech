@@ -4,6 +4,7 @@ import com.evefarm.model.JumpTrip;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;

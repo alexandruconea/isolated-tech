@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.LpPurchase;
@@ -14,6 +14,9 @@ import com.evefarm.service.LpPurchaseService.Candidate;
 import com.evefarm.service.LpPurchaseService.Lot;
 import com.evefarm.service.LpPurchaseService.PendingPayment;
 import com.evefarm.service.SellingFeesService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.Parts;
 import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

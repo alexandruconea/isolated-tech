@@ -1,13 +1,19 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.CharacterService;
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TechLevel;
 import com.evefarm.service.BuildRankingService;
 import com.evefarm.service.BuildRankingService.Ranked;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.IndustryService;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;

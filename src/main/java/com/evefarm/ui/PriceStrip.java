@@ -5,7 +5,12 @@ import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.MarketPriceService;
 import com.evefarm.service.MarketPriceService.Prices;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.Change;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.IskFormatter;
 
 import javax.swing.BorderFactory;

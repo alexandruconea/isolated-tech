@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.service.ItemIconService;
@@ -13,8 +12,12 @@ import com.evefarm.service.PlanetOption;
 import com.evefarm.service.PlanetPlan;
 import com.evefarm.service.PlanetPlan.Colonist;
 import com.evefarm.service.PlanetPlan.Colony;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.CardParts.Column;
 import com.evefarm.ui.Figures.Figure;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;

@@ -2,6 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.service.LpProduction;
 import com.evefarm.service.LpProduction.Day;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.JComponent;
 import javax.swing.UIManager;

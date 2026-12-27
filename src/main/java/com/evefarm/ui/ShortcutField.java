@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.desktop.GlobalKeys;
+import com.evefarm.ui.base.Inputs;
 
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;

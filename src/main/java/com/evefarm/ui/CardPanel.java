@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.ui.FlatLineBorder;
 
 import javax.swing.JPanel;

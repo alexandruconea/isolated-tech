@@ -5,6 +5,7 @@ import com.evefarm.model.PlanRow;
 import com.evefarm.service.InjectorCalculator;
 import com.evefarm.service.PlanCosts;
 import com.evefarm.service.PriceService;
+import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.util.IskFormatter;
 
 import javax.swing.BorderFactory;

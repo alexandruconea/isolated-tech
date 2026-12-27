@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPrice;
 import com.evefarm.model.OrePlace.Space;
@@ -10,6 +10,8 @@ import com.evefarm.service.MarketPriceService.Prices;
 import com.evefarm.service.PlanetAnalysis.Selling;
 import com.evefarm.service.PlanetPlanService.Extraction;
 import com.evefarm.service.PlanetPlanService.Situation;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

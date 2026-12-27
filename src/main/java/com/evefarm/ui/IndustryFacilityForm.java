@@ -10,6 +10,11 @@ import com.evefarm.service.IndustryCalculator.Structure;
 import com.evefarm.service.IndustryCatalogService;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.StructureRigs;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.Box;
 import javax.swing.JButton;

@@ -1,12 +1,18 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.KillService;
-import com.evefarm.service.OfficerService;
-import com.evefarm.service.TableServices;
 import com.evefarm.model.KillDayTypeRow;
 import com.evefarm.model.OfficerDrop;
 import com.evefarm.model.OfficerSighting;
+import com.evefarm.service.KillService;
+import com.evefarm.service.OfficerService;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.Completions;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;

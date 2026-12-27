@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
+import com.evefarm.ui.base.FontAwesome;
 
 import javax.swing.Icon;
 import java.util.function.Consumer;

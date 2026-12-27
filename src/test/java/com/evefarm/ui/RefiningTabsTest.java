@@ -24,6 +24,8 @@ import com.evefarm.service.Refining;
 import com.evefarm.service.RefiningGroup;
 import com.evefarm.service.RefiningPlan;
 import com.evefarm.ui.Figures.Figure;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.DateUtil;
 import org.junit.jupiter.api.Test;
 

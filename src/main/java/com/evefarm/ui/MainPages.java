@@ -1,12 +1,13 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.model.IndustryJobRow;
 import com.evefarm.service.BuildRankingService;
 import com.evefarm.service.CorporationService;
 import com.evefarm.service.MarketPlaces;
 import com.evefarm.service.OreFacts;
 import com.evefarm.service.StructureRigs;
+import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.util.Threads;
 
 import javax.swing.Icon;

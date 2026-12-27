@@ -3,6 +3,10 @@ package com.evefarm.ui;
 import com.evefarm.model.AssetRow;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.CardTable;
 import com.evefarm.util.Text;
 
 import javax.swing.CellRendererPane;
@@ -76,7 +80,7 @@ final class AssetsTable extends CardTable {
     }
 
     @Override
-    int indent(boolean head, int column) {
+    protected int indent(boolean head, int column) {
         return !head && column == 0 ? INDENT : 0;
     }
 
@@ -100,7 +104,7 @@ final class AssetsTable extends CardTable {
     }
 
     @Override
-    void paintHead(Graphics graphics, int row) {
+    protected void paintHead(Graphics graphics, int row) {
         write(row);
         for (Sum shown : sums(row)) {
             sum.setText(shown.text());

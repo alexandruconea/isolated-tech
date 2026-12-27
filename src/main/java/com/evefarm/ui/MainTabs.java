@@ -1,5 +1,9 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
+
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;

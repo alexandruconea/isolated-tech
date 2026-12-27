@@ -1,9 +1,10 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.ContractService;
-import com.evefarm.service.TableServices;
 import com.evefarm.model.ContractRow;
+import com.evefarm.service.ContractService;
 import com.evefarm.service.CorporationService;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.Clicks;
 
 import javax.swing.SwingUtilities;
 import javax.swing.table.TableColumn;

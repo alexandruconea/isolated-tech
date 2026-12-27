@@ -1,20 +1,24 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.MarketPriceService;
-import com.evefarm.service.PriceHistoryService;
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.MarketQuote;
 import com.evefarm.model.PriceDay;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.service.MarketPriceService;
 import com.evefarm.service.PriceCurve;
+import com.evefarm.service.PriceHistoryService;
 import com.evefarm.service.PriceHistoryService.Histories;
 import com.evefarm.service.PriceListService.Item;
 import com.evefarm.service.PriceTrend;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.Figures.Figure;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.Change;
 import com.evefarm.ui.column.ColumnCopySupport;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.FlatClientProperties;

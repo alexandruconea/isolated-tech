@@ -4,7 +4,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.service.SchedulerService;
-import com.evefarm.ui.BackgroundSaver;
+import com.evefarm.ui.base.BackgroundSaver;
 import com.formdev.flatlaf.FlatLaf;
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.Shell32Util;

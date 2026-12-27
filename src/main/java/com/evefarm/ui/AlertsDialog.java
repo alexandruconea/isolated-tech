@@ -4,6 +4,10 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.AlertService;
 import com.evefarm.service.IntelService;
 import com.evefarm.service.VoiceService;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.Box;
 import javax.swing.JButton;

@@ -3,6 +3,11 @@ package com.evefarm.ui;
 import com.evefarm.model.OrePlace.Space;
 import com.evefarm.model.StarMap;
 import com.evefarm.service.PlanetPlaces;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;

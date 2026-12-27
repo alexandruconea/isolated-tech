@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.esi.EsiHttpClient;
@@ -11,6 +11,7 @@ import com.evefarm.service.BuildRankingService.Ranked;
 import com.evefarm.service.BuildRankingService.Source;
 import com.evefarm.service.IndustryCalculator.Structure;
 import com.evefarm.service.IndustryService;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;

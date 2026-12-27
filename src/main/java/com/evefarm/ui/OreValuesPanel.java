@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.OreKind;
@@ -10,6 +10,10 @@ import com.evefarm.service.OreValues;
 import com.evefarm.service.OreValues.Choice;
 import com.evefarm.service.OreValues.Row;
 import com.evefarm.service.OreValues.Terms;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.Box;
 import javax.swing.JCheckBox;

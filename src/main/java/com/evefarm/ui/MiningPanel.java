@@ -1,12 +1,15 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MiningRow;
 import com.evefarm.service.MiningService;
 import com.evefarm.service.MiningStats;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 

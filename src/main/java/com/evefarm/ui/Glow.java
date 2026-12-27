@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.util.Animator;
 import com.formdev.flatlaf.util.CubicBezierEasing;
 

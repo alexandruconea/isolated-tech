@@ -1,10 +1,19 @@
 package com.evefarm.ui;
 
 import com.evefarm.service.LpPurchaseService;
-import com.evefarm.service.TableServices;
 import com.evefarm.service.LpPurchaseService.Candidate;
 import com.evefarm.service.LpPurchaseService.PendingPayment;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.Completions;
 
 import javax.swing.DefaultComboBoxModel;

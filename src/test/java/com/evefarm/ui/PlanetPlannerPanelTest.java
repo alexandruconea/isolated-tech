@@ -1,11 +1,13 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.model.PlanetTier;
 import com.evefarm.model.PlanetType;
 import com.evefarm.service.PlanetAtlas;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JCheckBox;

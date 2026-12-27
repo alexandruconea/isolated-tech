@@ -19,6 +19,7 @@ import com.evefarm.service.LocationNameCacheService;
 import com.evefarm.service.PriceService;
 import com.evefarm.service.SkillCatalogService;
 import com.evefarm.service.TypeNameCacheService;
+import com.evefarm.ui.base.Mouse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

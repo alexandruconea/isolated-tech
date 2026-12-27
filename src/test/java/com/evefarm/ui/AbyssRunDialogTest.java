@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.BusyDatabase;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
@@ -14,6 +14,8 @@ import com.evefarm.model.AbyssalLoot;
 import com.evefarm.model.AbyssalRun;
 import com.evefarm.service.AbyssLootService;
 import com.evefarm.service.AbyssRunService.Details;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
 import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;

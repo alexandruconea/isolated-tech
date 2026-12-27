@@ -6,6 +6,8 @@ import com.evefarm.model.MarketPrice;
 import com.evefarm.model.SellingFees;
 import com.evefarm.service.MarketPlaces;
 import com.evefarm.service.OreValues;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;

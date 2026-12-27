@@ -5,7 +5,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SavedFilterDao;
 import com.evefarm.service.SavedFilterService;
-import com.evefarm.ui.Keys;
+import com.evefarm.ui.base.Keys;
 import com.evefarm.ui.filter.FilterCondition.Operator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

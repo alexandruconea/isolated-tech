@@ -7,6 +7,9 @@ import com.evefarm.service.PlanetScheme.Item;
 import com.evefarm.service.PlanetScheme.Kind;
 import com.evefarm.service.PlanetScheme.Node;
 import com.evefarm.service.PlanetsThere;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.UiColors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

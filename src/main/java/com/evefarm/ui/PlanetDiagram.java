@@ -11,6 +11,8 @@ import com.evefarm.service.PlanetScheme.Kind;
 import com.evefarm.service.PlanetScheme.Link;
 import com.evefarm.service.PlanetScheme.Node;
 import com.evefarm.service.PlanetsThere;
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 

@@ -6,6 +6,7 @@ import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.RoutePlanner;
 import com.evefarm.service.RoutePlanner.Preference;
+import com.evefarm.ui.base.FontAwesome;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;

@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.ValueSummary;
@@ -9,6 +9,11 @@ import com.evefarm.service.CorporationService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.ValueSummaryService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;

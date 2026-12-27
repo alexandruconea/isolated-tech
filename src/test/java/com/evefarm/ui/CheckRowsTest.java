@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Tile;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JCheckBox;

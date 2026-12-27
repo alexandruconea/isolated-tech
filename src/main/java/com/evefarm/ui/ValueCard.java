@@ -6,6 +6,9 @@ import com.evefarm.model.ValueSummary.Item;
 import com.evefarm.model.ValueSummary.Today;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 

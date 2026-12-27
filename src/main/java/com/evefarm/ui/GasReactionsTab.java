@@ -1,11 +1,13 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.service.GasReactionService;
 import com.evefarm.service.GasReactionService.Row;
 import com.evefarm.service.GasReactionService.Site;
 import com.evefarm.service.OreValues.Terms;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;

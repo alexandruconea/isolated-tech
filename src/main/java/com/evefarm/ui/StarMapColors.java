@@ -2,6 +2,8 @@ package com.evefarm.ui;
 
 import com.evefarm.model.SolarSystem;
 import com.evefarm.model.Wormhole;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.FlatLaf;
 
 import java.awt.Color;

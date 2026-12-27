@@ -1,13 +1,18 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TrackerHistoryService;
-import com.evefarm.service.CorporationService;
-import com.evefarm.service.CharacterService;
-import com.evefarm.service.TableServices;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TrackerSnapshot;
+import com.evefarm.service.CharacterService;
+import com.evefarm.service.CorporationService;
+import com.evefarm.service.TableServices;
+import com.evefarm.service.TrackerHistoryService;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 

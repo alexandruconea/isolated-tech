@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.service.MarketPriceService;
 import com.evefarm.service.MarketPriceService.Prices;
+import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.util.DateUtil;
 
 import javax.swing.SwingUtilities;

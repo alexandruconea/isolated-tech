@@ -1,15 +1,19 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.CorporationService;
-import com.evefarm.service.ContractService;
-import com.evefarm.service.TableServices;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.ContractItem;
 import com.evefarm.model.ContractRow;
+import com.evefarm.service.ContractService;
+import com.evefarm.service.CorporationService;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Isk;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;

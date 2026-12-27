@@ -1,12 +1,12 @@
 package com.evefarm;
 
+import com.evefarm.app.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.BackupRestoreService;
 import com.evefarm.service.SchedulerService;
 import com.evefarm.ui.AdwaitaLaf;
-import com.evefarm.ui.BackgroundSaver;
 import com.evefarm.ui.ComboBoxFocus;
 import com.evefarm.ui.CompactMenuItemUI;
 import com.evefarm.ui.CompactToolTips;
@@ -14,8 +14,9 @@ import com.evefarm.ui.EveLaf;
 import com.evefarm.ui.LightLaf;
 import com.evefarm.ui.MainFrame;
 import com.evefarm.ui.NewEdenLaf;
-import com.evefarm.ui.TableStyler;
 import com.evefarm.ui.UnderlineTabbedPaneUI;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppLogging;
 import com.evefarm.util.AppPaths;

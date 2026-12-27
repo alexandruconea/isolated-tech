@@ -9,6 +9,10 @@ import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapList.Entry;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 

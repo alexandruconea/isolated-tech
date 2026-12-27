@@ -1,19 +1,25 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.CorporationService;
-import com.evefarm.service.AssetService;
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AssetRow;
 import com.evefarm.model.OreCatalog;
 import com.evefarm.model.OreMaterial;
+import com.evefarm.service.AssetService;
+import com.evefarm.service.CorporationService;
 import com.evefarm.service.OreAssets;
 import com.evefarm.service.OreAssets.Place;
 import com.evefarm.service.OrePile;
 import com.evefarm.service.OreValues.Sale;
 import com.evefarm.service.RefiningPlan;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.Figures.Figure;
 import com.evefarm.ui.RefinedMaterialsTableModel.Row;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;

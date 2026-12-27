@@ -1,5 +1,8 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;

@@ -5,6 +5,7 @@ import com.evefarm.model.CharacterAttributes;
 import com.evefarm.model.CharacterSkills;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.AcceleratorTracking;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;

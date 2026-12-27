@@ -1,5 +1,9 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.PointedRow;
+import com.evefarm.ui.base.UiColors;
+
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JLabel;

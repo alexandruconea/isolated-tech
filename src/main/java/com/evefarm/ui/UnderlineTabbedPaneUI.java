@@ -1,5 +1,8 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+
 import javax.swing.JComponent;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;

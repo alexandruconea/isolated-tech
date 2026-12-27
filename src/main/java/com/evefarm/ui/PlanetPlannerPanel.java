@@ -1,12 +1,15 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.service.PlanetAnalysis;
 import com.evefarm.service.PlanetAnalysis.Chosen;
 import com.evefarm.service.PlanetAnalysis.Selling;
 import com.evefarm.service.PlanetPlanService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;

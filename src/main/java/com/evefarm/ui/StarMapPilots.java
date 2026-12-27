@@ -5,6 +5,7 @@ import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.BackgroundLoader;
 
 import java.util.ArrayList;
 import java.util.HashMap;

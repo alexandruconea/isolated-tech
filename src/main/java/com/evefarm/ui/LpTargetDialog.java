@@ -3,6 +3,11 @@ package com.evefarm.ui;
 import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.JComboBox;
 import javax.swing.JComponent;

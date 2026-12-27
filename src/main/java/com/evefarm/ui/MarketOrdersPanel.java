@@ -1,10 +1,12 @@
 package com.evefarm.ui;
 
+import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.model.MarketOrderRow;
 import com.evefarm.service.CorporationService;
 import com.evefarm.service.MarketOrderService;
 import com.evefarm.service.TableServices;
-import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.model.MarketOrderRow;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.IskFormatter;
 
 import javax.swing.JCheckBox;

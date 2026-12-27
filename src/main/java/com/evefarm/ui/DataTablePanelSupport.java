@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
 import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.util.Text;
 

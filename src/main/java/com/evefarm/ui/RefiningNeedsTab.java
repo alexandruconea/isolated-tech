@@ -1,12 +1,18 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.OrePile;
 import com.evefarm.service.OreShopping;
 import com.evefarm.service.OreShopping.Plan;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.Figures.Figure;
 import com.evefarm.ui.OreNeedsTableModel.Row;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;

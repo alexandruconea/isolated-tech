@@ -1,6 +1,10 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.LpPurchase;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.IskFormatter;
 
 import javax.swing.JComponent;

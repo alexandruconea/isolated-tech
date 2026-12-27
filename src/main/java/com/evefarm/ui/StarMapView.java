@@ -5,6 +5,8 @@ import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.ui.StarMapFacts.Fact;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Platform;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 

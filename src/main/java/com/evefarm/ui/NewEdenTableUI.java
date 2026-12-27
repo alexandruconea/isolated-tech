@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Icons;
 import com.formdev.flatlaf.ui.FlatTableUI;
 
 import javax.swing.JComponent;

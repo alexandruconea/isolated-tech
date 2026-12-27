@@ -1,9 +1,10 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TableServices;
 import com.evefarm.model.MarketPrice;
 import com.evefarm.model.OreKind;
 import com.evefarm.service.MarketPriceService.Prices;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.Clicks;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;

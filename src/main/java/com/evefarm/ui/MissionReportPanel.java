@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.LpGain;
 import com.evefarm.model.LpTargets;
@@ -14,7 +14,13 @@ import com.evefarm.service.MissionIncome.Period;
 import com.evefarm.service.MissionIncome.Report;
 import com.evefarm.ui.EveEntity.Kind;
 import com.evefarm.ui.MissionAgentsTableModel.Row;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.TableStyler;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import javax.swing.BorderFactory;

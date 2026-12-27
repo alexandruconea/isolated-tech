@@ -1,6 +1,6 @@
 package com.evefarm.ui.column;
 
-import com.evefarm.ui.ClipboardText;
+import com.evefarm.ui.base.ClipboardText;
 
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;

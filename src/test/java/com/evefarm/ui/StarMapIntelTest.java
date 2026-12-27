@@ -6,6 +6,7 @@ import com.evefarm.service.IntelService;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapOverlayScene.Crew;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedConstruction;

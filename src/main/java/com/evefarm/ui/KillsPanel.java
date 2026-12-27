@@ -1,10 +1,14 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.KillService;
-import com.evefarm.service.CharacterService;
-import com.evefarm.service.TableServices;
 import com.evefarm.model.KillDayTypeRow;
+import com.evefarm.service.CharacterService;
+import com.evefarm.service.KillService;
 import com.evefarm.service.KillsReportService;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;

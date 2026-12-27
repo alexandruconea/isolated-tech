@@ -1,5 +1,10 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
+
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;

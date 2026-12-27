@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.Planet;
 import com.evefarm.model.PlanetPlanSetup;
@@ -8,7 +7,10 @@ import com.evefarm.model.PlanetSystem;
 import com.evefarm.service.PlanetPlanService.Candidate;
 import com.evefarm.service.PlanetPlanService.Situation;
 import com.evefarm.service.PlanetsThere;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.PlanetSystemsTableModel.Row;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;

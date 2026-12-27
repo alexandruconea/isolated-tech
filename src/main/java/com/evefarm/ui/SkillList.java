@@ -1,6 +1,11 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.SkillInfo;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.PointedRow;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.RomanNumerals;
 
 import javax.swing.AbstractAction;

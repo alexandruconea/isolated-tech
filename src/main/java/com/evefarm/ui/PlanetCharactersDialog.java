@@ -1,8 +1,11 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TableServices;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.service.PlanetPlanService.Situation;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;

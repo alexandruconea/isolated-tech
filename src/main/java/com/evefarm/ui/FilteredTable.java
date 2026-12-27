@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.service.TableServices;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.ui.filter.FilterBarPanel;
 
 import javax.swing.GroupLayout;

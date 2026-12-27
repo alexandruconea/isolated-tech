@@ -10,6 +10,8 @@ import com.evefarm.ui.StarMapOverlaySettings.Piece;
 import com.evefarm.ui.StarMapOverlaySettings.Place;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
 import com.evefarm.ui.StarMapOverlaySettings.When;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;

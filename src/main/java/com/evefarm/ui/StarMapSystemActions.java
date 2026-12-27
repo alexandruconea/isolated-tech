@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.StarSystem;
+import com.evefarm.ui.base.ClipboardText;
 import com.evefarm.util.Browser;
 
 import javax.swing.JComponent;

@@ -1,12 +1,18 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.PlanetPlanSetup;
 import com.evefarm.model.StarMap;
 import com.evefarm.service.PlanetPlanService;
 import com.evefarm.service.PlanetScheme;
 import com.evefarm.service.PlanetScheme.Node;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.util.Completions;
 
 import javax.swing.BorderFactory;

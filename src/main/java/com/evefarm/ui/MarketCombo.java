@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.service.MarketPlaces;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
 
 import javax.swing.JComboBox;
 import java.util.List;

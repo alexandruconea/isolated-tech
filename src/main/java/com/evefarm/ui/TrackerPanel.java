@@ -1,10 +1,15 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.TileList;
 import com.evefarm.util.DateUtil;
 import com.formdev.flatlaf.FlatLaf;
 import org.jfree.chart.JFreeChart;

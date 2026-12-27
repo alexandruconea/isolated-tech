@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
 import com.evefarm.service.ItemIconService;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableCellRenderer;

@@ -1,12 +1,16 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.LpTargets;
+import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.service.EntityNameCacheService;
 import com.evefarm.service.LpTargetSettings;
 import com.evefarm.service.TableServices;
-import com.evefarm.model.LpTargets;
-import com.evefarm.model.NpcCorporationRow;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.IskFormatter;
 
 import javax.swing.AbstractAction;

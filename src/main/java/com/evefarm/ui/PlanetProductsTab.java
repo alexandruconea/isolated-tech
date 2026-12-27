@@ -1,10 +1,12 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.PlanetChains;
 import com.evefarm.service.PlanetOption;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.PlanetProductsTableModel.Row;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;

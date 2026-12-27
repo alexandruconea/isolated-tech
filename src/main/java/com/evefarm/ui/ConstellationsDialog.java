@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.TableServices;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.OrePlace.Space;
 import com.evefarm.model.PlanetPlanSetup;
@@ -15,7 +14,14 @@ import com.evefarm.service.PlanetPlan;
 import com.evefarm.service.PlanetPlanService;
 import com.evefarm.service.PlanetPlanService.Situation;
 import com.evefarm.service.PlanetsThere;
+import com.evefarm.service.TableServices;
 import com.evefarm.ui.ConstellationsTableModel.Row;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;

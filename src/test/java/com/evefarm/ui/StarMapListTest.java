@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.StarMapList.Entry;
+import com.evefarm.ui.base.Mouse;
 import org.junit.jupiter.api.Test;
 
 import java.awt.Color;

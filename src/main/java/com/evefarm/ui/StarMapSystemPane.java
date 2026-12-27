@@ -4,6 +4,9 @@ import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.ui.StarMapFacts.Fact;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;

@@ -1,11 +1,14 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.MarketPlaces;
 import com.evefarm.service.MarketPriceService.Prices;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.base.Tile;
 import com.evefarm.util.DateUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.CharacterDao;
@@ -34,6 +34,8 @@ import com.evefarm.service.SellingFeesService;
 import com.evefarm.service.SkillService;
 import com.evefarm.service.StructureRigs;
 import com.evefarm.service.TradeHubService;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;

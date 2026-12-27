@@ -2,6 +2,8 @@ package com.evefarm.ui;
 
 import com.evefarm.service.UpdateCategories;
 import com.evefarm.ui.DataUpdater.Category;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;

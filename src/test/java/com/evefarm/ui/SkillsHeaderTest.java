@@ -13,7 +13,7 @@ import java.awt.Rectangle;
 import java.time.Instant;
 import java.util.List;
 
-import static com.evefarm.ui.Parts.layOut;
+import static com.evefarm.ui.base.Parts.layOut;
 import static com.evefarm.util.Elsewhere.inTheWindow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;

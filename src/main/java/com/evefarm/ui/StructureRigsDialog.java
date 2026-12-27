@@ -5,6 +5,9 @@ import com.evefarm.service.IndustryCalculator.Facility;
 import com.evefarm.service.IndustryCalculator.Security;
 import com.evefarm.service.IndustryCalculator.Structure;
 import com.evefarm.service.StructureRigs;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Text;
 
 import javax.swing.JButton;

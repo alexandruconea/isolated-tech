@@ -1,13 +1,18 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.LpTargetSettings;
-import com.evefarm.service.LoyaltyPointService;
-import com.evefarm.service.TableServices;
 import com.evefarm.model.LoyaltyPointCheck;
 import com.evefarm.model.LpGain;
 import com.evefarm.model.LpTargets;
+import com.evefarm.service.LoyaltyPointService;
 import com.evefarm.service.LpProduction;
 import com.evefarm.service.LpProduction.Day;
+import com.evefarm.service.LpTargetSettings;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
