@@ -18,7 +18,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
@@ -69,7 +68,6 @@ public final class PlanetaryPanel extends TabPanel {
     private static final int FAST_FORWARD_HOURS = 14 * 24;
     private static final int REFRESH_MILLIS = 60_000;
     private static final int SETTLE_MILLIS = 80;
-    private static final int CARD_GAP = 12;
 
     private final PlanetaryService planetaryService;
     private final CharacterService characterService;
@@ -85,8 +83,7 @@ public final class PlanetaryPanel extends TabPanel {
     private final JButton nowButton = new JButton("Back to Now");
     private final JLabel summaryLabel = UiColors.mutedLabel(" ");
     private final JLabel scopeLabel = new JLabel();
-    private final JPanel cards = new JPanel(new ResponsiveGrid(CARD_GAP));
-    private final EmptyHint hint = EmptyHint.alone();
+    private final CardsPane cards = new CardsPane();
     private final Timer settle = new Timer(SETTLE_MILLIS, e -> showColonies());
     private Loaded loaded;
 
@@ -170,17 +167,7 @@ public final class PlanetaryPanel extends TabPanel {
         top.add(forward, BorderLayout.CENTER);
         top.add(notes, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
-
-        cards.setOpaque(false);
-        hint.setMinimumSize(new Dimension());
-        hint.setVisible(false);
-        FillViewportPanel content = new FillViewportPanel(new BorderLayout());
-        content.setBorder(BorderFactory.createEmptyBorder(6, 12, 12, 12));
-        content.add(cards, BorderLayout.NORTH);
-        content.add(hint, BorderLayout.CENTER);
-        JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        add(scroll, BorderLayout.CENTER);
+        add(cards, BorderLayout.CENTER);
     }
 
     private void readChoices() {
@@ -253,23 +240,14 @@ public final class PlanetaryPanel extends TabPanel {
                 .sum();
 
         PlanetaryCard card = new PlanetaryCard(icons, loaded.catalog(), loaded.prices(), loaded.now(), at);
-        cards.removeAll();
-        mine.stream()
+        cards.showCards(mine.stream()
                 .filter(shown -> !onlyAttentionBox.isSelected() || shown.colony().needsAttention(at))
                 .sorted(order(sort(), at))
-                .forEach(shown -> cards.add(card.component(shown.colony().colony(), shown.colony().problems(),
-                        shown.snapshot())));
+                .map(shown -> card.component(shown.colony().colony(), shown.colony().problems(), shown.snapshot()))
+                .toList(), emptyText(loaded.colonies().isEmpty(), mine.isEmpty(), chosen));
 
         summaryLabel.setText(mine.isEmpty() ? " " : summary(mine.size(), attention, stored));
         showScopes(everyone ? null : chosen);
-        boolean none = cards.getComponentCount() == 0;
-        if (none) {
-            hint.say(emptyText(loaded.colonies().isEmpty(), mine.isEmpty(), chosen));
-        }
-        cards.setVisible(!none);
-        hint.setVisible(none);
-        cards.revalidate();
-        cards.repaint();
     }
 
     private void showScopes(String chosen) {

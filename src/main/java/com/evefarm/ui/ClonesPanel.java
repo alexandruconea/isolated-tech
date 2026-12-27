@@ -9,10 +9,8 @@ import com.evefarm.util.IskFormatter;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
@@ -27,7 +25,6 @@ public final class ClonesPanel extends TabPanel {
 
     private static final String ALL_CHARACTERS = "All characters";
     private static final int REFRESH_MILLIS = 60_000;
-    private static final int CARD_GAP = 12;
 
     private final CloneService cloneService;
     private final CharacterService characterService;
@@ -37,8 +34,7 @@ public final class ClonesPanel extends TabPanel {
     private final CharacterCombo characterCombo;
     private final JLabel summaryLabel = UiColors.mutedLabel(" ");
     private final JLabel unreadLabel = UiColors.mutedLabel("");
-    private final JPanel cards = new JPanel(new ResponsiveGrid(CARD_GAP));
-    private final EmptyHint hint = EmptyHint.alone();
+    private final CardsPane cards = new CardsPane();
     private final Set<String> opened = new HashSet<>();
     private Loaded loaded;
 
@@ -90,17 +86,7 @@ public final class ClonesPanel extends TabPanel {
         top.add(filters, BorderLayout.NORTH);
         top.add(notes, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
-
-        cards.setOpaque(false);
-        hint.setMinimumSize(new Dimension());
-        hint.setVisible(false);
-        FillViewportPanel content = new FillViewportPanel(new BorderLayout());
-        content.setBorder(BorderFactory.createEmptyBorder(6, 12, 12, 12));
-        content.add(cards, BorderLayout.NORTH);
-        content.add(hint, BorderLayout.CENTER);
-        JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        add(scroll, BorderLayout.CENTER);
+        add(cards, BorderLayout.CENTER);
     }
 
     private void load() {
@@ -133,8 +119,9 @@ public final class ClonesPanel extends TabPanel {
                 .toList();
 
         CloneCard card = new CloneCard(icons, loaded.now(), opened::contains, this::toggle);
-        cards.removeAll();
-        shown.forEach(overview -> cards.add(card.component(overview)));
+        cards.showCards(shown.stream().map(card::component).toList(), loaded.overviews().isEmpty() || everyone
+                ? "No clones yet.\nRun Update > Skills to read them from EVE."
+                : "The clones of " + chosen + " haven't been read yet.\nRun Update > Skills to read them.");
 
         summaryLabel.setText(shown.isEmpty() ? " " : summary(shown, loaded.now()));
         List<String> unread = loaded.unread().stream().filter(name -> everyone || name.equals(chosen)).toList();
@@ -143,16 +130,6 @@ public final class ClonesPanel extends TabPanel {
             String who = unread.size() > 3 ? unread.size() + " characters" : String.join(", ", unread);
             unreadLabel.setText("Run Update > Skills to read the clones of " + who + ".");
         }
-        boolean none = shown.isEmpty();
-        if (none) {
-            hint.say(loaded.overviews().isEmpty() || everyone
-                    ? "No clones yet.\nRun Update > Skills to read them from EVE."
-                    : "The clones of " + chosen + " haven't been read yet.\nRun Update > Skills to read them.");
-        }
-        cards.setVisible(!none);
-        hint.setVisible(none);
-        cards.revalidate();
-        cards.repaint();
     }
 
     private void toggle(String key) {
