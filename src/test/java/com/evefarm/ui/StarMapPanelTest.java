@@ -31,6 +31,7 @@ import com.evefarm.service.StarMapService;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.service.WormholeService;
 import com.evefarm.ui.StarMapCamera.Spot;
+import com.evefarm.util.Browser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -80,6 +81,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -106,6 +108,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -182,6 +185,35 @@ class StarMapPanelTest {
             assertTrue(all(page, JTextArea.class).stream()
                     .anyMatch(area -> area.getText().startsWith("Choose your intel channels")));
         });
+    }
+
+    @Test
+    void aHostileYourIntelReportsIsOnTheMapAndTheOverlayUntilItIsGone() throws Exception {
+        AtomicReference<Map<Long, IntelService.Report>> hostiles = new AtomicReference<>(Map.of(JITA,
+                new IntelService.Report(Instant.now(), "Intel", "Scout", "Jita +3",
+                        List.of(MAP.system(MAP.indexOf(JITA))), List.of("Loki"), 3, false, false)));
+        List<Runnable> listeners = new ArrayList<>();
+        IntelService intel = mock(IntelService.class);
+        when(intel.alertJumps()).thenReturn(7);
+        when(intel.hostiles()).thenAnswer(call -> hostiles.get());
+        doAnswer(call -> listeners.add(call.getArgument(0))).when(intel).addListener(any());
+        StarMapPanel page = openPage();
+        assertEquals(IntelService.DEFAULT_ALERT_JUMPS, page.surroundings().hostileRange());
+
+        SwingUtilities.invokeAndWait(() -> {
+            page.readIntel(intel);
+            find(page, "Jita");
+        });
+
+        assertTrue(shows(page, "Reported hostile"));
+        assertEquals(Set.of(MAP.indexOf(JITA)), page.surroundings().hostiles());
+        assertEquals(7, page.surroundings().hostileRange());
+
+        hostiles.set(Map.of());
+        listeners.getFirst().run();
+
+        until(() -> !shows(page, "Reported hostile"));
+        assertEquals(Set.of(), page.surroundings().hostiles());
     }
 
     private StarMapPanel page() throws Exception {
@@ -359,6 +391,61 @@ class StarMapPanelTest {
 
         until(() -> shows(page, "Kills and jumps of the hour until 19:24 EVE"));
         assertEquals("Peri", field(page, "Start system").getText());
+    }
+
+    @Test
+    void aRouteIsTurnedAround() throws Exception {
+        StarMapPanel page = openPage();
+
+        SwingUtilities.invokeAndWait(() -> {
+            field(page, "Start system").setText("jita");
+            type(page, "Destination", "amarr");
+            all(all(page, StarMapRoutePane.class).getFirst(), JButton.class).stream()
+                    .filter(button -> "Swap the start and the destination".equals(button.getToolTipText())).findFirst()
+                    .orElseThrow().doClick();
+        });
+
+        assertEquals("Amarr", field(page, "Start system").getText());
+        assertEquals("Jita", field(page, "Destination").getText());
+        assertTrue(shows(page, "3 jumps  ·  2 high, 1 low security"));
+    }
+
+    @Test
+    void theButtonsOfASystemPlanARouteAndItsMenuKeepsRoutesAwayFromIt() throws Exception {
+        StarMapPanel page = openPage();
+
+        SwingUtilities.invokeAndWait(() -> {
+            find(page, "Jita");
+            click(page, "Route From");
+            find(page, "Amarr");
+            click(page, "Route To");
+            assertTrue(shows(page, "3 jumps  ·  2 high, 1 low security"));
+
+            entry(page.menu(MAP.indexOf(AHBAZON)), "Avoid on Routes").doClick();
+            assertFalse(shows(page, "3 jumps  ·  2 high, 1 low security"));
+
+            entry(page.menu(MAP.indexOf(AHBAZON)), "Stop Avoiding on Routes").doClick();
+            assertTrue(shows(page, "3 jumps  ·  2 high, 1 low security"));
+            assertEquals("", settings.getOrDefault(SettingsDao.STAR_MAP_AVOIDED, "?"));
+        });
+    }
+
+    @Test
+    void aSystemIsLookedUpOnZkillboardAndDotlan() throws Exception {
+        StarMapPanel page = openPage();
+
+        SwingUtilities.invokeAndWait(() -> {
+            try (MockedStatic<Browser> browser = mockStatic(Browser.class)) {
+                find(page, "Jita");
+                click(page, "zKillboard");
+                click(page, "Dotlan");
+                entry(page.menu(MAP.indexOf(AMARR)), "Open on zKillboard").doClick();
+
+                browser.verify(() -> Browser.open("https://zkillboard.com/system/" + JITA + "/"));
+                browser.verify(() -> Browser.open("https://evemaps.dotlan.net/system/Jita"));
+                browser.verify(() -> Browser.open("https://zkillboard.com/system/" + AMARR + "/"));
+            }
+        });
     }
 
     private static JButton avoidButton(StarMapPanel page) {
