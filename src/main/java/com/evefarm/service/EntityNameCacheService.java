@@ -66,6 +66,10 @@ public final class EntityNameCacheService {
 
     public Map<Long, String> resolveEntityNames(Collection<Long> entityIds) {
         resolveEntities(entityIds);
+        return savedNames(entityIds);
+    }
+
+    public Map<Long, String> savedNames(Collection<Long> entityIds) {
         return entityNameCacheDao.findNames(entityIds);
     }
 }

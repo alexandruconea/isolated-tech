@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.Component;
+import java.awt.Window;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -14,10 +15,19 @@ import java.util.logging.Logger;
 final class BackgroundLoader {
 
     private static final Logger LOG = Logger.getLogger(BackgroundLoader.class.getName());
+    private static final AtomicInteger OPENING = new AtomicInteger();
 
     static <T> void loadToOpen(Component asker, String title, Supplier<T> query, Consumer<T> open, String what) {
-        load(query, loaded -> SwingUtilities.invokeLater(() -> open.accept(loaded)), what,
-                failure -> SwingUtilities.invokeLater(() -> Dialogs.failed(asker, title, "read " + what, failure)));
+        load(OPENING, query, loaded -> openFrom(asker, () -> open.accept(loaded)), what,
+                failure -> openFrom(asker, () -> Dialogs.failed(asker, title, "read " + what, failure)));
+    }
+
+    private static void openFrom(Component asker, Runnable open) {
+        SwingUtilities.invokeLater(() -> {
+            if (!(asker instanceof Window window) || window.isDisplayable()) {
+                open.run();
+            }
+        });
     }
 
     static <T> void load(Supplier<T> query, Consumer<T> apply, String what, Consumer<Throwable> onFailure) {

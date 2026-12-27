@@ -24,6 +24,7 @@ import java.awt.event.KeyEvent;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.LongFunction;
 
 final class LpTargetsDialog extends JDialog {
@@ -108,7 +109,8 @@ final class LpTargetsDialog extends JDialog {
 
     private void reload() {
         LpTargets targets = appContext.lpTargetSettings.targets();
-        model.setRows(rows(targets, id -> appContext.entityNameCacheDao.findName(id).orElse("Corporation #" + id)));
+        Map<Long, String> names = appContext.entityNameCacheService.savedNames(targets.own().keySet());
+        model.setRows(rows(targets, id -> names.getOrDefault(id, "Corporation #" + id)));
         othersLabel.setText("Every other corporation: " + (targets.byDefault() > 0
                 ? LpTargetText.of(targets.byDefault()) : "no target"));
         addButton.setEnabled(!withoutTarget().isEmpty());

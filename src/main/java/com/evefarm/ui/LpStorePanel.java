@@ -6,7 +6,6 @@ import com.evefarm.model.EveCharacter;
 import com.evefarm.model.LoyaltyPointCheck;
 import com.evefarm.model.LoyaltyPointRow;
 import com.evefarm.model.LpOfferRow;
-import com.evefarm.model.LpPurchase;
 import com.evefarm.model.LpRequiredItem;
 import com.evefarm.model.LpTargets;
 import com.evefarm.model.NpcCorporationRow;
@@ -27,7 +26,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -49,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -63,6 +62,7 @@ public final class LpStorePanel extends TabPanel {
 
     private final AppContext appContext;
     private final LpStoreTableModel tableModel = new LpStoreTableModel();
+    private final AtomicInteger feesGeneration = new AtomicInteger();
     private EmptyHint hint;
     private String emptyText = "";
     private FilterBarPanel filterBarPanel;
@@ -215,13 +215,15 @@ public final class LpStorePanel extends TabPanel {
     }
 
     private void updateSellingFees() {
-        SellingFees fees = appContext.sellingFeesService.sellerFees();
-        if (fees.equals(sellingFees)) {
-            return;
-        }
-        showSellingFees(fees);
-        tableModel.setRows(tableModel.rows().stream().map(row -> SellingFeesService.afterFees(row, fees)).toList());
-        applyFilter();
+        BackgroundLoader.load(feesGeneration, appContext.sellingFeesService::sellerFees, fees -> {
+            if (fees.equals(sellingFees)) {
+                return;
+            }
+            showSellingFees(fees);
+            tableModel.setRows(tableModel.rows().stream().map(row -> SellingFeesService.afterFees(row, fees))
+                    .toList());
+            applyFilter();
+        }, "the selling fees");
     }
 
     private void showSellingFees(SellingFees fees) {
@@ -404,22 +406,18 @@ public final class LpStorePanel extends TabPanel {
     private void recordPurchase() {
         LpOfferRow offer = tableModel.shownAt(table, table.getSelectedRow());
         EveCharacter character = characterCombo.selectedCharacter();
-        if (offer == null || character == null || selectedCorporationId < 0) {
+        long corporationId = selectedCorporationId;
+        String corporation = (String) corporationCombo.getSelectedItem();
+        if (offer == null || character == null || corporationId < 0) {
             return;
         }
-        LpPurchase base;
-        try {
-            base = appContext.lpPurchaseService.purchaseFrom(offer, 1, character.characterId(),
-                    selectedCorporationId, (String) corporationCombo.getSelectedItem(), Instant.now(), null);
-        } catch (IllegalStateException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Record Purchase", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        new LpPurchaseDialog(SwingUtilities.getWindowAncestor(this), "Record Purchase", base, purchase -> {
-            appContext.lpPurchaseService.record(purchase);
-            offerCountLabel.setText("Recorded " + purchase.offers() + " x " + offer.itemName()
-                    + " - see the Purchases tab");
-        }).setVisible(true);
+        LpPurchaseDialog.record(SwingUtilities.getWindowAncestor(this),
+                () -> appContext.lpPurchaseService.purchaseFrom(offer, 1, character.characterId(), corporationId,
+                        corporation, Instant.now(), null),
+                purchase -> BackgroundSaver.save(this, LpPurchaseDialog.RECORD, "record the purchase",
+                        () -> appContext.lpPurchaseService.record(purchase),
+                        () -> offerCountLabel.setText("Recorded " + purchase.offers() + " x " + offer.itemName()
+                                + " - see the Purchases tab")));
     }
 
     private void addOfferActions(JPopupMenu menu, List<LpOfferRow> selectedRows) {
@@ -428,8 +426,7 @@ public final class LpStorePanel extends TabPanel {
                 + "orders in Jita 4-4");
         severalTimes.setEnabled(selectedRows.size() == 1);
         severalTimes.addActionListener(e -> LpSeveralTimesDialog.open(SwingUtilities.getWindowAncestor(this),
-                appContext, selectedRows.getFirst(),
-                sellingFees != null ? sellingFees : appContext.sellingFeesService.sellerFees(), yourLp,
+                appContext, selectedRows.getFirst(), sellingFees, yourLp,
                 selectedRows.getFirst().usesPriceOfAny(averagePricedTypeIds)));
         menu.addSeparator();
         menu.add(severalTimes);

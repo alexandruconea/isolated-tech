@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -77,13 +78,12 @@ class EntityNameCacheServiceTest {
         EntityNameCacheService names = new EntityNameCacheService(universe, dao);
 
         names.resolveEntities(ids);
-        assertEquals("Pilot 90000001", dao.findName(90_000_001L).orElse(null), "the names EVE gave are kept");
-        assertEquals("#90000020", dao.findName(90_000_020L).orElse(null));
+        assertEquals(Map.of(90_000_001L, "Pilot 90000001", 90_000_020L, "#90000020"),
+                dao.findNames(List.of(90_000_001L, 90_000_020L)), "the names EVE gave are kept");
 
         names.resolveEntities(ids);
-        for (long id : ids) {
-            assertEquals(notEntities.contains(id) ? "#" + id : "Pilot " + id, dao.findName(id).orElse(null));
-        }
+        assertEquals(ids.stream().collect(Collectors.toMap(id -> id,
+                id -> notEntities.contains(id) ? "#" + id : "Pilot " + id)), names.savedNames(ids));
     }
 
     @Test

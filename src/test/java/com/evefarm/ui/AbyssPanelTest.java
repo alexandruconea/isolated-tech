@@ -83,16 +83,16 @@ class AbyssPanelTest {
                     (window, call) -> opened.add(call.arguments().get(3)));
             runs.setRowSelectionInterval(0, 0);
             Parts.button(page, "Edit...").doClick();
+            Parts.button(page, "Edit...").doClick();
             Parts.button(page, "Add Run...").doClick();
             return made;
         });
 
         Parts.until(() -> opened.size() == 2, () -> opened);
-
-        inTheWindow(() -> {
-            windows.close();
-            return null;
+        BackgroundLoader.load(() -> 1, one -> windows.close(), "nothing", failure -> {
         });
+        Parts.until(windows::isClosed, () -> opened);
+
         assertEquals(List.of(Details.OF_A_NEW_RUN, new Details(CARGO, LOOT, true)), opened);
     }
 }

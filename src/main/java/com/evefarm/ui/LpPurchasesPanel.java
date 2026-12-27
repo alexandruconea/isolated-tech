@@ -223,10 +223,9 @@ public final class LpPurchasesPanel extends TabPanel {
         if (lot == null) {
             return;
         }
-        new LpPurchaseDialog(SwingUtilities.getWindowAncestor(this), "Edit Purchase", lot.purchase(), purchase -> {
-            appContext.lpPurchaseService.update(purchase);
-            reload();
-        }).setVisible(true);
+        new LpPurchaseDialog(SwingUtilities.getWindowAncestor(this), "Edit Purchase", lot.purchase(),
+                purchase -> save("change the purchase", () -> appContext.lpPurchaseService.update(purchase)))
+                .setVisible(true);
     }
 
     private void delete() {
@@ -237,8 +236,11 @@ public final class LpPurchasesPanel extends TabPanel {
         int choice = JOptionPane.showConfirmDialog(this, "Remove the purchase of " + lot.purchase().offers()
                         + " x " + lot.purchase().typeName() + "?", "Delete Purchase", JOptionPane.OK_CANCEL_OPTION);
         if (choice == JOptionPane.OK_OPTION) {
-            appContext.lpPurchaseService.delete(lot.purchase().purchaseId());
-            reload();
+            save("delete the purchase", () -> appContext.lpPurchaseService.delete(lot.purchase().purchaseId()));
         }
+    }
+
+    private void save(String what, Runnable work) {
+        BackgroundSaver.save(this, "LP Store Purchases", what, work, this::reload);
     }
 }

@@ -90,9 +90,10 @@ class LpTargetsTest {
     void theListIsInTheOrderOfTheNames() {
         LpTargets targets = new LpTargets(500, Map.of(SISTERS, 900.0, CALDARI_NAVY, 0.0, 7L, 1_000.0));
 
+        Map<Long, String> names = Map.of(CALDARI_NAVY, "Caldari Navy", SISTERS, "Sisters of EVE");
         assertEquals(List.of(new Row(7, "#7", 1_000), new Row(CALDARI_NAVY, "Caldari Navy", 0),
-                new Row(SISTERS, "Sisters of EVE", 900)), LpTargetsDialog.rows(targets, id ->
-                context.entityNameCacheDao.findName(id).orElse("#" + id)));
+                new Row(SISTERS, "Sisters of EVE", 900)),
+                LpTargetsDialog.rows(targets, id -> names.getOrDefault(id, "#" + id)));
     }
 
     @Test

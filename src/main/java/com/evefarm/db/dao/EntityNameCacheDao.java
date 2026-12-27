@@ -8,7 +8,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 public final class EntityNameCacheDao {
@@ -17,11 +16,6 @@ public final class EntityNameCacheDao {
 
     public EntityNameCacheDao(Database database) {
         this.database = database;
-    }
-
-    public Optional<String> findName(long entityId) {
-        return Queries.first(database, "SELECT name FROM entity_name_cache WHERE entity_id = ?",
-                "the name of " + entityId, ps -> ps.setLong(1, entityId), rs -> rs.getString("name"));
     }
 
     public Map<Long, String> findNames(Collection<Long> entityIds) {
