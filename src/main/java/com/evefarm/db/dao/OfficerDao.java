@@ -95,9 +95,13 @@ public final class OfficerDao {
     }
 
     public List<String> listBelts(String solarSystem) {
-        return Queries.list(database,
-                "SELECT belt_name FROM asteroid_belt_cache WHERE solar_system = ? ORDER BY belt_name",
-                "the belts of " + solarSystem, ps -> ps.setString(1, solarSystem), rs -> rs.getString("belt_name"));
+        String sql = """
+                SELECT belt_name FROM asteroid_belt_cache WHERE solar_system = ?
+                ORDER BY MIN(belt_id) OVER (PARTITION BY substr(belt_name, 1, instr(belt_name, ' - '))),
+                         length(belt_name), belt_name
+                """;
+        return Queries.list(database, sql, "the belts of " + solarSystem, ps -> ps.setString(1, solarSystem),
+                rs -> rs.getString("belt_name"));
     }
 
     public void saveBelts(String solarSystem, Map<Long, String> beltNamesById) {

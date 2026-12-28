@@ -135,6 +135,21 @@ class OfficerServiceTest {
     }
 
     @Test
+    void theBeltsAreInTheOrderOfTheirPlanetsAndNumbers() {
+        List<String> ordered = List.of("Hek II (Old) - Asteroid Belt 1", "Hek Prime - Asteroid Belt 1",
+                "Hek V - Asteroid Belt 1", "Hek V - Asteroid Belt 2", "Hek V - Asteroid Belt 10",
+                "Hek IX - Asteroid Belt 1", "Hek IX - Asteroid Belt 2");
+        List<Long> ids = List.of(20L, 30L, 52L, 51L, 50L, 91L, 90L);
+        when(universe.resolveSolarSystemId("Hek")).thenReturn(Optional.of(30_002_053L));
+        when(universe.getAsteroidBeltIds(30_002_053L)).thenReturn(ids);
+        for (int i = 0; i < ids.size(); i++) {
+            when(universe.getAsteroidBeltName(ids.get(i))).thenReturn(ordered.get(i));
+        }
+
+        assertEquals(ordered, service.listBelts("Hek"));
+    }
+
+    @Test
     void whatAnOfficerDroppedIsKeptWithItsBeltAndNotes() {
         fight("Estamel Tharchon", KILLED);
         ItemType shield = new ItemType(14045, "Estamel's Modified Shield Extender", true);
