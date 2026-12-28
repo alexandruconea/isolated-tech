@@ -1,18 +1,13 @@
 package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
-import com.evefarm.db.JdbcUtil;
-import com.evefarm.util.Chunks;
+import com.evefarm.model.Party;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 
 public final class EntityNameCacheDao {
@@ -23,22 +18,11 @@ public final class EntityNameCacheDao {
         this.database = database;
     }
 
-    public Optional<String> findName(long entityId) {
-        String sql = "SELECT name FROM entity_name_cache WHERE entity_id = ?";
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, entityId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        return Optional.ofNullable(rs.getString("name"));
-                    }
-                    return Optional.empty();
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read entity_name_cache for " + entityId, e);
-            }
-        }
+    public Map<Long, String> findNames(Collection<Long> entityIds) {
+        Map<Long, String> names = new HashMap<>();
+        Queries.eachOf(database, "SELECT entity_id, name FROM entity_name_cache WHERE entity_id IN (%s)",
+                "the saved names", entityIds, rs -> names.put(rs.getLong("entity_id"), rs.getString("name")));
+        return names;
     }
 
     public Set<Long> findExistingIds(Collection<Long> entityIds) {
@@ -46,49 +30,23 @@ public final class EntityNameCacheDao {
     }
 
     public Set<Long> findIdsCheckedSince(Collection<Long> entityIds, Instant since) {
-        List<Long> distinct = entityIds.stream().distinct().toList();
         Set<Long> result = new HashSet<>();
-        int chunkSize = 500;
-        synchronized (database) {
-            Connection connection = database.connection();
-            for (List<Long> chunk : Chunks.of(distinct, chunkSize)) {
-                String placeholders = JdbcUtil.placeholders(chunk.size());
-                String sql = "SELECT entity_id FROM entity_name_cache WHERE entity_id IN (" + placeholders
-                        + ") AND cached_at >= ?";
-                try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                    int index = 1;
-                    for (Long id : chunk) {
-                        ps.setLong(index++, id);
-                    }
-                    ps.setString(index, since.toString());
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            result.add(rs.getLong("entity_id"));
-                        }
-                    }
-                } catch (SQLException e) {
-                    throw new IllegalStateException("Failed to check cached entity ids", e);
-                }
-            }
-        }
+        Queries.eachOf(database, "SELECT entity_id FROM entity_name_cache WHERE entity_id IN (%s) AND cached_at >= ?",
+                "the saved names", entityIds, (ps, index) -> ps.setString(index, since.toString()),
+                rs -> result.add(rs.getLong("entity_id")));
         return result;
     }
 
-    public void markChecked(long entityId) {
-        String sql = "UPDATE entity_name_cache SET cached_at = ? WHERE entity_id = ?";
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, Instant.now().toString());
-                ps.setLong(2, entityId);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to update entity_name_cache for " + entityId, e);
-            }
-        }
+    public void markChecked(Collection<Long> entityIds) {
+        String now = Instant.now().toString();
+        database.transaction("Failed to update the saved names", connection -> Queries.saveAll(connection,
+                "UPDATE entity_name_cache SET cached_at = ? WHERE entity_id = ?", entityIds, (ps, id) -> {
+                    ps.setString(1, now);
+                    ps.setLong(2, id);
+                }));
     }
 
-    public void upsert(long entityId, String name, String category) {
+    public void saveAll(Collection<Party> entities) {
         String sql = """
                 INSERT INTO entity_name_cache(entity_id, name, category, cached_at)
                 VALUES (?, ?, ?, ?)
@@ -97,17 +55,13 @@ public final class EntityNameCacheDao {
                   category = excluded.category,
                   cached_at = excluded.cached_at
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, entityId);
-                ps.setString(2, name);
-                ps.setString(3, category);
-                ps.setString(4, Instant.now().toString());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to upsert entity_name_cache for " + entityId, e);
-            }
-        }
+        String now = Instant.now().toString();
+        database.transaction("Failed to save the names of characters and corporations",
+                connection -> Queries.saveAll(connection, sql, entities, (ps, entity) -> {
+                    ps.setLong(1, entity.id());
+                    ps.setString(2, entity.name());
+                    ps.setString(3, entity.category());
+                    ps.setString(4, now);
+                }));
     }
 }

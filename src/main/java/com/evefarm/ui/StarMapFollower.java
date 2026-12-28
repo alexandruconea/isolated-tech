@@ -5,6 +5,8 @@ import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.CharacterService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.WrapFlowLayout;
 
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -87,6 +89,10 @@ final class StarMapFollower {
         if (followed == null) {
             combo.first().ifPresent(main -> combo.setSelectedItem(main.characterName()));
         }
+    }
+
+    void followNobody() {
+        combo.setSelectedItem(NOBODY);
     }
 
     private void chosen() {

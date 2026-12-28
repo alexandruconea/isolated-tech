@@ -2,9 +2,10 @@ package com.evefarm.service;
 
 import com.evefarm.db.dao.AgentDao;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.esi.FuzzworkApi;
+import com.evefarm.esi.StaticData;
 import com.evefarm.model.AgentRow;
 import com.evefarm.util.CsvTable;
+import com.evefarm.util.Threads;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -20,16 +21,20 @@ import java.util.logging.Logger;
 
 public final class AgentImportService {
 
+    static final String AGENTS = "agtAgents.csv";
+    static final String AGENT_TYPES = "agtAgentTypes.csv";
+    static final String DIVISIONS = "crpNPCDivisions.csv";
+    static final String NAMES = "invUniqueNames.csv";
     private static final Logger LOG = Logger.getLogger(AgentImportService.class.getName());
 
-    private final FuzzworkApi fuzzworkApi;
+    private final StaticData staticData;
     private final AgentDao agentDao;
     private final SettingsDao settingsDao;
     private final List<Runnable> importListeners = new CopyOnWriteArrayList<>();
     private final AtomicBoolean missingImportTried = new AtomicBoolean();
 
-    public AgentImportService(FuzzworkApi fuzzworkApi, AgentDao agentDao, SettingsDao settingsDao) {
-        this.fuzzworkApi = fuzzworkApi;
+    public AgentImportService(StaticData staticData, AgentDao agentDao, SettingsDao settingsDao) {
+        this.staticData = staticData;
         this.agentDao = agentDao;
         this.settingsDao = settingsDao;
     }
@@ -55,7 +60,7 @@ public final class AgentImportService {
         if (!missingImportTried.compareAndSet(false, true)) {
             return;
         }
-        Thread thread = new Thread(() -> {
+        Threads.start("agent-import", () -> {
             try {
                 if (agentDao.isEmpty()) {
                     importAgents();
@@ -63,34 +68,29 @@ public final class AgentImportService {
             } catch (RuntimeException e) {
                 LOG.log(Level.WARNING, "Couldn't import the agent list", e);
             }
-        }, "agent-import");
-        thread.setDaemon(true);
-        thread.start();
+        });
     }
 
-    public int importAgents() {
-        List<RawAgent> rawAgents = parseAgents(fuzzworkApi.fetchStaticDataCsv("agtAgents.csv"));
-        Map<Integer, String> agentTypes = parseIdNameMap(
-                fuzzworkApi.fetchStaticDataCsv("agtAgentTypes.csv"), "agentTypeID", "agentType");
-        Map<Integer, String> divisions = parseIdNameMap(
-                fuzzworkApi.fetchStaticDataCsv("crpNPCDivisions.csv"), "divisionID", "divisionName");
-        Map<Integer, RawCorporation> corporations = parseCorporations(
-                fuzzworkApi.fetchStaticDataCsv("crpNPCCorporations.csv"));
-        Map<Integer, String> factions = parseIdNameMap(
-                fuzzworkApi.fetchStaticDataCsv("chrFactions.csv"), "factionID", "factionName");
-        Map<Long, RawStation> stations = parseStations(fuzzworkApi.fetchStaticDataCsv("staStations.csv"));
-        Map<Integer, RawSolarSystem> solarSystems = parseSolarSystems(
-                fuzzworkApi.fetchStaticDataCsv("mapSolarSystems.csv"));
-        Map<Integer, String> constellations = parseIdNameMap(
-                fuzzworkApi.fetchStaticDataCsv("mapConstellations.csv"), "constellationID", "constellationName");
-        Map<Integer, String> regions = parseIdNameMap(
-                fuzzworkApi.fetchStaticDataCsv("mapRegions.csv"), "regionID", "regionName");
+    public synchronized int importAgents() {
+        Map<String, String> files = staticData.files(AGENTS, AGENT_TYPES, DIVISIONS, NAMES,
+                StaticData.CORPORATIONS, StaticData.FACTIONS, StaticData.STATIONS, StaticData.SYSTEMS,
+                StaticData.CONSTELLATIONS, StaticData.REGIONS);
+        List<RawAgent> rawAgents = parseAgents(files.get(AGENTS));
+        Map<Integer, String> agentTypes = parseIdNameMap(files.get(AGENT_TYPES), "agentTypeID", "agentType");
+        Map<Integer, String> divisions = parseIdNameMap(files.get(DIVISIONS), "divisionID", "divisionName");
+        Map<Integer, RawCorporation> corporations = parseCorporations(files.get(StaticData.CORPORATIONS));
+        Map<Integer, String> factions = parseIdNameMap(files.get(StaticData.FACTIONS), "factionID", "factionName");
+        Map<Long, RawStation> stations = parseStations(files.get(StaticData.STATIONS));
+        Map<Integer, RawSolarSystem> solarSystems = parseSolarSystems(files.get(StaticData.SYSTEMS));
+        Map<Integer, String> constellations = parseIdNameMap(files.get(StaticData.CONSTELLATIONS),
+                "constellationID", "constellationName");
+        Map<Integer, String> regions = parseIdNameMap(files.get(StaticData.REGIONS), "regionID", "regionName");
 
         Set<Long> agentIds = new HashSet<>();
         for (RawAgent agent : rawAgents) {
             agentIds.add(agent.agentId());
         }
-        Map<Long, String> agentNames = parseAgentNames(fuzzworkApi.fetchStaticDataCsv("invUniqueNames.csv"), agentIds);
+        Map<Long, String> agentNames = parseAgentNames(files.get(NAMES), agentIds);
 
         List<AgentRow> rows = buildAgentRows(rawAgents, agentTypes, divisions, corporations, factions, stations,
                 solarSystems, constellations, regions, agentNames);

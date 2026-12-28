@@ -1,8 +1,13 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.service.AbyssRunService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.TileList;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -12,33 +17,40 @@ import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import java.awt.Dimension;
 import java.awt.Window;
+import java.util.List;
+import java.util.Map;
 
 final class AbyssIgnoredItemsDialog extends JDialog {
 
     private record Item(int typeId, String name) {
     }
 
-    private final AppContext appContext;
+    private static final String TITLE = "Items Ignored as Loot";
+
+    private final AbyssRunService runs;
+    private final Runnable onChanged;
     private final DefaultListModel<Item> model = new DefaultListModel<>();
     private final JList<Item> list;
     private final JButton stopButton = new JButton("Stop Ignoring", Icons.REMOVE);
-    private boolean changed;
 
-    private AbyssIgnoredItemsDialog(Window owner, AppContext appContext) {
-        super(owner, "Items Ignored as Loot", ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
-        list = TileList.of(model, item -> new TileList.Look(appContext.itemIconService.liveImage(
+    private AbyssIgnoredItemsDialog(Window owner, AbyssRunService abyssRunService, ItemIconService itemIconService,
+                                    Map<Integer, String> items, Runnable onChanged) {
+        super(owner, TITLE, ModalityType.APPLICATION_MODAL);
+        this.runs = abyssRunService;
+        this.onChanged = onChanged;
+        list = TileList.of(model, item -> new TileList.Look(itemIconService.liveImage(
                 EveImage.item(item.typeId()), ItemIconService.RENDER_SIZE), item.name()));
+        items.forEach((typeId, name) -> model.addElement(new Item(typeId, name)));
         buildUi();
-        reload();
         pack();
         setLocationRelativeTo(owner);
     }
 
-    static boolean showDialog(Window owner, AppContext appContext) {
-        AbyssIgnoredItemsDialog dialog = new AbyssIgnoredItemsDialog(owner, appContext);
-        dialog.setVisible(true);
-        return dialog.changed;
+    static void open(Window owner, AbyssRunService abyssRunService, ItemIconService itemIconService,
+                     Runnable onChanged) {
+        BackgroundLoader.loadToOpen(owner, TITLE, abyssRunService::ignoredItems,
+                items -> new AbyssIgnoredItemsDialog(owner, abyssRunService, itemIconService, items, onChanged)
+                        .setVisible(true), "the items ignored as loot");
     }
 
     private void buildUi() {
@@ -56,16 +68,12 @@ final class AbyssIgnoredItemsDialog extends JDialog {
         Dialogs.fill(this, scroll, Dialogs.closing(this, stopButton, Dialogs.close(this)));
     }
 
-    private void reload() {
-        model.clear();
-        appContext.abyssalRunDao.listIgnoredItems().forEach((typeId, name) -> model.addElement(new Item(typeId, name)));
-    }
-
     private void stopIgnoring() {
-        for (Item item : list.getSelectedValuesList()) {
-            appContext.abyssalRunDao.unignoreItem(item.typeId());
-            changed = true;
-        }
-        reload();
+        List<Item> chosen = list.getSelectedValuesList();
+        BackgroundSaver.save(this, TITLE, "stop ignoring the items",
+                () -> runs.stopIgnoring(chosen.stream().map(Item::typeId).toList()), () -> {
+                    chosen.forEach(model::removeElement);
+                    onChanged.run();
+                });
     }
 }

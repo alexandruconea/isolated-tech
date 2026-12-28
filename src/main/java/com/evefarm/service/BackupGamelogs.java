@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -109,7 +110,7 @@ final class BackupGamelogs {
         Files.createDirectories(directory);
         Path partial = directory.resolve("." + name + "." + UUID.randomUUID() + ".partial");
         try {
-            Files.write(partial, gunzip(content));
+            gunzip(content, partial, size);
             Files.setLastModifiedTime(partial, FileTime.fromMillis(modifiedAt));
             BackupRestoreService.moveReplacing(partial, target);
         } finally {
@@ -136,9 +137,18 @@ final class BackupGamelogs {
         return out.toByteArray();
     }
 
-    private static byte[] gunzip(byte[] content) throws IOException {
-        try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(content))) {
-            return in.readAllBytes();
+    private static void gunzip(byte[] content, Path target, long size) throws IOException {
+        try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(content));
+             OutputStream out = Files.newOutputStream(target)) {
+            byte[] buffer = new byte[64 * 1024];
+            long written = 0;
+            for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+                written += read;
+                if (written > size) {
+                    throw new IOException("A Gamelog in the backup is larger than the backup says");
+                }
+                out.write(buffer, 0, read);
+            }
         }
     }
 }

@@ -6,7 +6,7 @@
 
   <groupId>com.evefarm</groupId>
   <artifactId>evefarm</artifactId>
-  <version>1.3.0</version>
+  <version>1.4.0</version>
   <packaging>jar</packaging>
 
   <name>Isolated Tech</name>
@@ -18,6 +18,7 @@
     <mainClass>com.evefarm.Main</mainClass>
     <jacoco.version>0.8.15</jacoco.version>
     <mockito.version>5.24.0</mockito.version>
+    <argLine></argLine>
   </properties>
 
   <dependencies>
@@ -135,6 +136,12 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.6.0</version>
+        <configuration>
+          <argLine>@{argLine} --enable-native-access=ALL-UNNAMED -XX:+EnableDynamicAgentLoading</argLine>
+          <systemPropertyVariables>
+            <user.home>${project.build.directory}</user.home>
+          </systemPropertyVariables>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.jacoco</groupId>
@@ -161,7 +168,7 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.30</minimum>
+                      <minimum>0.65</minimum>
                     </limit>
                   </limits>
                 </rule>
@@ -213,6 +220,8 @@
                     <exclude>META-INF/*.SF</exclude>
                     <exclude>META-INF/*.DSA</exclude>
                     <exclude>META-INF/*.RSA</exclude>
+                    <exclude>%regex[org.sqlite.native.(?!(Windows|Linux).x86_64.).*]</exclude>
+                    <exclude>%regex[com.sun.jna.(?!(win32|linux)-x86-64.).*jnidispatch.*]</exclude>
                   </excludes>
                 </filter>
               </filters>

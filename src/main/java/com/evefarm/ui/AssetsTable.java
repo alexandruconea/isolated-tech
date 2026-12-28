@@ -3,6 +3,10 @@ package com.evefarm.ui;
 import com.evefarm.model.AssetRow;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.CardTable;
 import com.evefarm.util.Text;
 
 import javax.swing.CellRendererPane;
@@ -13,8 +17,6 @@ import javax.swing.JPopupMenu;
 import javax.swing.table.TableCellRenderer;
 import java.awt.Component;
 import java.awt.Graphics;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -66,8 +68,7 @@ final class AssetsTable extends CardTable {
         int row = rowAtPoint(e.getPoint());
         if (e.isPopupTrigger() && isHead(row)) {
             JMenuItem copy = new JMenuItem("Copy Location");
-            copy.addActionListener(a -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(place(row).name()), null));
+            copy.addActionListener(a -> ClipboardText.copy(this, place(row).name()));
             JPopupMenu menu = new JPopupMenu();
             menu.add(copy);
             menu.show(this, e.getX(), e.getY());
@@ -79,7 +80,7 @@ final class AssetsTable extends CardTable {
     }
 
     @Override
-    int indent(boolean head, int column) {
+    protected int indent(boolean head, int column) {
         return !head && column == 0 ? INDENT : 0;
     }
 
@@ -103,7 +104,7 @@ final class AssetsTable extends CardTable {
     }
 
     @Override
-    void paintHead(Graphics graphics, int row) {
+    protected void paintHead(Graphics graphics, int row) {
         write(row);
         for (Sum shown : sums(row)) {
             sum.setText(shown.text());
@@ -124,7 +125,7 @@ final class AssetsTable extends CardTable {
         title.setIcon(station.place().typeId() == null ? NO_PICTURE
                 : icons.liveImage(EveImage.item(station.place().typeId()), ItemIconService.RENDER_SIZE));
         int items = station.assets().size();
-        detail.setText(items == 1 ? "1 item" : Text.count(items) + " items");
+        detail.setText(Text.count(items, "item"));
     }
 
     private void stamp(Graphics graphics, JLabel label, int x, int row, int width) {

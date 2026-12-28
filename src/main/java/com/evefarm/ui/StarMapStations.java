@@ -5,6 +5,13 @@ import com.evefarm.model.StarMap;
 import com.evefarm.model.StationService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.util.Text;
 
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
@@ -16,8 +23,6 @@ import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -192,7 +197,7 @@ final class StarMapStations extends JPanel {
     }
 
     private static String count(int agents) {
-        return agents == 1 ? "1 agent" : agents + " agents";
+        return Text.count(agents, "agent");
     }
 
     private static JLabel service(StationService service) {
@@ -247,9 +252,8 @@ final class StarMapStations extends JPanel {
         return new TileLine(icons.liveImage(image, ItemIconService.RENDER_SIZE), name, detail);
     }
 
-    private static JMenuItem copy(String name) {
-        return item("Copy Name", () -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(name), null));
+    private JMenuItem copy(String name) {
+        return item("Copy Name", () -> ClipboardText.copy(this, name));
     }
 
     private static JMenuItem item(String text, Runnable action) {

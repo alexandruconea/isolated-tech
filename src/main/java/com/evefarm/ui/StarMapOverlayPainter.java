@@ -9,6 +9,8 @@ import com.evefarm.ui.StarMapOverlaySettings.Dial;
 import com.evefarm.ui.StarMapOverlaySettings.Part;
 import com.evefarm.ui.StarMapOverlaySettings.Piece;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
 
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
@@ -67,6 +69,7 @@ final class StarMapOverlayPainter {
     private static final float HALO = 3.2f;
     private static final float TITLE_GROWTH = 1.5f;
     private static final double SMALLER = 0.96;
+    private static final Color NO_COLOR = new Color(0, true);
     private static final Color SHADE = new Color(4, 8, 12);
     private static final Color LINK = new Color(0xC4DFE6);
     private static final Color NOTHING_THERE = new Color(0x8A9BA3);
@@ -90,6 +93,7 @@ final class StarMapOverlayPainter {
     private final double scale;
     private final double dot;
     private final boolean soft;
+    private final StarMapOverlayTexts texts;
     private double centerX;
     private double centerY;
     private double linesTop;
@@ -100,6 +104,12 @@ final class StarMapOverlayPainter {
 
     StarMapOverlayPainter(StarMapOverlayScene scene, StarMapOverlaySettings settings, Size size, int width,
                           int height, Font font) {
+        this(scene, settings, size, width, height, font, new StarMapOverlayTexts());
+    }
+
+    StarMapOverlayPainter(StarMapOverlayScene scene, StarMapOverlaySettings settings, Size size, int width,
+                          int height, Font font, StarMapOverlayTexts texts) {
+        this.texts = texts;
         this.scene = scene;
         this.settings = settings;
         this.size = size;
@@ -175,8 +185,7 @@ final class StarMapOverlayPainter {
     private Rectangle2D roomOf(int system) {
         double radius = radius(system);
         boolean crewed = system != scene.here() && scene.crew().others().containsKey(system);
-        double above = Math.max(radius + (crewed ? OTHER_GAP + OTHER : 0),
-                scene.lost().containsKey(system) ? GLOW : 0);
+        double above = Math.max(radius + (crewed ? OTHER_GAP + OTHER : 0), isAlarming(system) ? GLOW : 0);
         double name = isNamed(system) ? font.getSize2D() : 0;
         double beside = Math.max(radius, NAME_REACH * name);
         return new Rectangle2D.Double(x(system) - beside, y(system) - above, 2 * beside,
@@ -233,13 +242,21 @@ final class StarMapOverlayPainter {
     }
 
     void paint(BufferedImage image, double pixels) {
+        Color shade = UiColors.withAlpha(SHADE, 255 * settings.get(size, Dial.DARKNESS) / 100);
+        Shape box = Shapes.box(0.5, 0.5, width - 1.0, height - 1.0, CORNER);
         Graphics2D g = image.createGraphics();
+        g.setComposite(AlphaComposite.Src);
+        g.setColor(soft ? shade : NO_COLOR);
+        g.fillRect(0, 0, image.getWidth(), image.getHeight());
+        g.setComposite(AlphaComposite.SrcOver);
         g.scale(pixels, pixels);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        Rectangle2D whole = new Rectangle2D.Double(0, 0, width, height);
-        Shape box = Shapes.box(0.5, 0.5, width - 1.0, height - 1.0, CORNER);
+        if (!soft) {
+            g.setColor(shade);
+            g.fill(box);
+        }
         if (map != null) {
             Shape everything = g.getClip();
             g.clip(box);
@@ -247,16 +264,12 @@ final class StarMapOverlayPainter {
             g.setClip(everything);
             if (!scene.lines().isEmpty()) {
                 Rectangle2D lines = linesArea();
-                fade(image, pixels, around(lines, FEATHER),
+                fade(image, pixels, around(lines, FEATHER), shade,
                         (x, y) -> Math.clamp(away(lines, x, y) / FEATHER, UNDER_LINES, 1));
             }
         }
-        g.setComposite(AlphaComposite.DstOver);
-        g.setColor(UiColors.withAlpha(SHADE, 255 * settings.get(size, Dial.DARKNESS) / 100));
-        g.fill(soft ? whole : box);
-        g.setComposite(AlphaComposite.SrcOver);
         if (soft) {
-            fade(image, pixels, whole, this::strength);
+            fade(image, pixels, new Rectangle2D.Double(0, 0, width, height), NO_COLOR, this::strength);
         }
         if (scene.message() == null) {
             paintLines(g);
@@ -271,24 +284,32 @@ final class StarMapOverlayPainter {
         g.dispose();
     }
 
-    private static void fade(BufferedImage image, double pixels, Rectangle2D area, DoubleBinaryOperator strength) {
+    private static void fade(BufferedImage image, double pixels, Rectangle2D area, Color into,
+                             DoubleBinaryOperator strength) {
         int[] colors = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        int rest = premultiplied(into);
         Rectangle part = new Rectangle2D.Double(area.getX() * pixels, area.getY() * pixels, area.getWidth() * pixels,
                 area.getHeight() * pixels).getBounds().intersection(image.getRaster().getBounds());
         IntStream.range(part.y, part.y + part.height).parallel().forEach(row -> {
             int start = row * image.getWidth() + part.x;
             for (int i = start; i < start + part.width; i++) {
-                int color = colors[i];
-                if (color != 0) {
+                if (colors[i] != 0) {
                     int share = (int) Math.round(256 * strength.applyAsDouble((part.x + i - start + 0.5) / pixels,
                             (row + 0.5) / pixels));
                     if (share < 256) {
-                        colors[i] = ((color >>> 8 & 0xFF00FF) * share & 0xFF00FF00)
-                                | ((color & 0xFF00FF) * share >>> 8 & 0xFF00FF);
+                        colors[i] = times(colors[i], share) + times(rest, 256 - share);
                     }
                 }
             }
         });
+    }
+
+    private static int premultiplied(Color color) {
+        return color.getAlpha() << 24 | times(color.getRGB() & 0xFFFFFF, color.getAlpha() * 256 / 255);
+    }
+
+    private static int times(int color, int share) {
+        return (color >>> 8 & 0xFF00FF) * share & 0xFF00FF00 | (color & 0xFF00FF) * share >>> 8 & 0xFF00FF;
     }
 
     private static Rectangle2D around(Rectangle2D area, double room) {
@@ -422,7 +443,7 @@ final class StarMapOverlayPainter {
         double x = x(system);
         double y = y(system);
         double radius = radius(system);
-        if (scene.lost().containsKey(system)) {
+        if (isAlarming(system)) {
             g.setPaint(new RadialGradientPaint((float) x, (float) y, (float) GLOW, new float[] {0.15f, 1},
                     new Color[] {UiColors.withAlpha(StarMapOverlayScene.DANGER, 175),
                             UiColors.withAlpha(StarMapOverlayScene.DANGER, 0)}));
@@ -432,6 +453,11 @@ final class StarMapOverlayPainter {
         g.fill(mark(system, radius + 1.8));
         g.setColor(scene.look().weight(system) == 0 ? NOTHING_THERE : scene.look().fill(system));
         g.fill(mark(system, radius));
+        if (scene.hostiles().contains(system)) {
+            g.setColor(StarMapOverlayScene.DANGER);
+            g.setStroke(new BasicStroke(2.5f));
+            g.draw(new Ellipse2D.Double(x - radius - 4, y - radius - 4, 2 * radius + 8, 2 * radius + 8));
+        }
         if (scene.avoided().contains(system)) {
             double arm = radius + 2;
             g.setColor(StarMapOverlayScene.DANGER);
@@ -473,6 +499,7 @@ final class StarMapOverlayPainter {
             }
         });
         Set<Integer> important = new HashSet<>(scene.way());
+        important.addAll(scene.hostiles());
         important.add(here);
         placeName(g, here, true);
         systems.stream().filter(system -> system != here && important.contains(system))
@@ -494,6 +521,10 @@ final class StarMapOverlayPainter {
         double above = y(system) - radius(system) - 2 - metrics.getAscent() * 0.6;
         taken.add(new Rectangle2D.Double(left, above, metrics.stringWidth(text), metrics.getAscent()));
         write(g, text, bold, StarMapOverlayScene.DANGER, left, above + metrics.getAscent());
+    }
+
+    private boolean isAlarming(int system) {
+        return scene.lost().containsKey(system) || scene.hostiles().contains(system);
     }
 
     private boolean isNamed(int system) {
@@ -627,14 +658,7 @@ final class StarMapOverlayPainter {
         return rows;
     }
 
-    private static void write(Graphics2D g, String text, Font font, Color color, double x, double y) {
-        float left = Math.round(x);
-        float base = Math.round(y);
-        g.setFont(font);
-        g.setStroke(new BasicStroke(HALO, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(UiColors.withAlpha(Color.BLACK, 185 * color.getAlpha() / 255));
-        g.draw(font.createGlyphVector(g.getFontRenderContext(), text).getOutline(left, base));
-        g.setColor(color);
-        g.drawString(text, left, base);
+    private void write(Graphics2D g, String text, Font font, Color color, double x, double y) {
+        texts.write(g, text, font, color, x, y);
     }
 }

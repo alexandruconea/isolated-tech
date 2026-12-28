@@ -1,6 +1,23 @@
 package com.evefarm.service;
 
+import com.evefarm.auth.AuthService;
+import com.evefarm.auth.OAuthConfig;
+import com.evefarm.db.Database;
+import com.evefarm.db.MigrationRunner;
+import com.evefarm.db.dao.CharacterDao;
+import com.evefarm.db.dao.LocationCacheDao;
+import com.evefarm.db.dao.MiningLedgerDao;
+import com.evefarm.db.dao.TypeCacheDao;
+import com.evefarm.esi.IndustryApi;
+import com.evefarm.esi.UniverseApi;
+import com.evefarm.esi.dto.MiningLedgerDto;
+import com.evefarm.esi.dto.UniverseCategoryDto;
+import com.evefarm.esi.dto.UniverseGroupDto;
+import com.evefarm.esi.dto.UniverseNameDto;
+import com.evefarm.esi.dto.UniverseTypeDto;
+import com.evefarm.model.MiningRow;
 import com.evefarm.model.Ore;
+import com.evefarm.model.OreFixture;
 import com.evefarm.model.RefinedMaterial;
 import com.evefarm.model.TypeInfo;
 import com.evefarm.service.MiningService.Period;
@@ -8,6 +25,7 @@ import com.evefarm.service.MiningService.Valuation;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,7 +33,14 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class MiningServiceTest {
 
@@ -23,12 +48,16 @@ class MiningServiceTest {
     private static final int COMPRESSED_VELDSPAR = 28432;
     private static final int TRITANIUM = 34;
     private static final int PYERITE = 35;
-    private static final Ore ORE = new Ore(VELDSPAR, 100, COMPRESSED_VELDSPAR, Map.of(TRITANIUM, 400L, PYERITE, 10L));
+    private static final long JITA = 30_000_142L;
+    private static final Ore ORE = OreFixture.ore(VELDSPAR, "Veldspar", 462, "Veldspar", 0.1, 100,
+            COMPRESSED_VELDSPAR, null, Map.of(TRITANIUM, 400L, PYERITE, 10L));
     private static final Map<Integer, Double> PRICES = Map.of(
             VELDSPAR, 9.99,
             COMPRESSED_VELDSPAR, 11.29,
             TRITANIUM, 4.0,
             PYERITE, 10.0);
+
+    private final IndustryApi mining = mock(IndustryApi.class);
 
     @Test
     void eachValuationPricesAUnitOfOreItsOwnWay() {
@@ -41,7 +70,7 @@ class MiningServiceTest {
 
     @Test
     void theOrePriceIsUsedWhenTheOtherValuesAreUnknown() {
-        Ore bare = new Ore(VELDSPAR, 100, null, Map.of());
+        Ore bare = OreFixture.ore(VELDSPAR, "Veldspar", 462, "Veldspar", 0.1, 100, null, null, Map.of());
         assertEquals(9.99, MiningService.unitValue(Valuation.COMPRESSED, VELDSPAR, bare, PRICES, 0.9));
         assertEquals(9.99, MiningService.unitValue(Valuation.REFINED, VELDSPAR, bare, PRICES, 0.9));
         assertEquals(9.99, MiningService.unitValue(Valuation.REFINED, VELDSPAR, null, PRICES, 0.9));
@@ -110,5 +139,67 @@ class MiningServiceTest {
         assertEquals("2026-09-01", Period.MONTH.fromDate(today));
         assertEquals("2026-09-01", Period.THIS_MONTH.fromDate(today));
         assertNull(Period.ALL.fromDate(today));
+    }
+
+    @Test
+    void whatACharacterMinedIsSavedWithItsNamesAndShownWithEachValue() {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        CharacterDao characters = new CharacterDao(database);
+        characters.upsert(1, "Malpais Legate", List.of(OAuthConfig.MINING_SCOPE), null);
+        UniverseApi universe = mock(UniverseApi.class);
+        PriceService prices = mock(PriceService.class);
+        MiningService service = service(database, universe, prices);
+        String today = LocalDate.now(ZoneOffset.UTC).toString();
+        String longAgo = LocalDate.now(ZoneOffset.UTC).minusDays(60).toString();
+        when(mining.listMiningLedger(1, "token")).thenReturn(List.of(
+                new MiningLedgerDto(today, JITA, VELDSPAR, 1_000), new MiningLedgerDto(longAgo, JITA, VELDSPAR, 5)));
+        for (int typeId : List.of(VELDSPAR, COMPRESSED_VELDSPAR, TRITANIUM, PYERITE)) {
+            when(universe.getType(typeId)).thenReturn(new UniverseTypeDto(typeId, "Item " + typeId, 462, 0.1));
+        }
+        when(universe.getGroup(462)).thenReturn(new UniverseGroupDto(462, "Veldspar", 25));
+        when(universe.getCategory(25)).thenReturn(new UniverseCategoryDto(25, "Asteroid"));
+        when(universe.resolveNames(List.of(JITA))).thenReturn(List.of(new UniverseNameDto(JITA, "Jita", "system")));
+        when(prices.getUnitPrices()).thenReturn(PRICES);
+
+        service.refreshLedgerForCharacter(1);
+
+        verify(prices).ensureFreshPrices(Set.of(VELDSPAR, COMPRESSED_VELDSPAR, TRITANIUM, PYERITE));
+        assertEquals(List.of(new MiningRow(1, "Malpais Legate", today, "Jita", "Item 1230", "Ore", 1_000, 100, 9.99,
+                VELDSPAR, List.of())), service.getRows(Period.WEEK, Valuation.ORE, 0.9));
+        MiningRow compressed = service.getRows(Period.WEEK, Valuation.COMPRESSED, 0.9).getFirst();
+        assertEquals(COMPRESSED_VELDSPAR, compressed.iconTypeId());
+        assertEquals(11_290, compressed.value(), 1e-6);
+        MiningRow refined = service.getRows(Period.WEEK, Valuation.REFINED, 0.9).getFirst();
+        assertEquals(VELDSPAR, refined.iconTypeId());
+        assertEquals(List.of("Item 34", "Item 35"), refined.materials().stream().map(RefinedMaterial::name).toList());
+        assertEquals(List.of(1_000L, 5L), service.getRows(Period.ALL, Valuation.ORE, 0.9).stream()
+                .map(MiningRow::quantity).toList());
+    }
+
+    @Test
+    void aLoginWithoutTheMiningLedgerAsksToBeAddedAgain() {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        new CharacterDao(database).upsert(1, "Malpais Legate", List.of(), null);
+        MiningService service = service(database, mock(UniverseApi.class), mock(PriceService.class));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> service.refreshLedgerForCharacter(1));
+
+        assertEquals("Add Malpais Legate again (File > Characters... > Add Character...) so Isolated Tech may read its "
+                + "mining ledger.", error.getMessage());
+        verify(mining, never()).listMiningLedger(anyLong(), any());
+    }
+
+    private MiningService service(Database database, UniverseApi universe, PriceService prices) {
+        AuthService logins = mock(AuthService.class);
+        when(logins.getValidAccessToken(1)).thenReturn("token");
+        OreCatalogService ores = mock(OreCatalogService.class);
+        when(ores.ores()).thenReturn(Map.of(VELDSPAR, ORE));
+        return new MiningService(logins, new CharacterDao(database), mining,
+                new TypeNameCacheService(universe, new TypeCacheDao(database)),
+                new LocationNameCacheService(universe, new LocationCacheDao(database)), new MiningLedgerDao(database),
+                ores, prices);
     }
 }

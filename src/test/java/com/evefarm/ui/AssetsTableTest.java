@@ -4,6 +4,9 @@ import com.evefarm.model.AssetRow;
 import com.evefarm.model.AssetRow.Place;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.column.CardTable;
+import com.evefarm.ui.column.TableStyler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

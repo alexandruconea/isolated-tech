@@ -1,10 +1,16 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.service.LpPurchaseService;
 import com.evefarm.service.LpPurchaseService.Holding;
 import com.evefarm.service.LpPurchaseService.Lot;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.Isk;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.IskFormatter;
 import com.formdev.flatlaf.FlatLaf;
 
@@ -33,7 +39,8 @@ public final class LpPurchasesPanel extends TabPanel {
     private record Loaded(List<Lot> lots, int pendingPayments) {
     }
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final LpPurchaseService lpPurchaseService;
     private final LpHoldingsTableModel holdingsModel = new LpHoldingsTableModel();
     private final JTable holdingsTable = new JTable(holdingsModel);
     private final LpLotsTableModel lotsModel = new LpLotsTableModel();
@@ -47,13 +54,14 @@ public final class LpPurchasesPanel extends TabPanel {
     private final AtomicInteger generation = new AtomicInteger();
     private List<Lot> lots = List.of();
 
-    public LpPurchasesPanel(AppContext appContext) {
-        this.appContext = appContext;
+    public LpPurchasesPanel(TableServices tableServices, LpPurchaseService lpPurchaseService) {
+        this.tableServices = tableServices;
+        this.lpPurchaseService = lpPurchaseService;
         buildUi();
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 
@@ -67,7 +75,7 @@ public final class LpPurchasesPanel extends TabPanel {
         reviewButton.setToolTipText("Your LP Store payments from the wallet journal that are not recorded yet. "
                 + "Isolated Tech suggests the offer each one bought");
         reviewButton.addActionListener(e -> new LpPaymentsDialog(SwingUtilities.getWindowAncestor(this),
-                appContext, this::reload).setVisible(true));
+                tableServices, lpPurchaseService, this::reload).setVisible(true));
         editButton.setToolTipText("Change the selected purchase: times bought, date, costs, target, units used "
                 + "and notes");
         editButton.addActionListener(e -> edit());
@@ -81,8 +89,8 @@ public final class LpPurchasesPanel extends TabPanel {
         add(toolbar, BorderLayout.NORTH);
 
         holdingsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        SortableTables.withColumnChooser(holdingsTable, holdingsModel, "lpHoldings", appContext.tableColumnStateDao);
-        EveEntityCells.install(holdingsTable, appContext.itemIconService);
+        SortableTables.withColumnChooser(holdingsTable, holdingsModel, "lpHoldings", tableServices.columns());
+        EveEntityCells.install(holdingsTable, tableServices.icons());
         holdingsTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 showLots();
@@ -91,8 +99,8 @@ public final class LpPurchasesPanel extends TabPanel {
         installSellNowColors();
 
         lotsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        SortableTables.withColumnChooser(lotsTable, lotsModel, "lpLots", appContext.tableColumnStateDao);
-        EveEntityCells.install(lotsTable, appContext.itemIconService);
+        SortableTables.withColumnChooser(lotsTable, lotsModel, "lpLots", tableServices.columns());
+        EveEntityCells.install(lotsTable, tableServices.icons());
         lotsTable.getSelectionModel().addListSelectionListener(e -> updateButtons());
 
         JPanel lotsPanel = new JPanel(new BorderLayout(0, 4));
@@ -144,8 +152,8 @@ public final class LpPurchasesPanel extends TabPanel {
     private void reload() {
         summaryLabel.setText("Loading...");
         BackgroundLoader.load(generation, () -> {
-            int pendingPayments = appContext.lpPurchaseService.pendingPaymentCount();
-            return new Loaded(appContext.lpPurchaseService.lots(), pendingPayments);
+            int pendingPayments = lpPurchaseService.pendingPaymentCount();
+            return new Loaded(lpPurchaseService.lots(), pendingPayments);
         }, loaded -> {
             lots = loaded.lots();
             reviewButton.setText(reviewText(loaded.pendingPayments()));
@@ -223,10 +231,9 @@ public final class LpPurchasesPanel extends TabPanel {
         if (lot == null) {
             return;
         }
-        new LpPurchaseDialog(SwingUtilities.getWindowAncestor(this), "Edit Purchase", lot.purchase(), purchase -> {
-            appContext.lpPurchaseService.update(purchase);
-            reload();
-        }).setVisible(true);
+        new LpPurchaseDialog(SwingUtilities.getWindowAncestor(this), "Edit Purchase", lot.purchase(),
+                purchase -> save("change the purchase", () -> lpPurchaseService.update(purchase)))
+                .setVisible(true);
     }
 
     private void delete() {
@@ -237,8 +244,11 @@ public final class LpPurchasesPanel extends TabPanel {
         int choice = JOptionPane.showConfirmDialog(this, "Remove the purchase of " + lot.purchase().offers()
                         + " x " + lot.purchase().typeName() + "?", "Delete Purchase", JOptionPane.OK_CANCEL_OPTION);
         if (choice == JOptionPane.OK_OPTION) {
-            appContext.lpPurchaseService.delete(lot.purchase().purchaseId());
-            reload();
+            save("delete the purchase", () -> lpPurchaseService.delete(lot.purchase().purchaseId()));
         }
+    }
+
+    private void save(String what, Runnable work) {
+        BackgroundSaver.save(this, "LP Store Purchases", what, work, this::reload);
     }
 }

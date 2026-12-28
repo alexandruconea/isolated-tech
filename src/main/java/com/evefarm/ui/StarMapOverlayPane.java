@@ -10,6 +10,9 @@ import com.evefarm.ui.StarMapOverlaySettings.Piece;
 import com.evefarm.ui.StarMapOverlaySettings.Place;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
 import com.evefarm.ui.StarMapOverlaySettings.When;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.util.Text;
 
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -148,8 +151,8 @@ final class StarMapOverlayPane extends ScrolledPanel {
 
         column.title("Danger");
         column.wide(check("Ships lost in the last hour, in red", Part.LOSSES));
-        column.wide(check("A warning when ships were lost on your way", Part.DANGER_AHEAD));
-        column.row("Starting from:", amount(Amount.DANGER, count -> count == 1 ? "1 ship" : count + " ships"));
+        column.wide(check("Warnings for ships lost on your way and for hostiles on intel", Part.DANGER_AHEAD));
+        column.row("Starting from:", amount(Amount.DANGER, count -> Text.count(count, "ship")));
 
         column.title("Shortcuts");
         for (Action action : Action.values()) {

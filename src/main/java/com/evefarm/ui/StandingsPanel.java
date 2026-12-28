@@ -1,9 +1,10 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.StandingRow;
+import com.evefarm.service.AgentImportService;
 import com.evefarm.service.StandingService;
+import com.evefarm.service.TableServices;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.AbstractAction;
@@ -40,7 +41,10 @@ public final class StandingsPanel extends TabPanel {
     private static final int INDENT = 16;
     private static final String NO_AGENTS = "No standings with agents yet.";
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final SettingsDao settingsDao;
+    private final AgentImportService agentImportService;
+    private final StandingService standingService;
     private final StandingsTableModel factionModel = StandingsTableModel.factionsAndCorporations();
     private final StandingsTableModel agentModel = StandingsTableModel.agents();
     private final JTable factionTable = new JTable();
@@ -60,20 +64,24 @@ public final class StandingsPanel extends TabPanel {
     private DataTablePanelSupport<StandingRow> factionSupport;
     private DataTablePanelSupport<StandingRow> agentSupport;
 
-    public StandingsPanel(AppContext appContext, LongConsumer showAgentOnMap) {
-        this.appContext = appContext;
+    public StandingsPanel(TableServices tableServices, SettingsDao settingsDao, AgentImportService agentImportService,
+                          StandingService standingService, LongConsumer showAgentOnMap) {
+        this.tableServices = tableServices;
+        this.settingsDao = settingsDao;
+        this.agentImportService = agentImportService;
+        this.standingService = standingService;
         buildUi();
         postInit(showAgentOnMap);
     }
 
     private void postInit(LongConsumer showAgentOnMap) {
-        factionSupport = new DataTablePanelSupport<>(appContext, FACTIONS_KEY, factionModel, factionTable,
-                factionFilters, factionCount, "standings", this::loadFactionsAndCorporations);
+        factionSupport = new DataTablePanelSupport<>(tableServices, FACTIONS_KEY, factionModel, factionTable,
+                factionFilters, factionCount, "standing", this::loadFactionsAndCorporations);
         factionSupport.setOnRowsShown(this::revealPending);
         factionSupport.setEmptyText("No standings yet.\nRun Update > Standings to read them from EVE.\nA character "
                 + "added before Isolated Tech read standings has to be added again in File > Characters...");
-        agentSupport = new DataTablePanelSupport<>(appContext, AGENTS_KEY, agentModel, agentTable, agentFilters,
-                agentCount, "agents", this::loadAgents);
+        agentSupport = new DataTablePanelSupport<>(tableServices, AGENTS_KEY, agentModel, agentTable, agentFilters,
+                agentCount, "agent", this::loadAgents);
         agentSupport.setOnRowsShown(this::revealPendingAgent);
         agentSupport.setEmptyText(NO_AGENTS);
         factionSupport.init();
@@ -88,8 +96,8 @@ public final class StandingsPanel extends TabPanel {
             }
         });
         installShowAllAgents();
-        DividerMemory.install(split, appContext.settingsDao, SettingsDao.STANDINGS_DIVIDER, DEFAULT_DIVIDER);
-        appContext.agentImportService.addImportListener(() -> SwingUtilities.invokeLater(() -> {
+        DividerMemory.install(split, settingsDao, SettingsDao.STANDINGS_DIVIDER, DEFAULT_DIVIDER);
+        agentImportService.addImportListener(() -> SwingUtilities.invokeLater(() -> {
             if (isShowing()) {
                 onShown();
             }
@@ -97,13 +105,13 @@ public final class StandingsPanel extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 
     @Override
     public void onShown() {
-        appContext.agentImportService.importInBackgroundIfMissing();
+        agentImportService.importInBackgroundIfMissing();
         factionTable.getRowSorter().setSortKeys(null);
         factionSupport.reload();
         agentSupport.reload();
@@ -115,7 +123,7 @@ public final class StandingsPanel extends TabPanel {
     }
 
     private List<StandingRow> loadFactionsAndCorporations() {
-        List<StandingRow> rows = appContext.standingService.getRows();
+        List<StandingRow> rows = standingService.getRows();
         allRows = rows;
         indented = StandingService.corporationsUnderTheirFaction(rows);
         return StandingService.factionsAndCorporations(rows);
@@ -163,7 +171,7 @@ public final class StandingsPanel extends TabPanel {
     }
 
     private List<StandingRow> loadAgents() {
-        return StandingService.agents(appContext.standingService.getRows(), selected);
+        return StandingService.agents(standingService.getRows(), selected);
     }
 
     private void selectionChanged() {

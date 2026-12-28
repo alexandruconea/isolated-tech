@@ -3,10 +3,9 @@ package com.evefarm.db.dao;
 import com.evefarm.db.Database;
 import com.evefarm.model.SkillPointFilter;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Map;
 
 public final class SkillPointFilterDao {
 
@@ -17,24 +16,22 @@ public final class SkillPointFilterDao {
     }
 
     public SkillPointFilter find(long characterId) {
-        String sql = "SELECT enabled, minimum_sp FROM tracker_skill_point_filter WHERE character_id = ?";
-        Connection connection = database.connection();
-        synchronized (database) {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return new SkillPointFilter(true, 0);
-                    }
-                    return new SkillPointFilter(rs.getInt("enabled") != 0, rs.getLong("minimum_sp"));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read skill point filter for character " + characterId, e);
-            }
-        }
+        return Queries.first(database,
+                "SELECT enabled, minimum_sp FROM tracker_skill_point_filter WHERE character_id = ?",
+                "the skill point filter of character " + characterId, ps -> ps.setLong(1, characterId),
+                SkillPointFilterDao::filter).orElse(SkillPointFilter.AT_FIRST);
     }
 
-    public void upsert(long characterId, boolean enabled, long minimumSp) {
+    public Map<Long, SkillPointFilter> byCharacter() {
+        return Queries.map(database, "SELECT character_id, enabled, minimum_sp FROM tracker_skill_point_filter",
+                "the skill point filters", rs -> rs.getLong("character_id"), SkillPointFilterDao::filter);
+    }
+
+    private static SkillPointFilter filter(ResultSet rs) throws SQLException {
+        return new SkillPointFilter(rs.getInt("enabled") != 0, rs.getLong("minimum_sp"));
+    }
+
+    public void save(Map<Long, SkillPointFilter> byCharacter) {
         String sql = """
                 INSERT INTO tracker_skill_point_filter(character_id, enabled, minimum_sp)
                 VALUES (?, ?, ?)
@@ -42,16 +39,11 @@ public final class SkillPointFilterDao {
                   enabled = excluded.enabled,
                   minimum_sp = excluded.minimum_sp
                 """;
-        Connection connection = database.connection();
-        synchronized (database) {
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setInt(2, enabled ? 1 : 0);
-                ps.setLong(3, minimumSp);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to save skill point filter for character " + characterId, e);
-            }
-        }
+        database.transaction("Failed to save the skill point filters",
+                connection -> Queries.saveAll(connection, sql, byCharacter.entrySet(), (ps, filter) -> {
+                    ps.setLong(1, filter.getKey());
+                    ps.setInt(2, filter.getValue().enabled() ? 1 : 0);
+                    ps.setLong(3, filter.getValue().minimumSp());
+                }));
     }
 }

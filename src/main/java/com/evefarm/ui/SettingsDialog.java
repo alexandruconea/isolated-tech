@@ -3,6 +3,10 @@ package com.evefarm.ui;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.PriceMode;
 import com.evefarm.service.PriceService;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.FileChoice;
+import com.evefarm.ui.base.Inputs;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Browser;
 import com.evefarm.util.Platform;
@@ -12,7 +16,6 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -26,7 +29,6 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
-import java.io.File;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -59,6 +61,8 @@ public final class SettingsDialog extends JDialog {
     private final JCheckBox notifySkillsBox = new JCheckBox("Skill queues that end within 24 hours");
     private final JCheckBox notifyContractsBox = new JCheckBox("Your contracts: accepted, or expiring within 24 hours");
     private final JCheckBox notifyLpTargetBox = new JCheckBox("LP Store purchases back at their target price");
+    private final JCheckBox notifyPlanetaryBox = new JCheckBox(
+            "Planetary colonies that stop or fill up within 24 hours");
     private final JCheckBox soundsBox = new JCheckBox("Play a sound when the mouse moves over or clicks a button");
     private final JSlider volumeSlider = new JSlider(0, 100, UiSounds.DEFAULT_VOLUME);
 
@@ -120,7 +124,7 @@ public final class SettingsDialog extends JDialog {
         ComboSizing.fix(gameLogPanel, FIELD_WIDTH);
         gameLogPanel.add(gameLogDirectoryField, BorderLayout.CENTER);
         gameLogPanel.add(gameLogDirectoryBrowseButton, BorderLayout.EAST);
-        String gameLogTip = "Where EVE writes its Gamelogs, used by NPC Kills and the Abyss voice. "
+        String gameLogTip = "Where EVE writes its Gamelogs, used by NPC Kills, the Abyss voice and the alerts. "
                 + "Usually found by itself";
         gameLogDirectoryField.setToolTipText(gameLogTip);
         gameLogDirectoryBrowseButton.setToolTipText(gameLogTip);
@@ -156,8 +160,9 @@ public final class SettingsDialog extends JDialog {
         notificationsPanel.add(notifySkillsBox);
         notificationsPanel.add(notifyContractsBox);
         notificationsPanel.add(notifyLpTargetBox);
+        notificationsPanel.add(notifyPlanetaryBox);
         for (JCheckBox box : List.of(notifyJobsBox, notifyOrdersBox, notifySkillsBox, notifyContractsBox,
-                notifyLpTargetBox)) {
+                notifyLpTargetBox, notifyPlanetaryBox)) {
             box.setToolTipText("A desktop notification, checked every 15 minutes while Isolated Tech runs");
         }
         c.anchor = GridBagConstraints.NORTHWEST;
@@ -190,30 +195,13 @@ public final class SettingsDialog extends JDialog {
     }
 
     private void browseForGameLogDirectory() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("EVE Gamelogs folder");
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setFileHidingEnabled(false);
-        String current = gameLogDirectoryField.getText().trim();
-        if (!current.isEmpty()) {
-            chooser.setCurrentDirectory(new File(current));
-        }
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            gameLogDirectoryField.setText(chooser.getSelectedFile().getAbsolutePath());
-        }
+        FileChoice.folder(this, "EVE Gamelogs folder", gameLogDirectoryField.getText(), true)
+                .ifPresent(chosen -> gameLogDirectoryField.setText(chosen.toString()));
     }
 
     private void browseForBackupCopyDirectory() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Extra backup copy folder");
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        String current = backupCopyDirectoryField.getText().trim();
-        if (!current.isEmpty()) {
-            chooser.setCurrentDirectory(new File(current));
-        }
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            backupCopyDirectoryField.setText(chooser.getSelectedFile().getAbsolutePath());
-        }
+        FileChoice.folder(this, "Extra backup copy folder", backupCopyDirectoryField.getText(), false)
+                .ifPresent(chosen -> backupCopyDirectoryField.setText(chosen.toString()));
     }
 
     private void showJaniceApiKeyHelp() {
@@ -281,6 +269,7 @@ public final class SettingsDialog extends JDialog {
         notifySkillsBox.setSelected(isOn(SettingsDao.NOTIFY_SKILL_QUEUE));
         notifyContractsBox.setSelected(isOn(SettingsDao.NOTIFY_CONTRACTS));
         notifyLpTargetBox.setSelected(isOn(SettingsDao.NOTIFY_LP_TARGET));
+        notifyPlanetaryBox.setSelected(isOn(SettingsDao.NOTIFY_PLANETARY));
         soundsBox.setSelected("true".equals(settingsDao.getOrDefault(SettingsDao.UI_SOUNDS, "false")));
         volumeSlider.setValue(settingsDao.getInt(SettingsDao.UI_SOUND_VOLUME, UiSounds.DEFAULT_VOLUME));
         volumeSlider.setEnabled(soundsBox.isSelected());
@@ -357,6 +346,7 @@ public final class SettingsDialog extends JDialog {
         settingsDao.set(SettingsDao.NOTIFY_SKILL_QUEUE, String.valueOf(notifySkillsBox.isSelected()));
         settingsDao.set(SettingsDao.NOTIFY_CONTRACTS, String.valueOf(notifyContractsBox.isSelected()));
         settingsDao.set(SettingsDao.NOTIFY_LP_TARGET, String.valueOf(notifyLpTargetBox.isSelected()));
+        settingsDao.set(SettingsDao.NOTIFY_PLANETARY, String.valueOf(notifyPlanetaryBox.isSelected()));
         settingsDao.set(SettingsDao.UI_SOUNDS, String.valueOf(soundsBox.isSelected()));
         settingsDao.set(SettingsDao.UI_SOUND_VOLUME, String.valueOf(volumeSlider.getValue()));
         UiSounds.apply(soundsBox.isSelected(), volumeSlider.getValue());

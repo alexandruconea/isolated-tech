@@ -1,11 +1,15 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.ui.FlatButtonUI;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
+import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.plaf.ComponentUI;
 import java.awt.BasicStroke;
@@ -49,6 +53,7 @@ public final class NewEdenButtonUI extends FlatButtonUI {
             glow.light(button.getModel().isRollover() || button.getModel().isSelected());
         };
         button.addChangeListener(pointer);
+        pointer.stateChanged(new ChangeEvent(button));
     }
 
     @Override

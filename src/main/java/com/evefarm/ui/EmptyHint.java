@@ -1,11 +1,13 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Text;
 
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
@@ -24,12 +26,22 @@ final class EmptyHint extends JLabel {
         setForeground(UiColors.muted());
     }
 
+    static EmptyHint alone() {
+        return new EmptyHint();
+    }
+
     static EmptyHint in(JTable table) {
         return over(table, () -> table.getRowCount() == 0);
     }
 
     static EmptyHint in(JList<?> list) {
         return over(list, () -> list.getModel().getSize() == 0);
+    }
+
+    static EmptyHint in(JTextArea area, String text) {
+        EmptyHint hint = over(area, () -> area.getDocument().getLength() == 0);
+        hint.say(text);
+        return hint;
     }
 
     static EmptyHint in(JTable table, String text) {

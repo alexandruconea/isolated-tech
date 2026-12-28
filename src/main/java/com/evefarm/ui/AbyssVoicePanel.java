@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.AggroWatchService;
 
@@ -41,10 +41,7 @@ final class AbyssVoicePanel extends JPanel {
         aggroCheck.addActionListener(e -> aggroToggled());
         appContext.aggroWatchService.addListener(alert -> SwingUtilities.invokeLater(() -> showAggro(alert)));
 
-        int volume = Math.clamp(appContext.settingsDao.getInt(SettingsDao.VOICE_VOLUME, 100), 0, 100);
-        volumeSlider.setValue(volume);
-        volumeLabel.setText(volume + "%");
-        appContext.voiceService.setVolume(volume);
+        reload();
         volumeSlider.setToolTipText("How loud the aggro announcements are");
         volumeSample.setRepeats(false);
         volumeSlider.addChangeListener(e -> {
@@ -54,7 +51,17 @@ final class AbyssVoicePanel extends JPanel {
                 volumeSample.restart();
             }
         });
-        updateLogWatch();
+        updateAggroLabel();
+    }
+
+    void reload() {
+        int volume = Math.clamp(appContext.settingsDao.getInt(SettingsDao.VOICE_VOLUME, 100), 0, 100);
+        if (volume != volumeSlider.getValue()) {
+            volumeSlider.setValue(volume);
+            volumeSample.stop();
+        }
+        volumeLabel.setText(volume + "%");
+        appContext.voiceService.setVolume(volume);
     }
 
     private void buildRows() {
@@ -62,27 +69,22 @@ final class AbyssVoicePanel extends JPanel {
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(3, 0, 3, 16);
         aggroLabel.setPreferredSize(new Dimension(340, aggroLabel.getPreferredSize().height));
-        AbyssPanel.addStatusRow(this, c, 0, "Aggro voice", aggroCheck, aggroLabel);
+        AbyssTracking.addStatusRow(this, c, 0, "Aggro voice", aggroCheck, aggroLabel);
         volumeSlider.setPreferredSize(new Dimension(180, volumeSlider.getPreferredSize().height));
         volumeSlider.setMinimumSize(new Dimension(120, volumeSlider.getPreferredSize().height));
-        AbyssPanel.addStatusRow(this, c, 1, "Volume", volumeSlider, volumeLabel);
+        AbyssTracking.addStatusRow(this, c, 1, "Volume", volumeSlider, volumeLabel);
     }
 
     private void aggroToggled() {
         appContext.settingsDao.set(SettingsDao.ABYSS_AGGRO_VOICE, String.valueOf(aggroCheck.isSelected()));
-        updateLogWatch();
+        appContext.alertService.apply();
+        updateAggroLabel();
     }
 
-    private void updateLogWatch() {
-        boolean wanted = aggroCheck.isSelected();
-        boolean folderFound = appContext.killService.hasGameLogDirectory();
-        if (wanted && folderFound) {
-            appContext.aggroWatchService.start();
-        } else {
-            appContext.aggroWatchService.stop();
-        }
+    private void updateAggroLabel() {
         aggroLabel.setText(!aggroCheck.isSelected() ? "Off"
-                : !folderFound ? "EVE's Gamelogs folder wasn't found - set it in Options > Settings"
+                : !appContext.killService.hasGameLogDirectory()
+                ? "EVE's Gamelogs folder wasn't found - set it in Options > Settings"
                 : !appContext.voiceService.isAvailable() ? "No speech program found - install speech-dispatcher "
                 + "or espeak-ng"
                 : "Listening for NPCs shooting at your characters");
@@ -90,7 +92,6 @@ final class AbyssVoicePanel extends JPanel {
 
     private void showAggro(AggroWatchService.Alert alert) {
         if (aggroCheck.isSelected()) {
-            appContext.voiceService.say("Aggro on " + alert.characterName());
             aggroLabel.setText("Last: " + alert.characterName() + ", from " + alert.attacker() + " at "
                     + AGGRO_TIME.format(alert.at()));
         }

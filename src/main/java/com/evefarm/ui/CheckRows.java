@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Tile;
+
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JCheckBox;

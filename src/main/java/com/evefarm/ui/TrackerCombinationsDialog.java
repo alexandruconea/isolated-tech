@@ -3,6 +3,10 @@ package com.evefarm.ui;
 import com.evefarm.service.IncomeSources;
 import com.evefarm.service.TrackerCombination;
 import com.evefarm.service.TrackerCombinationService;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.TileList;
 
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -39,7 +43,7 @@ final class TrackerCombinationsDialog extends JDialog {
             Map.entry("Contract Collateral", "The collateral of open courier contracts"),
             Map.entry("Contracts", "The price and reward of the open contracts you issued"),
             Map.entry("Skill Points", "The skill points as counted by Skill Point Filters..."),
-            Map.entry("LP Value", "The LP with your favorite corporation, at your ISK/LP target"));
+            Map.entry("LP Value", "The LP with your favorite corporation, at its ISK/LP target"));
     private static final String EARNED_TIP = "What came in each day, added up from where the chart starts. ISK you "
             + "earned also ends up in Wallet Balance or Assets, so ticking both counts it twice";
 

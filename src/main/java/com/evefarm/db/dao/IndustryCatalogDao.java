@@ -1,6 +1,7 @@
 package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
+import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
@@ -17,7 +18,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -102,12 +102,7 @@ public final class IndustryCatalogDao {
                     product.setInt(2, entry.activityId());
                     product.setInt(3, output.typeId());
                     product.setLong(4, output.quantity());
-                    Double probability = entry.probabilities().get(output.typeId());
-                    if (probability == null) {
-                        product.setNull(5, Types.REAL);
-                    } else {
-                        product.setDouble(5, probability);
-                    }
+                    JdbcUtil.setNullable(product, 5, entry.probabilities().get(output.typeId()));
                     product.addBatch();
                 }
                 for (SkillRequirement requirement : entry.skills()) {
@@ -160,40 +155,19 @@ public final class IndustryCatalogDao {
     }
 
     public int countActivities() {
-        return count("sde_industry_activity");
+        return Queries.count(database, "SELECT COUNT(*) FROM sde_industry_activity", "the industry data");
     }
 
     public int countSolarSystems() {
-        return count("sde_solar_system");
-    }
-
-    private int count(String table) {
-        synchronized (database) {
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
-                return rs.next() ? rs.getInt(1) : 0;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to count the industry data", e);
-            }
-        }
+        return Queries.count(database, "SELECT COUNT(*) FROM sde_solar_system", "the solar systems");
     }
 
     public List<SolarSystem> solarSystems() {
-        synchronized (database) {
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery("""
-                         SELECT solar_system_id, name, security, region_name
-                         FROM sde_solar_system ORDER BY name COLLATE NOCASE
-                         """)) {
-                List<SolarSystem> systems = new ArrayList<>();
-                while (rs.next()) {
-                    systems.add(new SolarSystem(rs.getLong(1), rs.getString(2), rs.getDouble(3), rs.getString(4)));
-                }
-                return systems;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the solar systems", e);
-            }
-        }
+        return Queries.list(database, """
+                SELECT solar_system_id, name, security, region_name
+                FROM sde_solar_system ORDER BY name COLLATE NOCASE
+                """, "the solar systems",
+                rs -> new SolarSystem(rs.getLong(1), rs.getString(2), rs.getDouble(3), rs.getString(4)));
     }
 
     public List<BlueprintChoice> manufacturingChoices() {
@@ -208,94 +182,46 @@ public final class IndustryCatalogDao {
                                     AND m.material_id = p.product_id)
                 ORDER BY t.name COLLATE NOCASE
                 """;
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setInt(1, IndustryActivity.MANUFACTURING);
-                List<BlueprintChoice> choices = new ArrayList<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        choices.add(new BlueprintChoice(rs.getInt("blueprint_id"), rs.getString("name"),
-                                rs.getString("group_name"), rs.getString("category_name"),
-                                rs.getString("meta_group")));
-                    }
-                }
-                return choices;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the blueprints", e);
-            }
-        }
+        return Queries.list(database, sql, "the blueprints", ps -> ps.setInt(1, IndustryActivity.MANUFACTURING),
+                rs -> new BlueprintChoice(rs.getInt("blueprint_id"), rs.getString("name"),
+                        rs.getString("group_name"), rs.getString("category_name"), rs.getString("meta_group")));
     }
 
     public Optional<IndustryActivity> activity(int blueprintId, int activityId) {
-        synchronized (database) {
-            Connection connection = database.connection();
-            try {
-                Long time = null;
-                try (PreparedStatement ps = connection.prepareStatement(
-                        "SELECT time FROM sde_industry_activity WHERE blueprint_id = ? AND activity_id = ?")) {
-                    ps.setInt(1, blueprintId);
-                    ps.setInt(2, activityId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            time = rs.getLong(1);
-                        }
-                    }
-                }
-                if (time == null) {
-                    return Optional.empty();
-                }
-                List<TypeQuantity> materials = quantities(connection,
-                        "SELECT material_id, quantity FROM sde_industry_material WHERE blueprint_id = ? "
-                                + "AND activity_id = ? ORDER BY material_id", blueprintId, activityId);
-                List<TypeQuantity> products = new ArrayList<>();
-                Map<Integer, Double> probabilities = new HashMap<>();
-                try (PreparedStatement ps = connection.prepareStatement(
-                        "SELECT product_id, quantity, probability FROM sde_industry_product WHERE blueprint_id = ? "
-                                + "AND activity_id = ?")) {
-                    ps.setInt(1, blueprintId);
-                    ps.setInt(2, activityId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            products.add(new TypeQuantity(rs.getInt(1), rs.getLong(2)));
-                            double value = rs.getDouble(3);
-                            if (!rs.wasNull()) {
-                                probabilities.put(rs.getInt(1), value);
-                            }
-                        }
-                    }
-                }
-                List<SkillRequirement> skills = new ArrayList<>();
-                try (PreparedStatement ps = connection.prepareStatement(
-                        "SELECT skill_id, level FROM sde_industry_skill WHERE blueprint_id = ? AND activity_id = ?")) {
-                    ps.setInt(1, blueprintId);
-                    ps.setInt(2, activityId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            skills.add(new SkillRequirement(rs.getInt(1), rs.getInt(2)));
-                        }
-                    }
-                }
-                return Optional.of(new IndustryActivity(blueprintId, activityId, time, materials,
-                        List.copyOf(products), Map.copyOf(probabilities), List.copyOf(skills)));
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read blueprint " + blueprintId, e);
-            }
-        }
-    }
-
-    private static List<TypeQuantity> quantities(Connection connection, String sql, int blueprintId, int activityId)
-            throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+        String what = "blueprint " + blueprintId;
+        Queries.Binder key = ps -> {
             ps.setInt(1, blueprintId);
             ps.setInt(2, activityId);
-            List<TypeQuantity> result = new ArrayList<>();
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(new TypeQuantity(rs.getInt(1), rs.getLong(2)));
+        };
+        return database.read(what, ignored -> Queries.first(database,
+                "SELECT time FROM sde_industry_activity WHERE blueprint_id = ? AND activity_id = ?", what, key,
+                rs -> rs.getLong(1)).map(time -> {
+            List<TypeQuantity> materials = Queries.list(database,
+                    "SELECT material_id, quantity FROM sde_industry_material WHERE blueprint_id = ? "
+                            + "AND activity_id = ? ORDER BY material_id", what, key, IndustryCatalogDao::quantity);
+            List<TypeQuantity> products = new ArrayList<>();
+            Map<Integer, Double> probabilities = new HashMap<>();
+            Queries.each(database, "SELECT product_id, quantity, probability FROM sde_industry_product "
+                    + "WHERE blueprint_id = ? AND activity_id = ?", what, key, rs -> {
+                products.add(quantity(rs));
+                Double probability = JdbcUtil.getNullableDouble(rs, "probability");
+                if (probability != null) {
+                    probabilities.put(rs.getInt("product_id"), probability);
                 }
-            }
-            return List.copyOf(result);
-        }
+            });
+            List<SkillRequirement> skills = Queries.list(database,
+                    "SELECT skill_id, level FROM sde_industry_skill WHERE blueprint_id = ? AND activity_id = ?",
+                    what, key, rs -> new SkillRequirement(rs.getInt(1), rs.getInt(2)));
+            return new IndustryActivity(blueprintId, activityId, time, List.copyOf(materials), List.copyOf(products),
+                    Map.copyOf(probabilities), List.copyOf(skills));
+        }));
+    }
+
+    private static TypeQuantity quantity(ResultSet rs) throws SQLException {
+        return new TypeQuantity(rs.getInt(1), rs.getLong(2));
+    }
+
+    private record Key(int blueprintId, int activityId) {
     }
 
     public Optional<IndustryActivity> producedBy(int typeId) {
@@ -305,25 +231,27 @@ public final class IndustryCatalogDao {
                 WHERE p.product_id = ? AND p.activity_id IN (?, ?)
                 ORDER BY b.published DESC, p.activity_id, p.blueprint_id LIMIT 1
                 """;
-        int blueprintId;
-        int activityId;
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setInt(1, typeId);
-                ps.setInt(2, IndustryActivity.MANUFACTURING);
-                ps.setInt(3, IndustryActivity.REACTION);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return Optional.empty();
-                    }
-                    blueprintId = rs.getInt(1);
-                    activityId = rs.getInt(2);
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to find what makes type " + typeId, e);
-            }
-        }
-        return activity(blueprintId, activityId);
+        String what = "what makes type " + typeId;
+        return database.read(what, ignored -> Queries.first(database, sql, what, ps -> {
+            ps.setInt(1, typeId);
+            ps.setInt(2, IndustryActivity.MANUFACTURING);
+            ps.setInt(3, IndustryActivity.REACTION);
+        }, rs -> new Key(rs.getInt(1), rs.getInt(2))).flatMap(key -> activity(key.blueprintId(), key.activityId())));
+    }
+
+    public List<IndustryActivity> reactionsUsing(Collection<Integer> materialIds) {
+        String sql = """
+                SELECT DISTINCT m.blueprint_id FROM sde_industry_material m
+                JOIN sde_industry_type b ON b.type_id = m.blueprint_id
+                WHERE m.activity_id = ? AND b.published = 1 AND m.material_id IN (%s)
+                ORDER BY m.blueprint_id
+                """.formatted(JdbcUtil.placeholders(materialIds.size()));
+        String what = "the reactions that use an item";
+        return database.read(what, ignored -> Queries.list(database, sql, what, ps -> {
+            ps.setInt(1, IndustryActivity.REACTION);
+            JdbcUtil.setAll(ps, 2, materialIds);
+        }, rs -> rs.getInt(1)).stream().map(blueprintId -> activity(blueprintId, IndustryActivity.REACTION))
+                .flatMap(Optional::stream).toList());
     }
 
     public List<InventionSource> inventionSources(int blueprintId) {
@@ -334,79 +262,36 @@ public final class IndustryCatalogDao {
                   AND t.category_name IN ('Blueprint', 'Ancient Relics')
                 ORDER BY CASE t.category_name WHEN 'Blueprint' THEN 0 ELSE 1 END, p.probability DESC, p.blueprint_id
                 """;
-        synchronized (database) {
-            List<InventionSource> sources = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setInt(1, blueprintId);
-                ps.setInt(2, IndustryActivity.INVENTION);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        sources.add(new InventionSource(rs.getInt("blueprint_id"), rs.getString("name"),
-                                !"Blueprint".equals(rs.getString("category_name"))));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to find how blueprint " + blueprintId + " is invented", e);
-            }
-            if (!sources.isEmpty() && !sources.getFirst().relic()) {
-                return List.of(sources.getFirst());
-            }
-            return sources;
+        List<InventionSource> sources = Queries.list(database, sql, "how blueprint " + blueprintId + " is invented",
+                ps -> {
+                    ps.setInt(1, blueprintId);
+                    ps.setInt(2, IndustryActivity.INVENTION);
+                }, rs -> new InventionSource(rs.getInt("blueprint_id"), rs.getString("name"),
+                        !"Blueprint".equals(rs.getString("category_name"))));
+        if (!sources.isEmpty() && !sources.getFirst().relic()) {
+            return List.of(sources.getFirst());
         }
+        return sources;
     }
 
     public Map<Integer, String> names(Collection<Integer> typeIds) {
         Map<Integer, String> names = new HashMap<>();
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT name FROM sde_industry_type WHERE type_id = ?")) {
-                for (int typeId : typeIds) {
-                    ps.setInt(1, typeId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            names.put(typeId, rs.getString(1));
-                        }
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read item names", e);
-            }
-        }
+        Queries.eachOf(database, "SELECT type_id, name FROM sde_industry_type WHERE type_id IN (%s)",
+                "the item names", typeIds, rs -> names.put(rs.getInt("type_id"), rs.getString("name")));
         return names;
     }
 
     public Map<Integer, ItemKind> kinds() {
-        synchronized (database) {
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery(
-                         "SELECT type_id, group_id, category_id FROM sde_industry_type WHERE group_id > 0")) {
-                Map<Integer, ItemKind> kinds = new HashMap<>();
-                while (rs.next()) {
-                    kinds.put(rs.getInt(1), new ItemKind(rs.getInt(2), rs.getInt(3)));
-                }
-                return Map.copyOf(kinds);
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the item groups", e);
-            }
-        }
+        return Map.copyOf(Queries.map(database,
+                "SELECT type_id, group_id, category_id FROM sde_industry_type WHERE group_id > 0",
+                "the item groups", rs -> rs.getInt(1), rs -> new ItemKind(rs.getInt(2), rs.getInt(3))));
     }
 
     public List<Decryptor> decryptors() {
-        synchronized (database) {
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery("""
-                         SELECT type_id, name, probability_multiplier, me_modifier, te_modifier, runs_modifier
-                         FROM sde_decryptor ORDER BY name
-                         """)) {
-                List<Decryptor> decryptors = new ArrayList<>();
-                while (rs.next()) {
-                    decryptors.add(new Decryptor(rs.getInt(1), rs.getString(2), rs.getDouble(3), rs.getInt(4),
-                            rs.getInt(5), rs.getInt(6)));
-                }
-                return decryptors;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the decryptors", e);
-            }
-        }
+        return Queries.list(database, """
+                SELECT type_id, name, probability_multiplier, me_modifier, te_modifier, runs_modifier
+                FROM sde_decryptor ORDER BY name
+                """, "the decryptors", rs -> new Decryptor(rs.getInt(1), rs.getString(2), rs.getDouble(3),
+                rs.getInt(4), rs.getInt(5), rs.getInt(6)));
     }
 }

@@ -72,6 +72,17 @@ class CharacterDaoTest {
     }
 
     @Test
+    void removingGivesBackTheLoginThatStillWorked() throws SQLException {
+        assertEquals(Optional.of("x"), characters.remove(CHARACTER_ID));
+        assertEquals(Optional.empty(), characters.remove(CHARACTER_ID), "it's gone");
+
+        execute("INSERT INTO tokens(character_id, refresh_token, updated_at, status) VALUES (" + CHARACTER_ID
+                + ", 'y', 'now', 'needs_reauth')");
+        assertEquals(Optional.empty(), characters.remove(CHARACTER_ID), "EVE already ended this one");
+        assertEquals(0, count("tokens"));
+    }
+
+    @Test
     void ordersContractsAndJobsAreKeptButHiddenWhileTheCharacterIsRemoved() throws SQLException {
         execute("INSERT INTO market_order_current(character_id, order_id, type_id, is_buy_order, price, volume_remain, "
                 + "volume_total, state, fetched_at) VALUES (" + CHARACTER_ID + ", 1, 34, 0, 5, 0, 10, 'expired', 'now')");

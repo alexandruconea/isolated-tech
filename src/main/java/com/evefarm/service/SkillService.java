@@ -23,6 +23,7 @@ import com.evefarm.model.SkillRequirement;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class SkillService {
@@ -35,10 +36,11 @@ public final class SkillService {
     private final CharacterSkillDao characterSkillDao;
     private final SkillPlanDao skillPlanDao;
     private final AcceleratorDao acceleratorDao;
+    private final CloneService cloneService;
 
     public SkillService(AuthService authService, CharacterDao characterDao, SkillsApi skillsApi, ClonesApi clonesApi,
                         SkillCatalogService skillCatalogService, CharacterSkillDao characterSkillDao,
-                        SkillPlanDao skillPlanDao, AcceleratorDao acceleratorDao) {
+                        SkillPlanDao skillPlanDao, AcceleratorDao acceleratorDao, CloneService cloneService) {
         this.authService = authService;
         this.characterDao = characterDao;
         this.skillsApi = skillsApi;
@@ -47,6 +49,7 @@ public final class SkillService {
         this.characterSkillDao = characterSkillDao;
         this.skillPlanDao = skillPlanDao;
         this.acceleratorDao = acceleratorDao;
+        this.cloneService = cloneService;
     }
 
     public void refreshSkillsForCharacter(long characterId) {
@@ -65,6 +68,7 @@ public final class SkillService {
                 skills.unallocatedSp() == null ? 0 : skills.unallocatedSp(), attributes.bonusRemaps(),
                 attributes.lastRemapDate(), attributes.remapCooldownDate(), Instant.now().toString()));
         trackAccelerator(characterId, values, implants, owned);
+        cloneService.refresh(characterId, accessToken, implants);
     }
 
     private void trackAccelerator(long characterId, CharacterAttributes values, List<Integer> implants,
@@ -131,8 +135,8 @@ public final class SkillService {
         skillPlanDao.delete(plan.planId());
     }
 
-    public List<SkillPlanEntry> entries(SkillPlan plan) {
-        return skillPlanDao.entries(plan.planId());
+    public Map<Long, List<SkillPlanEntry>> entriesByPlan(long characterId) {
+        return skillPlanDao.entriesByPlan(characterId);
     }
 
     public void saveEntries(SkillPlan plan, List<SkillPlanEntry> entries) {

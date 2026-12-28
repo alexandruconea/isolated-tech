@@ -3,49 +3,69 @@ package com.evefarm.db.dao;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.model.Ore;
+import com.evefarm.model.OreCatalog;
+import com.evefarm.model.OreFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class OreDaoTest {
 
-    private static final int TRITANIUM = 34;
-    private static final int PYERITE = 35;
-
+    private Database database;
     private OreDao dao;
 
     @BeforeEach
     void setUp() {
-        Database database = new Database(":memory:");
+        database = new Database(":memory:");
         MigrationRunner.run(database);
         dao = new OreDao(database);
     }
 
     @Test
-    void oresComeBackWithTheirMineralsAndCompressedForm() {
-        Ore veldspar = new Ore(1230, 100, 62516, Map.of(TRITANIUM, 400L));
-        Ore scordite = new Ore(1228, 100, null, Map.of(TRITANIUM, 150L, PYERITE, 90L));
-        Ore gas = new Ore(30375, 10, null, Map.of());
+    void oresComeBackWithTheirMineralsAndCompressedForms() {
+        OreCatalog catalog = OreFixture.catalog(OreFixture.VELDSPAR, OreFixture.OMBER, OreFixture.FULLERITE_C50);
 
-        dao.replaceAll(List.of(veldspar, scordite, gas));
+        dao.replaceAll(catalog);
 
-        assertEquals(3, dao.count());
-        assertEquals(Map.of(1230, veldspar, 1228, scordite, 30375, gas), dao.loadAll());
+        assertEquals(3, dao.countNamed());
+        assertEquals(catalog, dao.load());
     }
 
     @Test
-    void aNewCatalogLeavesNoMineralsFromTheOldOne() {
-        dao.replaceAll(List.of(new Ore(1230, 100, 62516, Map.of(TRITANIUM, 400L)),
-                new Ore(1228, 100, null, Map.of(TRITANIUM, 150L, PYERITE, 90L))));
-        Ore rebalanced = new Ore(1230, 100, 62516, Map.of(TRITANIUM, 415L));
+    void aNewCatalogLeavesNothingFromTheOldOne() {
+        dao.replaceAll(OreFixture.catalog(OreFixture.VELDSPAR, OreFixture.SCORDITE));
+        Ore rebalanced = OreFixture.ore(1230, "Veldspar", 462, "Veldspar", 0.1, 100, 62516, null,
+                Map.of(OreFixture.TRITANIUM, 415L));
+        OreCatalog catalog = new OreCatalog(Map.of(1230, rebalanced), Map.of());
 
-        dao.replaceAll(List.of(rebalanced));
+        dao.replaceAll(catalog);
 
-        assertEquals(1, dao.count());
-        assertEquals(Map.of(1230, rebalanced), dao.loadAll());
+        assertEquals(1, dao.countNamed());
+        assertEquals(catalog, dao.load());
+    }
+
+    @Test
+    void oresSavedByAnOlderVersionCanStillBeRead() throws SQLException {
+        try (Statement statement = database.connection().createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO sde_ore(type_id, portion_size, compressed_type_id) VALUES (1230, 100, 62516)");
+            statement.executeUpdate(
+                    "INSERT INTO sde_ore_material(type_id, material_type_id, quantity) VALUES (1230, 34, 400)");
+        }
+
+        assertEquals(0, dao.countNamed());
+        Ore veldspar = dao.load().ores().get(1230);
+        assertEquals(100, veldspar.portionSize());
+        assertEquals(62516, veldspar.compressedTypeId());
+        assertEquals(Map.of(34, 400L), veldspar.materials());
+        assertNull(veldspar.name());
+        assertFalse(veldspar.onMarket());
     }
 }

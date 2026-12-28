@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.AssetRow;
+import com.evefarm.ui.column.CardTableModel;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.Isk;
@@ -92,18 +93,18 @@ final class AssetCards extends CardTableModel<AssetCards.Line> {
     }
 
     @Override
-    boolean isHead(Line line) {
+    protected boolean isHead(Line line) {
         return line.asset() == null;
     }
 
     @Override
-    boolean isOpen(Line line) {
+    protected boolean isOpen(Line line) {
         Long id = line.station().place().id();
         return isSearching() ? !closedWhileSearching.contains(id) : opened.contains(id);
     }
 
     @Override
-    void setOpen(Line line, boolean open) {
+    protected void setOpen(Line line, boolean open) {
         Long id = line.station().place().id();
         Set<Long> marked = isSearching() ? closedWhileSearching : opened;
         if (open == isSearching()) {

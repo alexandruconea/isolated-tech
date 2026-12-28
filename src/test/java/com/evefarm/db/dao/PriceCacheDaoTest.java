@@ -14,6 +14,8 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -34,7 +36,7 @@ class PriceCacheDaoTest {
             assertEquals(Map.of(34, 5.0), dao.findAllMarketSidePrices(PriceMode.SELL_MIN));
             assertEquals(Set.of(34), dao.findAveragePricedTypeIds());
         }
-        verify(database, times(3)).connection();
+        verify(database, times(3)).read(anyString(), any());
 
         dao.replaceAllDetailed(Map.of(34, new PriceBreakdown(9.0, 8.0, 8.0, 8.0, 7.0, 3.0, 3.0, 3.0, 3.0, 3.0,
                 1.0, 1.0)));

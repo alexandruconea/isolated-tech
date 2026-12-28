@@ -8,6 +8,7 @@ import com.evefarm.esi.IndustryApi;
 import com.evefarm.esi.dto.BlueprintDto;
 import com.evefarm.model.BlueprintEntry;
 import com.evefarm.model.BlueprintRow;
+import com.evefarm.util.Text;
 
 import java.util.Comparator;
 import java.util.List;
@@ -62,7 +63,7 @@ public final class BlueprintService {
 
     public static String ownedText(BlueprintRow row) {
         String kind = !row.copy() ? "original"
-                : row.runs() == 1 ? "copy with 1 run" : "copy with " + row.runs() + " runs";
+                : "copy with " + Text.count(row.runs(), "run");
         return String.format(Locale.US, "%s: %s, ME %d, TE %d", row.ownerName(), kind,
                 row.materialEfficiency(), row.timeEfficiency());
     }

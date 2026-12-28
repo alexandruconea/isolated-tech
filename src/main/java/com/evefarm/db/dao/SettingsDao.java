@@ -1,11 +1,13 @@
 package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
+import com.evefarm.db.SavedTexts;
+import com.evefarm.util.Json;
+import com.fasterxml.jackson.core.type.TypeReference;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public final class SettingsDao {
@@ -31,6 +33,7 @@ public final class SettingsDao {
     public static final String WINDOW_MAXIMIZED = "window_maximized";
     public static final String LP_STORE_TARGET_ISK_PER_LP = "lp_store_target_isk_per_lp";
     public static final double DEFAULT_LP_STORE_TARGET_ISK_PER_LP = 500;
+    public static final String LP_STORE_CORPORATION_TARGETS = "lp_store_corporation_targets";
     public static final String LP_STORE_FAVORITE_CORPORATION_ID = "lp_store_favorite_corporation_id";
     public static final String GAMELOG_DIRECTORY = "gamelog_directory";
     public static final String EVE_SETTINGS_DIRECTORY = "eve_settings_directory";
@@ -53,6 +56,38 @@ public final class SettingsDao {
     public static final String ORE_CATALOG_IMPORTED_AT = "ore_catalog_imported_at";
     public static final String MINING_VALUATION = "mining_valuation";
     public static final String MINING_REFINE_RATE = "mining_refine_rate";
+    public static final String REFINING_SETUP = "refining_setup";
+    public static final String ORE_MARKET = "ore_market";
+    public static final String ORE_PRICE = "ore_price";
+    public static final String ORE_AFTER_FEES = "ore_after_fees";
+    public static final String ORE_AMOUNT = "ore_amount";
+    public static final String ORE_SPEED = "ore_speed_";
+    public static final String ORE_SPACES = "ore_spaces";
+    public static final String ORE_EMPIRE = "ore_empire";
+    public static final String ORE_IMPROVED = "ore_improved";
+    public static final String ORE_TAB = "ore_tab";
+    public static final String REFINING_TAB = "refining_tab";
+    public static final String REFINING_PILE = "refining_pile";
+    public static final String REFINING_ONLY_WORTH_IT = "refining_only_worth_it";
+    public static final String REFINING_NEEDS = "refining_needs";
+    public static final String REFINING_BUY_MATERIALS = "refining_buy_materials";
+    public static final String REFINING_DIVIDER = "refining_divider";
+    public static final String MARKET_GROUPS_IMPORTED_AT = "market_groups_imported_at";
+    public static final String MARKET_PLACE = "market_place";
+    public static final String MARKET_SHOWN = "market_shown";
+    public static final String MARKET_DIVIDER = "market_divider";
+    public static final String MARKET_ORDERS_DIVIDER = "market_orders_divider";
+    public static final String PRICE_LIST = "price_list";
+    public static final String PRICE_HISTORY_REGION = "price_history_region";
+    public static final String PRICE_HISTORY_GROUP = "price_history_group";
+    public static final String PRICE_HISTORY_ITEM = "price_history_item";
+    public static final String PRICE_HISTORY_PERIOD = "price_history_period";
+    public static final String PRICE_HISTORY_HIDDEN = "price_history_hidden";
+    public static final String PRICE_HISTORY_DIVIDER = "price_history_divider";
+    public static final String COMPARE_GROUP = "compare_group";
+    public static final String COMPARE_PRICE = "compare_price";
+    public static final String COMPARE_MARKETS = "compare_markets";
+    public static final String COMPARE_AGAINST = "compare_against";
     public static final String MINING_PERIOD = "mining_period";
     public static final String MINING_GROUP_BY = "mining_group_by";
     public static final String STANDINGS_DIVIDER = "standings_divider";
@@ -81,6 +116,7 @@ public final class SettingsDao {
     public static final String STAR_MAP_ROUTE = "star_map_route";
     public static final String STAR_MAP_ROUTE_HUBS = "star_map_route_hubs";
     public static final String STAR_MAP_AVOIDED = "star_map_avoided";
+    public static final String STAR_MAP_PINS = "star_map_pins";
     public static final String STAR_MAP_CHARACTERS = "star_map_characters";
     public static final String STAR_MAP_WORMHOLES = "star_map_wormholes";
     public static final String STAR_MAP_SIDE_WIDTH = "star_map_side_width";
@@ -103,32 +139,41 @@ public final class SettingsDao {
     public static final String NOTIFY_SKILL_QUEUE = "notify_skill_queue";
     public static final String NOTIFY_CONTRACTS = "notify_contracts";
     public static final String NOTIFY_LP_TARGET = "notify_lp_target";
+    public static final String NOTIFY_PLANETARY = "notify_planetary";
+    public static final String ALERT_PLAYER_ATTACK = "alert_player_attack";
+    public static final String ALERT_NPC_ATTACK = "alert_npc_attack";
+    public static final String ALERT_DECLOAK = "alert_decloak";
+    public static final String ALERT_DESKTOP = "alert_desktop";
+    public static final String ALERT_VOICE = "alert_voice";
+    public static final String ALERT_INTEL = "alert_intel";
+    public static final String ALERT_INTEL_JUMPS = "alert_intel_jumps";
+    public static final String INTEL_CHANNELS = "intel_channels";
+    public static final String PLANETARY_CATALOG_IMPORTED_AT = "planetary_catalog_imported_at";
+    public static final String PLANETARY_SORT = "planetary_sort";
+    public static final String PLANETARY_ONLY_ATTENTION = "planetary_only_attention";
+    public static final String PLANET_PLAN = "planet_plan";
+    public static final String PLANET_MARKET = "planet_market";
+    public static final String PLANET_PRICE = "planet_price";
+    public static final String PLANET_AFTER_FEES = "planet_after_fees";
+    public static final String PLANET_TAB = "planet_tab";
+    public static final String PLANET_ONLY_HERE = "planet_only_here";
+    public static final String PLANET_JUMPS_FROM = "planet_jumps_from";
+    public static final String PLANET_SPACE = "planet_space";
+    public static final String PLANET_DIM = "planet_dim";
+    public static final String PLANET_PLAN_DIVIDER = "planet_plan_divider";
+    public static final String PLANET_PLACE_DIVIDER = "planet_place_divider";
     public static final String UI_SOUNDS = "ui_sounds";
     public static final String UI_SOUND_VOLUME = "ui_sound_volume";
     public static final String ADD_WITH_CORPORATION = "add_with_corporation";
 
-    private final Database database;
+    private final SavedTexts settings;
 
     public SettingsDao(Database database) {
-        this.database = database;
+        this.settings = database.savedTexts("app_settings", "key", "value");
     }
 
     public Optional<String> get(String key) {
-        String sql = "SELECT value FROM app_settings WHERE key = ?";
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, key);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        return Optional.ofNullable(rs.getString("value"));
-                    }
-                    return Optional.empty();
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read setting " + key, e);
-            }
-        }
+        return settings.find(key);
     }
 
     public String getOrDefault(String key, String defaultValue) {
@@ -166,20 +211,23 @@ public final class SettingsDao {
         });
     }
 
+    public <T> Optional<T> getJson(String key, Class<T> type) {
+        return settings.read(key, json -> Json.read(json, type, key));
+    }
+
+    public <T> Optional<T> getJson(String key, TypeReference<T> type) {
+        return settings.read(key, json -> Json.read(json, type, key));
+    }
+
+    public <T> Optional<List<T>> getList(String key, Class<T[]> type) {
+        return getJson(key, type).map(values -> Arrays.stream(values).filter(Objects::nonNull).toList());
+    }
+
     public void set(String key, String value) {
-        String sql = """
-                INSERT INTO app_settings(key, value) VALUES (?, ?)
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value
-                """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, key);
-                ps.setString(2, value);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to write setting " + key, e);
-            }
-        }
+        settings.save(key, value);
+    }
+
+    public void setJson(String key, Object value) {
+        set(key, Json.write(value));
     }
 }

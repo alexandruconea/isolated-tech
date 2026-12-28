@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.esi.EsiHttpClient;
@@ -41,7 +41,8 @@ class FilteredTableTest {
     @BeforeEach
     void setUp() throws Exception {
         AppContext context = context();
-        SwingUtilities.invokeAndWait(() -> filtered = new FilteredTable<>(context, "test", new ColumnTableModel<>(
+        SwingUtilities.invokeAndWait(() -> filtered = new FilteredTable<>(context.tableServices, "test",
+                new ColumnTableModel<>(
                 List.of(new ColumnDef<>("name", "Name", String.class, name -> name, "The name"))), table, filters));
     }
 

@@ -2,6 +2,7 @@ package com.evefarm.ui;
 
 import com.evefarm.model.Corporation;
 import com.evefarm.model.CorporationAccess;
+import com.evefarm.model.LpTargets;
 import com.evefarm.model.ValueSummary;
 import com.evefarm.model.ValueSummary.Item;
 import com.evefarm.model.ValueSummary.Today;
@@ -17,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CorporationViewsTest {
 
     private static final Corporation DCM = new Corporation(98_000_001L, "Deep Core Mining", "DCM");
+    private static final Today TODAY = new Today(5, 6, new LpTargets.Worth(42, 7.0));
 
     @Test
     void theCharactersListSaysWhatEachCanRead() {
@@ -38,7 +40,7 @@ class CorporationViewsTest {
     void theGrandTotalCanAddTheCorporations() {
         Item rifter = new Item(587, "Rifter", 1);
         ValueSummary personal = new ValueSummary(Map.of("Wallet Balance", 40.0, "Assets", 50.0, "Implants", 10.0),
-                new Today(5, 6, 7), rifter, rifter, null);
+                TODAY, rifter, rifter, null);
         ValueSummary mining = new ValueSummary(Map.of("Wallet Balance", 20.0, "Sell Orders", 10.0), null,
                 new Item(23911, "Thanatos", 9), null, null);
         ValueSummary second = new ValueSummary(Map.of("Wallet Balance", 1.0), null, null, null, null);
@@ -50,7 +52,7 @@ class CorporationViewsTest {
                 total.parts());
         assertEquals(131, total.total(), 1e-9);
         assertEquals(rifter, total.bestAsset(), "the items stay those of the characters");
-        assertEquals(new Today(5, 6, 7), total.today());
+        assertEquals(TODAY, total.today());
         assertEquals(100, personal.total(), 1e-9, "and the characters' own values don't change");
     }
 }

@@ -1,18 +1,27 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.LoyaltyPointCheck;
 import com.evefarm.model.LoyaltyPointRow;
 import com.evefarm.model.LpOfferRow;
-import com.evefarm.model.LpPurchase;
 import com.evefarm.model.LpRequiredItem;
+import com.evefarm.model.LpTargets;
 import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.model.SellingFees;
 import com.evefarm.service.SellingFeesService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.ColumnVisibilitySupport;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.ui.filter.FilterBarPanel;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
@@ -26,7 +35,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -46,7 +54,9 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -61,6 +71,7 @@ public final class LpStorePanel extends TabPanel {
 
     private final AppContext appContext;
     private final LpStoreTableModel tableModel = new LpStoreTableModel();
+    private final AtomicInteger feesGeneration = new AtomicInteger();
     private EmptyHint hint;
     private String emptyText = "";
     private FilterBarPanel filterBarPanel;
@@ -92,7 +103,7 @@ public final class LpStorePanel extends TabPanel {
         ColumnVisibilitySupport.install(table, tableModel, PANEL_KEY, appContext.tableColumnStateDao);
 
         filterBarPanel = new FilterBarPanel(PANEL_KEY, tableModel.columnNames(), table, sorter,
-                appContext.savedFilterDao);
+                appContext.savedFilterService);
         filterBarPanel.setOnFilterChanged(this::applyFilter);
         filterBarContainer.setLayout(new BorderLayout());
         filterBarContainer.add(filterBarPanel, BorderLayout.CENTER);
@@ -109,7 +120,12 @@ public final class LpStorePanel extends TabPanel {
         corporationCombo.addActionListener(e -> onCorporationSelected());
         favoriteCheckBox.addActionListener(e -> onFavoriteToggled());
         refreshOffersButton.addActionListener(e -> fetchOffers());
-        setTargetButton.addActionListener(e -> openTargetDialog());
+        setTargetButton.addActionListener(e -> setTarget());
+        allTargetsButton.setIcon(FontAwesome.menu("layer-group"));
+        allTargetsButton.setToolTipText("Every corporation that has its own target, to add, change or remove them");
+        allTargetsButton.addActionListener(e -> new LpTargetsDialog(SwingUtilities.getWindowAncestor(this),
+                appContext.tableServices, appContext.lpTargetSettings, appContext.entityNameCacheService,
+                allCorporations, selectedCorporationId, this::showTarget).setVisible(true));
         recordButton.setIcon(Icons.PACKAGE);
         recordButton.setEnabled(false);
         recordButton.setToolTipText("Note that you bought the selected offer, so the Purchases tab can tell you "
@@ -118,26 +134,41 @@ public final class LpStorePanel extends TabPanel {
         table.getSelectionModel().addListSelectionListener(e -> recordButton.setEnabled(table.getSelectedRow() >= 0));
         historyButton.setIcon(Icons.CHART);
         historyButton.addActionListener(e -> LoyaltyPointHistoryDialog.open(
-                SwingUtilities.getWindowAncestor(this), appContext));
+                SwingUtilities.getWindowAncestor(this), appContext.tableServices, appContext.loyaltyPointService));
 
-        loadTargetIskPerLp();
+        showTarget();
         reloadCharacters(true);
         loadAllCorporations();
     }
 
-    private void loadTargetIskPerLp() {
-        targetIskPerLp = appContext.settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP,
-                SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP);
+    private Optional<NpcCorporationRow> selectedCorporation() {
+        return allCorporations.stream()
+                .filter(corporation -> corporation.corporationId() == selectedCorporationId).findFirst();
     }
 
-    private void openTargetDialog() {
-        LpTargetDialog dialog = new LpTargetDialog(
-                SwingUtilities.getWindowAncestor(this), appContext.settingsDao, () -> {
-                    loadTargetIskPerLp();
-                    updateWealthLabel();
-                    table.repaint();
-                });
-        dialog.setVisible(true);
+    private void showTarget() {
+        LpTargets targets = appContext.lpTargetSettings.targets();
+        Optional<NpcCorporationRow> corporation = selectedCorporation();
+        setTargetButton.setEnabled(corporation.isPresent());
+        targetIskPerLp = corporation.isPresent() ? targets.of(selectedCorporationId) : 0;
+        targetLabel.setText("Target: " + (targetIskPerLp > 0 ? LpTargetText.of(targetIskPerLp) : "-"));
+        targetLabel.setToolTipText(corporation.map(chosen -> targets.own().containsKey(selectedCorporationId)
+                ? "The target of " + chosen.corporationName()
+                : "The target of every corporation without one of its own. Set ISK/LP Target... gives "
+                + chosen.corporationName() + " its own").orElse(null));
+        updateWealthLabel();
+        table.repaint();
+    }
+
+    private void setTarget() {
+        LpTargets targets = appContext.lpTargetSettings.targets();
+        selectedCorporation().ifPresent(corporation -> LpTargetDialog.forCorporation(
+                SwingUtilities.getWindowAncestor(this), appContext.itemIconService, corporation,
+                targets.of(corporation.corporationId()), targets.own().containsKey(corporation.corporationId()) ? null
+                        : "It has no target of its own yet. This is the one of every other corporation.", target -> {
+                    appContext.lpTargetSettings.set(corporation.corporationId(), target);
+                    showTarget();
+                }).setVisible(true));
     }
 
     private void installIskPerLpRenderer() {
@@ -177,7 +208,7 @@ public final class LpStorePanel extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 
@@ -194,13 +225,15 @@ public final class LpStorePanel extends TabPanel {
     }
 
     private void updateSellingFees() {
-        SellingFees fees = appContext.sellingFeesService.sellerFees();
-        if (fees.equals(sellingFees)) {
-            return;
-        }
-        showSellingFees(fees);
-        tableModel.setRows(tableModel.rows().stream().map(row -> SellingFeesService.afterFees(row, fees)).toList());
-        applyFilter();
+        BackgroundLoader.load(feesGeneration, appContext.sellingFeesService::sellerFees, fees -> {
+            if (fees.equals(sellingFees)) {
+                return;
+            }
+            showSellingFees(fees);
+            tableModel.setRows(tableModel.rows().stream().map(row -> SellingFeesService.afterFees(row, fees))
+                    .toList());
+            applyFilter();
+        }, "the selling fees");
     }
 
     private void showSellingFees(SellingFees fees) {
@@ -277,6 +310,7 @@ public final class LpStorePanel extends TabPanel {
             return;
         }
         updateFavoriteCheckBox();
+        showTarget();
         showNoOffers(NOT_ASKED);
     }
 
@@ -355,7 +389,7 @@ public final class LpStorePanel extends TabPanel {
     }
 
     private void updateOfferCountLabel() {
-        offerCountLabel.setText(offerCount < 0 ? "Failed to load offers" : offerCount + " offers");
+        offerCountLabel.setText(offerCount < 0 ? "Failed to load offers" : Text.count(offerCount, "offer"));
     }
 
     private void updateYourLpLabel() {
@@ -382,22 +416,18 @@ public final class LpStorePanel extends TabPanel {
     private void recordPurchase() {
         LpOfferRow offer = tableModel.shownAt(table, table.getSelectedRow());
         EveCharacter character = characterCombo.selectedCharacter();
-        if (offer == null || character == null || selectedCorporationId < 0) {
+        long corporationId = selectedCorporationId;
+        String corporation = (String) corporationCombo.getSelectedItem();
+        if (offer == null || character == null || corporationId < 0) {
             return;
         }
-        LpPurchase base;
-        try {
-            base = appContext.lpPurchaseService.purchaseFrom(offer, 1, character.characterId(),
-                    selectedCorporationId, (String) corporationCombo.getSelectedItem(), Instant.now(), null);
-        } catch (IllegalStateException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Record Purchase", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        new LpPurchaseDialog(SwingUtilities.getWindowAncestor(this), "Record Purchase", base, purchase -> {
-            appContext.lpPurchaseService.record(purchase);
-            offerCountLabel.setText("Recorded " + purchase.offers() + " x " + offer.itemName()
-                    + " - see the Purchases tab");
-        }).setVisible(true);
+        LpPurchaseDialog.record(SwingUtilities.getWindowAncestor(this),
+                () -> appContext.lpPurchaseService.purchaseFrom(offer, 1, character.characterId(), corporationId,
+                        corporation, Instant.now(), null),
+                purchase -> BackgroundSaver.save(this, LpPurchaseDialog.RECORD, "record the purchase",
+                        () -> appContext.lpPurchaseService.record(purchase),
+                        () -> offerCountLabel.setText("Recorded " + purchase.offers() + " x " + offer.itemName()
+                                + " - see the Purchases tab")));
     }
 
     private void addOfferActions(JPopupMenu menu, List<LpOfferRow> selectedRows) {
@@ -406,8 +436,8 @@ public final class LpStorePanel extends TabPanel {
                 + "orders in Jita 4-4");
         severalTimes.setEnabled(selectedRows.size() == 1);
         severalTimes.addActionListener(e -> LpSeveralTimesDialog.open(SwingUtilities.getWindowAncestor(this),
-                appContext, selectedRows.getFirst(),
-                sellingFees != null ? sellingFees : appContext.sellingFeesService.sellerFees(), yourLp,
+                appContext.tableServices, appContext.lpOfferDepthService, appContext.typeNameCacheService,
+                selectedRows.getFirst(), sellingFees, yourLp,
                 selectedRows.getFirst().usesPriceOfAny(averagePricedTypeIds)));
         menu.addSeparator();
         menu.add(severalTimes);
@@ -461,11 +491,13 @@ public final class LpStorePanel extends TabPanel {
     private JLabel offerCountLabel;
     private JButton refreshOffersButton;
     private JButton setTargetButton;
+    private JButton allTargetsButton;
     private JButton historyButton;
     private JButton recordButton;
     private JTable table;
     private JLabel wealthLabel;
     private JLabel yourLpLabel;
+    private JLabel targetLabel;
     private JLabel feesLabel;
     private JLabel averagePriceLabel;
 
@@ -477,6 +509,7 @@ public final class LpStorePanel extends TabPanel {
         corporationCombo = new JComboBox<>();
         favoriteCheckBox = new JCheckBox();
         yourLpLabel = new JLabel();
+        targetLabel = new JLabel();
         wealthLabel = new JLabel();
         feesLabel = UiColors.mutedLabel(" ");
         feesLabel.setToolTipText("The Net columns take these off. The broker fee is the one in Jita 4-4: 3% less 0.3% "
@@ -491,6 +524,7 @@ public final class LpStorePanel extends TabPanel {
         averagePriceLabel.setVisible(false);
         refreshOffersButton = new JButton();
         setTargetButton = new JButton();
+        allTargetsButton = new JButton("All ISK/LP Targets...");
         historyButton = new JButton("LP History...");
         recordButton = new JButton("Record Purchase...");
         filterBarContainer = new JPanel();
@@ -517,7 +551,8 @@ public final class LpStorePanel extends TabPanel {
         JPanel controls = new JPanel(new WrapFlowLayout(0, 6));
         controls.add(WrapFlowLayout.group(characterLabel, characterCombo));
         controls.add(WrapFlowLayout.group(corporationLabel, corporationCombo, favoriteCheckBox));
-        for (JButton button : List.of(refreshOffersButton, setTargetButton, historyButton, recordButton)) {
+        for (JButton button : List.of(refreshOffersButton, setTargetButton, allTargetsButton, historyButton,
+                recordButton)) {
             controls.add(WrapFlowLayout.group(button));
         }
 
@@ -536,7 +571,9 @@ public final class LpStorePanel extends TabPanel {
                         .addComponent(offerCountLabel)
                         .addGap(18, 18, 18)
                         .addComponent(yourLpLabel)
-                        .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+                        .addGap(18, 18, 18)
+                        .addComponent(targetLabel)
+                        .addGap(18, 18, 18)
                         .addComponent(wealthLabel)
                         .addGap(18, 18, 18)
                         .addComponent(feesLabel)
@@ -554,6 +591,7 @@ public final class LpStorePanel extends TabPanel {
                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
                     .addComponent(offerCountLabel)
                     .addComponent(yourLpLabel)
+                    .addComponent(targetLabel)
                     .addComponent(wealthLabel)
                     .addComponent(feesLabel))
                 .addComponent(averagePriceLabel)

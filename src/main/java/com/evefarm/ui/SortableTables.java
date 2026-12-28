@@ -5,6 +5,7 @@ import com.evefarm.ui.column.ColumnRowSorter;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnVisibilitySupport;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.JTable;
 import javax.swing.table.TableRowSorter;

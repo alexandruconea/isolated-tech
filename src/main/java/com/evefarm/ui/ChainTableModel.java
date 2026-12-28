@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.service.BuildPlanner;
+import com.evefarm.ui.column.CardTableModel;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.util.Text;
 
@@ -98,17 +99,17 @@ public final class ChainTableModel extends CardTableModel<ChainTableModel.Line> 
     }
 
     @Override
-    boolean isHead(Line line) {
+    protected boolean isHead(Line line) {
         return line.isJob();
     }
 
     @Override
-    boolean isOpen(Line line) {
+    protected boolean isOpen(Line line) {
         return opened.contains(line.job().typeId());
     }
 
     @Override
-    void setOpen(Line line, boolean open) {
+    protected void setOpen(Line line, boolean open) {
         if (open) {
             opened.add(line.job().typeId());
         } else {

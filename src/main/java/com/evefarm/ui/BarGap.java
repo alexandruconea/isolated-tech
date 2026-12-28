@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Shapes;
+
 import javax.swing.JComponent;
 import java.awt.Dimension;
 import java.awt.Graphics;

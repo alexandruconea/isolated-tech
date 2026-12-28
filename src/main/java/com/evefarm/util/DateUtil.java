@@ -1,5 +1,6 @@
 package com.evefarm.util;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -64,6 +65,20 @@ public final class DateUtil {
         } catch (DateTimeParseException e) {
             return Optional.empty();
         }
+    }
+
+    public static String span(Duration duration) {
+        long minutes = Math.max(1, Math.abs(duration.getSeconds()) / 60);
+        long days = minutes / 1440;
+        long hours = minutes % 1440 / 60;
+        if (days > 0) {
+            return hours > 0 ? days + "d " + hours + "h" : days + "d";
+        }
+        long rest = minutes % 60;
+        if (hours > 0) {
+            return rest > 0 ? hours + "h " + rest + "m" : hours + "h";
+        }
+        return rest + "m";
     }
 
     public static Date toDate(LocalDate localDate) {

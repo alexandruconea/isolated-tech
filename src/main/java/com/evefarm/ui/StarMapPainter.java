@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.service.JumpPlanner.Way;
+import com.evefarm.ui.StarMapPins.Pin;
+import com.evefarm.ui.base.Shapes;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -33,6 +35,7 @@ import java.util.stream.IntStream;
 final class StarMapPainter {
 
     static final int PORTRAIT_GAP = 6;
+    static final int PIN_GAP = 1;
     static final int SELECTED_RING = 4;
     static final int STOP_RING = 3;
     static final double ARCH = 0.18;
@@ -45,6 +48,7 @@ final class StarMapPainter {
     private static final double TERRITORY = 1.3;
     private static final double SAME_AREA = 2.2;
     private static final double EDGE = 8;
+    private static final double NOTE_GAP = 3;
     private static final double HOLE_RING = 3;
     private static final double SMALLEST_HOLE_RING = 5;
     private static final double GLOWS_FROM = 0.55;
@@ -54,13 +58,13 @@ final class StarMapPainter {
 
     record Scene(StarMap map, StarMapLook look, List<Integer> route, List<Integer> jumps, List<Integer> stops,
                  List<Way> others, Way pointed, Set<Integer> avoided, Shortcuts shortcuts, BitSet inRange,
-                 int selected, int hovered, Set<Integer> marked, List<Rectangle> reserved) {
+                 int selected, int hovered, Set<Integer> marked, Map<Integer, Pin> pins, List<Rectangle> reserved) {
     }
 
-    record Text(String text, Font font, Color color, Rectangle2D area, double baseline, boolean pinned) {
+    record Text(String text, Font font, Color color, Rectangle2D area, double baseline, boolean boxed) {
 
         Rectangle2D room() {
-            return pinned ? new Rectangle2D.Double(area.getX() - EDGE, area.getY() - 2, area.getWidth() + 2 * EDGE,
+            return boxed ? new Rectangle2D.Double(area.getX() - EDGE, area.getY() - 2, area.getWidth() + 2 * EDGE,
                     area.getHeight() + 4) : area;
         }
     }
@@ -98,9 +102,11 @@ final class StarMapPainter {
                 && xs[i] < width + margin && ys[i] < height + margin).toArray();
         endsOfHoles = endsOfHoles(map, scene.route());
         reserved.addAll(scene.reserved());
+        scene.pins().keySet().forEach(i -> reserved.add(PinMark.head(xs[i], tip(i))));
         scene.marked().forEach(i -> reserved.add(new Rectangle2D.Double(xs[i] - StarMapView.PORTRAIT / 2.0,
-                ys[i] - radius(i) - StarMapView.PORTRAIT - PORTRAIT_GAP, StarMapView.PORTRAIT,
+                ys[i] - radius(i) - portraitHeight(scene.pins().containsKey(i)), StarMapView.PORTRAIT,
                 StarMapView.PORTRAIT)));
+        placePinNotes(component);
         placeRegionNames(component);
         placeSystemNames(component);
     }
@@ -113,6 +119,14 @@ final class StarMapPainter {
 
     private double radius(int system) {
         return radius(look, scale, system);
+    }
+
+    static int portraitHeight(boolean pinned) {
+        return StarMapView.PORTRAIT + PORTRAIT_GAP + (pinned ? PinMark.HEIGHT : 0);
+    }
+
+    private double tip(int system) {
+        return ys[system] - radius(system) - PIN_GAP;
     }
 
     List<Text> texts() {
@@ -146,6 +160,7 @@ final class StarMapPainter {
         paintWormholes(g);
         paintStops(g);
         paintAvoided(g);
+        scene.pins().forEach((system, pin) -> pin.tone().mark(colors).paint(g, xs[system], tip(system)));
         texts.stream().filter(text -> text.area().getMaxY() > top - 4 && text.area().getMinY() < bottom + 4)
                 .forEach(text -> paint(g, text));
     }
@@ -411,7 +426,7 @@ final class StarMapPainter {
         float x = Math.round(text.area().getX());
         float y = Math.round(text.baseline());
         g.setFont(text.font());
-        if (text.pinned()) {
+        if (text.boxed()) {
             Rectangle2D room = text.room();
             g.setColor(colors.faded(colors.foreground(), 0.1));
             g.fill(Shapes.box(room.getX(), room.getY(), room.getWidth(), room.getHeight(), 10));
@@ -426,6 +441,20 @@ final class StarMapPainter {
         }
         g.setColor(text.color());
         g.drawString(text.text(), x, y);
+    }
+
+    private void placePinNotes(Component component) {
+        Font bold = component.getFont().deriveFont(Font.BOLD);
+        FontMetrics metrics = component.getFontMetrics(bold);
+        scene.pins().forEach((system, pin) -> {
+            String note = StarMapCard.shortened(pin.note(), metrics);
+            double away = (PinMark.WIDTH + metrics.stringWidth(note)) / 2.0 + NOTE_GAP + EDGE;
+            double side = xs[system] + 2 * away > width ? -away : away;
+            double top = tip(system) - PinMark.HEIGHT;
+            if (!note.isEmpty() && !place(note, bold, metrics, colors.foreground(), xs[system] + side, top, true)) {
+                place(note, bold, metrics, colors.foreground(), xs[system] - side, top, true);
+            }
+        });
     }
 
     private void placeRegionNames(Component component) {
@@ -516,7 +545,8 @@ final class StarMapPainter {
         List<Integer> route = scene.route();
         if (!route.isEmpty() && (route.getFirst() == system || route.getLast() == system)
                 || scene.stops().contains(system) || scene.marked().contains(system)
-                || scene.pointed().stops().contains(system) || endsOfHoles.contains(system)) {
+                || scene.pins().containsKey(system) || scene.pointed().stops().contains(system)
+                || endsOfHoles.contains(system)) {
             return 1;
         }
         return scale >= HUBS_FROM && (TRADE_HUBS.contains(map.system(system).id())
@@ -524,11 +554,11 @@ final class StarMapPainter {
     }
 
     private boolean place(String text, Font font, FontMetrics metrics, Color color, double centerX, double top,
-                          boolean pinned) {
+                          boolean boxed) {
         double textWidth = metrics.stringWidth(text);
         Rectangle2D area = new Rectangle2D.Double(centerX - textWidth / 2, top, textWidth,
                 metrics.getAscent() + metrics.getDescent() - 1.0);
-        Text placed = new Text(text, font, color, area, top + metrics.getAscent(), pinned);
+        Text placed = new Text(text, font, color, area, top + metrics.getAscent(), boxed);
         if (texts.stream().anyMatch(other -> other.room().intersects(placed.room()))
                 || reserved.stream().anyMatch(other -> other.intersects(placed.room()))) {
             return false;

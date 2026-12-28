@@ -157,7 +157,7 @@ class CorporationTrackerTest {
         tracker.capture();
         TrackerSnapshot saved = tracker.snapshots(Set.of(CORPORATION), Instant.EPOCH, now.plusSeconds(1)).getFirst();
 
-        tracker.delete(saved);
+        tracker.delete(List.of(saved));
 
         assertEquals(List.of(), tracker.snapshots(Set.of(CORPORATION), Instant.EPOCH, now.plusSeconds(1)));
     }

@@ -10,7 +10,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class SkillPlanDao {
 
@@ -21,26 +23,15 @@ public final class SkillPlanDao {
     }
 
     public List<SkillPlan> listPlans(long characterId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT plan_id, name FROM skill_plan WHERE character_id = ? ORDER BY name COLLATE NOCASE")) {
-                ps.setLong(1, characterId);
-                List<SkillPlan> plans = new ArrayList<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        plans.add(new SkillPlan(rs.getLong("plan_id"), characterId, rs.getString("name")));
-                    }
-                }
-                return plans;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the skill plans", e);
-            }
-        }
+        return Queries.list(database,
+                "SELECT plan_id, name FROM skill_plan WHERE character_id = ? ORDER BY name COLLATE NOCASE",
+                "the skill plans", ps -> ps.setLong(1, characterId),
+                rs -> new SkillPlan(rs.getLong("plan_id"), characterId, rs.getString("name")));
     }
 
     public SkillPlan create(long characterId, String name) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
+        return saveName(name, connection -> {
+            try (PreparedStatement ps = connection.prepareStatement(
                     "INSERT INTO skill_plan(character_id, name, created_at) VALUES (?, ?, ?)",
                     Statement.RETURN_GENERATED_KEYS)) {
                 ps.setLong(1, characterId);
@@ -51,23 +42,16 @@ public final class SkillPlanDao {
                     keys.next();
                     return new SkillPlan(keys.getLong(1), characterId, name);
                 }
-            } catch (SQLException e) {
-                throw nameError(name, e);
             }
-        }
+        });
     }
 
     public void rename(long planId, String name) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "UPDATE skill_plan SET name = ? WHERE plan_id = ?")) {
-                ps.setString(1, name);
-                ps.setLong(2, planId);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw nameError(name, e);
-            }
-        }
+        saveName(name, connection -> Queries.save(connection, "UPDATE skill_plan SET name = ? WHERE plan_id = ?",
+                ps -> {
+                    ps.setString(1, name);
+                    ps.setLong(2, planId);
+                }));
     }
 
     public void delete(long planId) {
@@ -83,23 +67,22 @@ public final class SkillPlanDao {
     }
 
     public List<SkillPlanEntry> entries(long planId) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT skill_id, level, planned, notes FROM skill_plan_entry WHERE plan_id = ? "
-                            + "ORDER BY position")) {
-                ps.setLong(1, planId);
-                List<SkillPlanEntry> entries = new ArrayList<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        entries.add(new SkillPlanEntry(rs.getInt("skill_id"), rs.getInt("level"),
-                                rs.getInt("planned") != 0, rs.getString("notes")));
-                    }
-                }
-                return entries;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read skill plan " + planId, e);
-            }
-        }
+        return entries("p.plan_id = ?", planId).getOrDefault(planId, List.of());
+    }
+
+    public Map<Long, List<SkillPlanEntry>> entriesByPlan(long characterId) {
+        return entries("p.character_id = ?", characterId);
+    }
+
+    private Map<Long, List<SkillPlanEntry>> entries(String which, long id) {
+        Map<Long, List<SkillPlanEntry>> byPlan = new HashMap<>();
+        Queries.each(database, "SELECT plan_id, skill_id, level, planned, notes FROM skill_plan_entry "
+                + "JOIN skill_plan p USING (plan_id) WHERE " + which + " ORDER BY plan_id, position",
+                "the skill plans", ps -> ps.setLong(1, id),
+                rs -> byPlan.computeIfAbsent(rs.getLong("plan_id"), plan -> new ArrayList<>()).add(
+                        new SkillPlanEntry(rs.getInt("skill_id"), rs.getInt("level"), rs.getInt("planned") != 0,
+                                rs.getString("notes"))));
+        return byPlan;
     }
 
     public void replaceEntries(long planId, List<SkillPlanEntry> entries) {
@@ -128,10 +111,16 @@ public final class SkillPlanDao {
         });
     }
 
-    private static IllegalStateException nameError(String name, SQLException e) {
-        if (e.getMessage() != null && e.getMessage().contains("UNIQUE")) {
-            return new IllegalStateException("A plan named '" + name + "' already exists for this character", e);
+    private <T> T saveName(String name, Database.ResultWork<T> work) {
+        try {
+            return database.transactionResult("Failed to save the skill plan '" + name + "'", work);
+        } catch (IllegalStateException e) {
+            if (e.getCause() instanceof SQLException cause && cause.getMessage() != null
+                    && cause.getMessage().contains("UNIQUE")) {
+                throw new IllegalStateException("A plan named '" + name + "' already exists for this character",
+                        cause);
+            }
+            throw e;
         }
-        return new IllegalStateException("Failed to save the skill plan '" + name + "'", e);
     }
 }

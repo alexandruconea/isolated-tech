@@ -91,8 +91,8 @@ public final class CorporationTracker {
         return snapshotDao.listBetween(corporationIds, from, to);
     }
 
-    public void delete(TrackerSnapshot snapshot) {
-        snapshotDao.delete(snapshot.characterId(), snapshot.capturedAt());
+    public void delete(List<TrackerSnapshot> snapshots) {
+        snapshotDao.delete(snapshots);
     }
 
     public List<Corporation> corporations() {

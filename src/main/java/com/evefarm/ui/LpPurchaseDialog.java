@@ -1,6 +1,10 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.LpPurchase;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.IskFormatter;
 
 import javax.swing.JComponent;
@@ -21,8 +25,11 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 final class LpPurchaseDialog extends JDialog {
+
+    static final String RECORD = "Record Purchase";
 
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
@@ -67,6 +74,11 @@ final class LpPurchaseDialog extends JDialog {
         otherCostSpinner.addChangeListener(e -> updateSummary());
         pack();
         setLocationRelativeTo(owner);
+    }
+
+    static void record(Window owner, Supplier<LpPurchase> purchase, Consumer<LpPurchase> onSave) {
+        BackgroundLoader.loadToOpen(owner, RECORD, purchase,
+                base -> new LpPurchaseDialog(owner, RECORD, base, onSave).setVisible(true), "the offer");
     }
 
     private void buildUi() {

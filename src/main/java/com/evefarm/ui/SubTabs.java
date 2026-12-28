@@ -48,12 +48,18 @@ class SubTabs extends TabPanel {
     }
 
     void select(Page page) {
+        if (choose(page)) {
+            page.panel().onShown();
+        }
+    }
+
+    boolean choose(Page page) {
         if (!visiblePages.contains(page)) {
-            return;
+            return false;
         }
         show(page);
         settingsDao.set(memoryKey, page.key());
-        page.panel().onShown();
+        return true;
     }
 
     boolean showPages(Set<String> hiddenKeys) {
@@ -72,13 +78,6 @@ class SubTabs extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
-        if (selected != null) {
-            selected.panel().onOpenedAtStart();
-        }
-    }
-
-    @Override
     void onShown() {
         if (selected != null) {
             selected.panel().onShown();
@@ -88,7 +87,9 @@ class SubTabs extends TabPanel {
     @Override
     void refreshCharacterFilter() {
         pages.forEach(page -> page.panel().refreshCharacterFilter());
-        onShown();
+        if (isShowing()) {
+            onShown();
+        }
     }
 
     @Override

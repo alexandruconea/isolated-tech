@@ -1,15 +1,12 @@
 package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
-import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.ItemType;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -43,15 +40,12 @@ public final class ItemTypeDao {
     }
 
     public int count() {
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement("SELECT COUNT(*) FROM sde_item_type");
-                 ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getInt(1) : 0;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to count item types", e);
-            }
-        }
+        return Queries.count(database, "SELECT COUNT(*) FROM sde_item_type", "the item types");
+    }
+
+    public List<ItemType> listAll() {
+        return Queries.list(database, "SELECT type_id, type_name, is_officer FROM sde_item_type", "the item types",
+                ItemTypeDao::item);
     }
 
     public List<ItemType> search(String text, int limit) {
@@ -66,29 +60,12 @@ public final class ItemTypeDao {
 
     public Map<String, ItemType> findByNames(Collection<String> names) {
         Map<String, ItemType> result = new HashMap<>();
-        List<String> distinct = names.stream().filter(name -> name != null && !name.isBlank()).distinct().toList();
-        if (distinct.isEmpty()) {
-            return result;
-        }
-        String placeholders = JdbcUtil.placeholders(distinct.size());
-        String sql = "SELECT type_id, type_name, is_officer FROM sde_item_type WHERE type_name COLLATE NOCASE IN ("
-                + placeholders + ")";
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                for (int i = 0; i < distinct.size(); i++) {
-                    ps.setString(i + 1, distinct.get(i));
-                }
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        ItemType type = new ItemType(rs.getInt("type_id"), rs.getString("type_name"),
-                                rs.getInt("is_officer") == 1);
-                        result.put(type.typeName().toLowerCase(Locale.ROOT), type);
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to look up item types by name", e);
-            }
-        }
+        List<String> wanted = names.stream().filter(name -> name != null && !name.isBlank()).toList();
+        Queries.eachOf(database, "SELECT type_id, type_name, is_officer FROM sde_item_type "
+                + "WHERE type_name COLLATE NOCASE IN (%s)", "the item types", wanted, rs -> {
+            ItemType type = item(rs);
+            result.put(type.typeName().toLowerCase(Locale.ROOT), type);
+        });
         return result;
     }
 
@@ -103,22 +80,13 @@ public final class ItemTypeDao {
     }
 
     private List<ItemType> query(String sql, String pattern, int limit) {
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<ItemType> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, pattern);
-                ps.setInt(2, limit);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new ItemType(rs.getInt("type_id"), rs.getString("type_name"),
-                                rs.getInt("is_officer") == 1));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to search item types", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the item types", ps -> {
+            ps.setString(1, pattern);
+            ps.setInt(2, limit);
+        }, ItemTypeDao::item);
+    }
+
+    private static ItemType item(ResultSet rs) throws SQLException {
+        return new ItemType(rs.getInt("type_id"), rs.getString("type_name"), rs.getInt("is_officer") == 1);
     }
 }

@@ -1,12 +1,13 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.UpdateCategories;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.util.Threads;
 
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
@@ -24,7 +25,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -52,11 +52,7 @@ final class DataUpdater {
 
     private final AppContext appContext;
     private final List<Category> categories;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "evefarm-update");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ExecutorService executor = Threads.single("evefarm-update");
     private final Set<String> pending = new LinkedHashSet<>();
     private final Map<String, Instant> lastRefreshed = new HashMap<>();
     private final List<Runnable> listeners = new ArrayList<>();
@@ -98,6 +94,8 @@ final class DataUpdater {
                                 appContext.killService::refreshKillsFromLogs)),
                 new Category(UpdateCategories.MINING, "Mining Ledger", Duration.ofMinutes(10), true,
                         perCharacter(appContext.miningService::refreshLedgerForCharacter)),
+                new Category(UpdateCategories.PLANETARY, "Planetary Colonies", Duration.ofMinutes(10), true,
+                        perCharacter(appContext.planetaryService::refreshColoniesForCharacter)),
                 new Category(UpdateCategories.STANDINGS, "Standings", Duration.ofHours(1), true,
                         perCharacter(appContext.standingService::refreshStandingsForCharacter)),
                 new Category(UpdateCategories.SKILLS, "Skills", Duration.ofMinutes(5), true,
@@ -161,23 +159,11 @@ final class DataUpdater {
             return;
         }
         reloading = true;
-        new SwingWorker<Map<String, Instant>, Void>() {
-            @Override
-            protected Map<String, Instant> doInBackground() {
-                return appContext.updateCooldownDao.findAll();
-            }
-
-            @Override
-            protected void done() {
-                reloading = false;
-                try {
-                    get().forEach((key, refreshed) -> lastRefreshed.merge(key, refreshed, DataUpdater::later));
-                    fireChanged();
-                } catch (Exception e) {
-                    LOG.log(Level.WARNING, "Couldn't read when the data was last updated", e);
-                }
-            }
-        }.execute();
+        BackgroundLoader.load(appContext.schedulerService::lastRefreshed, saved -> {
+            reloading = false;
+            saved.forEach((key, refreshed) -> lastRefreshed.merge(key, refreshed, DataUpdater::later));
+            fireChanged();
+        }, "the times of the last updates", failure -> reloading = false);
     }
 
     private void run(List<Category> toRun, boolean firstCharacterOnly) {
@@ -203,7 +189,7 @@ final class DataUpdater {
                 }
                 category.step().run(characters, categoryFailures);
                 if (categoryFailures.isEmpty() && !skippedCharacters) {
-                    appContext.updateCooldownDao.markRefreshed(category.key());
+                    appContext.schedulerService.markRefreshed(category.key());
                 }
             } catch (RuntimeException | Error e) {
                 LOG.log(Level.WARNING, "Update failed: " + category.label(), e);
@@ -229,7 +215,7 @@ final class DataUpdater {
 
     private Set<Long> charactersNeedingLogin() {
         try {
-            return appContext.tokenDao.characterIdsNeedingLogin();
+            return appContext.authService.characterIdsNeedingLogin();
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Couldn't check which characters need to log in again", e);
             return Set.of();
@@ -335,7 +321,7 @@ final class DataUpdater {
         while (deepest.getCause() != null && deepest.getCause() != deepest) {
             deepest = deepest.getCause();
         }
-        if (deepest instanceof EsiException esi && esi.statusCode() >= 502 && esi.statusCode() <= 504) {
+        if (deepest instanceof EsiException esi && esi.isServerDown()) {
             return "EVE's servers didn't answer (HTTP " + esi.statusCode() + "). Around 11:00 EVE time that's the "
                     + "daily downtime - try again in a few minutes.";
         }

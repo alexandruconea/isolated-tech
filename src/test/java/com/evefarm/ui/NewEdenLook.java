@@ -18,7 +18,7 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.stream.IntStream;
 
-final class NewEdenLook implements BeforeEachCallback, AfterEachCallback {
+public final class NewEdenLook implements BeforeEachCallback, AfterEachCallback {
 
     static final Color BEHIND = Color.MAGENTA;
 

@@ -31,6 +31,27 @@ class IskTest {
     }
 
     @Test
+    void aDoubtfulAmountSortsBelowTheOnesThatCanBeTrusted() {
+        Isk doubted = Isk.doubted(9_000_000.0, "There is only 1 sell order");
+        List<Isk> amounts = new ArrayList<>(List.of(Isk.of(20), doubted, Isk.NONE));
+
+        amounts.sort(null);
+
+        assertEquals(List.of(Isk.NONE, doubted, Isk.of(20)), amounts);
+        assertEquals("There is only 1 sell order", doubted.doubt());
+        assertTrue(Isk.doubted(null, "why").isEmpty());
+    }
+
+    @Test
+    void bigTotalsAreShownWithoutCents() {
+        Isk whole = Isk.signed(1_234_567.89).withoutCents();
+        assertEquals("1,234,568", whole.toString());
+        assertTrue(whole.isGain());
+        assertEquals(1_234_567.89, whole.doubleValue());
+        assertEquals("", Isk.NONE.withoutCents().toString());
+    }
+
+    @Test
     void theUnitGoesInTheHeaderOnce() {
         assertEquals("Amount (ISK)", Isk.withUnit("Amount"));
         assertEquals("Mission ISK", Isk.withUnit("Mission ISK"));

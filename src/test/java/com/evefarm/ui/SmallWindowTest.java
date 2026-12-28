@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.esi.EsiHttpClient;
@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
+import static com.evefarm.ui.base.Parts.layOut;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockConstruction;
@@ -49,16 +50,6 @@ class SmallWindowTest {
         SwingUtilities.invokeAndWait(() -> look(shown[0], names, hidden));
         assertEquals(List.of(), hidden);
         assertTrue(names.containsAll(List.of(expected)), names::toString);
-    }
-
-    private static void layOut(Container parent) {
-        parent.invalidate();
-        parent.doLayout();
-        for (Component child : parent.getComponents()) {
-            if (child instanceof Container container) {
-                layOut(container);
-            }
-        }
     }
 
     private static void look(Container parent, List<String> names, List<String> hidden) {
@@ -110,15 +101,83 @@ class SmallWindowTest {
 
     @Test
     void npcKills() throws Exception {
-        everythingIsInSight(KillsPanel::new, "Show", "Export PDF...", "All Profiles");
-        everythingIsInSight(SpawnsPanel::new, "Save as .txt...");
-        everythingIsInSight(OfficersPanel::new, "Scan Gamelogs", "Add...", "Save");
+        everythingIsInSight(context -> new KillsPanel(context.tableServices, context.characterService,
+                context.killService, context.killsReportService), "Show", "Export PDF...", "All Profiles");
+        everythingIsInSight(context -> new SpawnsPanel(context.tableServices, context.officerService),
+                "Save as .txt...");
+        everythingIsInSight(context -> new OfficersPanel(context.tableServices, context.officerService,
+                context.killService), "Scan Gamelogs", "Add...", "Save");
     }
 
     @Test
     void whatToBuild() throws Exception {
-        everythingIsInSight(context -> new WhatToBuildPanel(context, () -> null, ranked -> {
+        everythingIsInSight(context -> new WhatToBuildPanel(context.tableServices, context.settingsDao,
+                context.buildRankingService, context.characterService, () -> null, ranked -> {
         }), "Other", "JComboBox Show only one category of products, such as Ship or Charge");
+    }
+
+    @Test
+    void planetary() throws Exception {
+        everythingIsInSight(context -> new PlanetaryPanel(context.planetaryService, context.characterService,
+                context.settingsDao, context.itemIconService), "Only colonies that need attention", "Back to Now");
+    }
+
+    @Test
+    void planetPlanner() throws Exception {
+        for (int tab = 0; tab < 3; tab++) {
+            int shown = tab;
+            everythingIsInSight(context -> {
+                PlanetPlannerPanel page = new PlanetPlannerPanel(context);
+                sideTabs(page).setSelectedIndex(shown);
+                return page;
+            }, "Browse...", "Only", "Extraction and Tax...", "After tax and fees", "Refresh Prices",
+                    "JComboBox What your colonies are going to make");
+        }
+    }
+
+    @Test
+    void planetSchematics() throws Exception {
+        everythingIsInSight(context -> new PlanetSchemaPanel(context, typeId -> {
+        }, typeId -> {
+        }), "Browse...", "Dim what isn't there");
+    }
+
+    @Test
+    void whatToMine() throws Exception {
+        everythingIsInSight(context -> new OreValuesPanel(context, typeId -> {
+        }), "Refresh Prices", "Improved grades", "Pochven", "After tax and fees",
+                "JComboBox Show only what is found near this empire");
+        everythingIsInSight(context -> {
+            OreValuesPanel page = new OreValuesPanel(context, typeId -> {
+            });
+            sideTabs(page).setSelectedIndex(4);
+            return page;
+        }, "Refresh Prices", "After tax and fees");
+    }
+
+    @Test
+    void refining() throws Exception {
+        for (int tab = 0; tab < 3; tab++) {
+            int shown = tab;
+            everythingIsInSight(context -> {
+                RefiningPanel page = new RefiningPanel(context, typeId -> {
+                });
+                sideTabs(page).setSelectedIndex(shown);
+                return page;
+            }, "Refresh Prices", "After tax and fees");
+        }
+    }
+
+    @Test
+    void priceHistory() throws Exception {
+        everythingIsInSight(PriceHistoryPanel::new, "Refresh Prices", "3 months", "All", "Hide outliers", "Forecast",
+                "Lowest to highest");
+    }
+
+    @Test
+    void compareMarkets() throws Exception {
+        everythingIsInSight(context -> new CompareMarketsPanel(context, typeId -> {
+        }), "Refresh Prices", "JComboBox Compare one more trade hub or region");
     }
 
     @Test
@@ -127,14 +186,22 @@ class SmallWindowTest {
     }
 
     @Test
+    void clones() throws Exception {
+        everythingIsInSight(context -> new ClonesPanel(context.cloneService, context.characterService,
+                context.itemIconService), "CharacterCombo null");
+    }
+
+    @Test
     void standings() throws Exception {
-        everythingIsInSight(context -> new StandingsPanel(context, agent -> {
+        everythingIsInSight(context -> new StandingsPanel(context.tableServices, context.settingsDao,
+                context.agentImportService, context.standingService, agent -> {
         }), "Save...", "Load...");
     }
 
     @Test
     void agents() throws Exception {
-        everythingIsInSight(context -> new AgentsPanel(context, agent -> {
+        everythingIsInSight(context -> new AgentsPanel(context.tableServices, context.agentService,
+                context.agentImportService, context.settingsDao, agent -> {
         }), "Refresh Agent Data...", "Show on Map");
     }
 

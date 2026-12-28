@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.ChainTableModel.Line;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.CardTable;
 
 import java.awt.Color;
 
@@ -18,12 +20,12 @@ final class ChainTable extends CardTable {
     }
 
     @Override
-    int indent(boolean head, int column) {
+    protected int indent(boolean head, int column) {
         return !head && "item".equals(key(column)) ? INDENT : 0;
     }
 
     @Override
-    Color textColor(int row, int column) {
+    protected Color textColor(int row, int column) {
         if (!isHead(row)) {
             return UiColors.blend(getForeground(), UiColors.muted(), 0.5);
         }

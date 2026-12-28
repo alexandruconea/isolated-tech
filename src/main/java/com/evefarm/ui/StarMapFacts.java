@@ -6,6 +6,7 @@ import com.evefarm.model.StarMap;
 import com.evefarm.model.SystemHolder;
 import com.evefarm.model.SystemKills;
 import com.evefarm.model.WarfareSystem;
+import com.evefarm.service.IntelService;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.util.DateUtil;
@@ -52,6 +53,20 @@ final class StarMapFacts {
             facts.add(new Fact("Your NPC kills", StarMapLook.count(mine.npcKills().get(id))));
         }
         return facts;
+    }
+
+    static List<Fact> pin(String note) {
+        return note.isEmpty() ? List.of() : List.of(new Fact("Your pin", note));
+    }
+
+    static List<Fact> intel(IntelService.Report report, Instant now) {
+        if (report == null) {
+            return List.of();
+        }
+        String seen = Stream.of(DateUtil.span(Duration.between(report.at(), now)) + " ago",
+                        report.plus() > 0 ? "+" + report.plus() : "", String.join(", ", report.ships()))
+                .filter(part -> !part.isBlank()).collect(Collectors.joining("  ·  "));
+        return List.of(new Fact("Reported hostile", seen));
     }
 
     static List<Fact> wormholes(StarMap map, int system, Shortcuts shortcuts, Instant now) {

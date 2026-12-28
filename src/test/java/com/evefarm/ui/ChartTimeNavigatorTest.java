@@ -112,6 +112,31 @@ class ChartTimeNavigatorTest {
     }
 
     @Test
+    void aChosenTimeIsShownAtOnceWithItsOwnValues() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            navigator.jumpInto(new Range(3 * DAY, 10 * DAY));
+            assertFalse(navigator.isGliding());
+            assertEquals(3 * DAY, time.getLowerBound(), 1);
+            assertEquals(10 * DAY, time.getUpperBound(), 1);
+            assertEquals(105, values.getUpperBound(), 1e-6, "the spike is out of sight");
+
+            navigator.jumpInto(new Range(-500 * DAY, 500 * DAY));
+            assertTrue(time.isAutoRange(), "longer than everything there is");
+        });
+    }
+
+    @Test
+    void aChosenTimeCanBeGlidedTo() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            navigator.glideInto(new Range(3 * DAY, 10 * DAY));
+            assertTrue(navigator.isGliding());
+            arrive();
+            assertEquals(7 * DAY, time.getRange().getLength(), DAY / 1000.0);
+            assertEquals(105, values.getUpperBound(), 1e-6);
+        });
+    }
+
+    @Test
     void theValuesFollowWhatIsInSight() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             wheel(0, -8);

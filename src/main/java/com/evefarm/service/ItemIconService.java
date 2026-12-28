@@ -1,7 +1,8 @@
 package com.evefarm.service;
 
-import com.evefarm.esi.EsiConfig;
 import com.evefarm.util.Http;
+import com.evefarm.util.Threads;
+import com.evefarm.util.WebService;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
@@ -17,8 +18,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.ConnectException;
-import java.net.URI;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,9 +44,9 @@ public final class ItemIconService {
     public static final int RENDER_SIZE = 20;
     private static final int CONCURRENCY = 6;
     private static final int KEPT_IN_MEMORY = 3_000;
-    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(15);
     private static final Duration OFFLINE_PAUSE = Duration.ofSeconds(30);
     private static final Duration FAILED_IMAGE_PAUSE = Duration.ofMinutes(10);
+    static final Duration FRESH = Duration.ofDays(30);
 
     public record EveImage(String category, long id, String variation) {
 
@@ -71,9 +70,8 @@ public final class ItemIconService {
             return new EveImage("types", typeId, copy ? "bpc" : "bp");
         }
 
-        List<String> urls() {
-            return variations().map(name -> "https://images.evetech.net/" + category + "/" + id + "/" + name
-                    + "?size=64").toList();
+        List<String> paths() {
+            return variations().map(name -> "/" + category + "/" + id + "/" + name + "?size=64").toList();
         }
 
         private Stream<String> variations() {
@@ -92,7 +90,10 @@ public final class ItemIconService {
     private record Picture(EveImage image, int pixels) {
     }
 
+    private final WebService images = new WebService("EVE's image server",
+            new Http.Limits(Duration.ofSeconds(15), Duration.ofMinutes(1), 8));
     private final Executor executor = newestFirst();
+    private final Executor refresher = Threads.single("item-icon-refresh");
     private final Map<Picture, BufferedImage> pictures = new LinkedHashMap<>(256, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Picture, BufferedImage> eldest) {
@@ -102,10 +103,16 @@ public final class ItemIconService {
     private final Map<Picture, Set<Component>> waiting = new HashMap<>();
     private final Map<EveImage, Instant> retryAt = new HashMap<>();
     private final Path cacheFolder;
+    private final String server;
     private volatile Instant offlineUntil = Instant.EPOCH;
 
     public ItemIconService(Path cacheFolder) {
+        this(cacheFolder, "https://images.evetech.net");
+    }
+
+    ItemIconService(Path cacheFolder, String server) {
         this.cacheFolder = cacheFolder;
+        this.server = server;
     }
 
     private static Executor newestFirst() {
@@ -115,11 +122,8 @@ public final class ItemIconService {
                 return offerFirst(task);
             }
         };
-        return new ThreadPoolExecutor(CONCURRENCY, CONCURRENCY, 0, TimeUnit.SECONDS, tasks, task -> {
-            Thread thread = new Thread(task, "item-icon-fetch");
-            thread.setDaemon(true);
-            return thread;
-        });
+        return new ThreadPoolExecutor(CONCURRENCY, CONCURRENCY, 0, TimeUnit.SECONDS, tasks,
+                Threads.named("item-icon-fetch"));
     }
 
     public Icon liveImage(EveImage image, int size) {
@@ -197,16 +201,36 @@ public final class ItemIconService {
 
     private BufferedImage read(EveImage image) {
         Path cacheFile = cacheFolder.resolve(image.cacheFileName());
+        BufferedImage saved = saved(cacheFile);
+        if (saved == null) {
+            return fetched(image, cacheFile);
+        }
+        if (isOld(cacheFile)) {
+            refresher.execute(() -> {
+                if (isOld(cacheFile)) {
+                    fetched(image, cacheFile);
+                }
+            });
+        }
+        return saved;
+    }
+
+    private static BufferedImage saved(Path cacheFile) {
         try {
-            BufferedImage cached = Files.exists(cacheFile) ? decoded(Files.readAllBytes(cacheFile)) : null;
-            if (cached != null) {
-                return cached;
-            }
+            return Files.exists(cacheFile) ? decoded(Files.readAllBytes(cacheFile)) : null;
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Failed to read the cached image " + cacheFile.getFileName(), e);
+            return null;
         }
-        for (String url : image.urls()) {
-            byte[] bytes = download(url);
+    }
+
+    private static boolean isOld(Path cacheFile) {
+        return cacheFile.toFile().lastModified() < Instant.now().minus(FRESH).toEpochMilli();
+    }
+
+    private BufferedImage fetched(EveImage image, Path cacheFile) {
+        for (String path : image.paths()) {
+            byte[] bytes = download(server + path);
             BufferedImage downloaded = bytes == null ? null : decoded(bytes);
             if (downloaded != null) {
                 try {
@@ -244,25 +268,17 @@ public final class ItemIconService {
         if (Instant.now().isBefore(offlineUntil)) {
             return null;
         }
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("User-Agent", EsiConfig.USER_AGENT)
-                .GET()
-                .build();
         try {
-            HttpResponse<byte[]> response =
-                    Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofByteArray(), SILENCE_LIMIT);
-            return response.statusCode() / 100 == 2 ? response.body() : null;
-        } catch (ConnectException e) {
-            offlineUntil = Instant.now().plus(OFFLINE_PAUSE);
-            LOG.warning("Couldn't connect to " + request.uri().getHost() + " (" + e + "); not fetching icons for "
-                    + OFFLINE_PAUSE.toSeconds() + " seconds");
-            return null;
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
+            HttpResponse<Http.Body> response = images.ask(Http.request(url).GET());
+            return Http.isGood(response) ? response.body().bytes() : null;
+        } catch (IllegalStateException e) {
+            if (e.getCause() instanceof ConnectException) {
+                offlineUntil = Instant.now().plus(OFFLINE_PAUSE);
+                LOG.warning(e.getMessage() + " (" + e.getCause() + "); not fetching icons for "
+                        + OFFLINE_PAUSE.toSeconds() + " seconds");
+            } else {
+                LOG.log(Level.WARNING, "Failed to fetch " + url, e);
             }
-            LOG.log(Level.WARNING, "Failed to fetch " + url, e);
             return null;
         }
     }

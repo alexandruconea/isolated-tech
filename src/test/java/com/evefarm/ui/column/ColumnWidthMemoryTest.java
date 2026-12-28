@@ -3,7 +3,6 @@ package com.evefarm.ui.column;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.TableColumnStateDao;
-import com.evefarm.ui.TableStyler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

@@ -7,6 +7,7 @@ import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.model.MarketPlace;
 import com.evefarm.model.OrderCompetition;
 
 import java.time.Clock;
@@ -127,7 +128,7 @@ public final class MarketWatchService {
                 try {
                     return Optional.of(marketsApi.listRegionOrders(order.regionId(), order.typeId()));
                 } catch (EsiException e) {
-                    if (e.statusCode() == 420 || e.statusCode() == 429 || ++unreadable > MAX_UNREADABLE_MARKETS) {
+                    if (e.isLimit() || ++unreadable > MAX_UNREADABLE_MARKETS) {
                         throw e;
                     }
                     LOG.warning("Couldn't read the market orders of type " + order.typeId() + " in region "
@@ -140,7 +141,8 @@ public final class MarketWatchService {
 
     static OptionalDouble bestCompetitor(MarketOrderDto mine, List<MarketOrderDto> market, Set<Long> ownOrderIds) {
         DoubleStream prices = market.stream()
-                .filter(other -> other.isBuyOrder() == mine.isBuyOrder() && other.locationId() == mine.locationId())
+                .filter(other -> other.isBuyOrder() == mine.isBuyOrder() && (other.locationId() == mine.locationId()
+                        || MarketPlace.isSoldEverywhere(mine.typeId())))
                 .filter(other -> !ownOrderIds.contains(other.orderId()))
                 .mapToDouble(MarketOrderDto::price);
         return mine.isBuyOrder() ? prices.max() : prices.min();

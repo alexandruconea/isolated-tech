@@ -12,6 +12,13 @@ import com.evefarm.service.JumpService;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapList.Entry;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.ClipboardText;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
@@ -28,8 +35,6 @@ import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -115,8 +120,7 @@ final class StarMapJumpPane extends JPanel {
         fromField.addActionListener(e -> typed());
         toField.addActionListener(e -> typed());
         throughField.addActionListener(e -> stopTyped());
-        copyButton.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(asText()), null));
+        copyButton.addActionListener(e -> ClipboardText.copy(this, asText()));
     }
 
     private void buildUi() {
@@ -127,10 +131,7 @@ final class StarMapJumpPane extends JPanel {
         swapButton.setToolTipText("Swap the start and the destination");
         swapButton.addActionListener(e -> actions.change(jumps::swap));
         JButton clearButton = new JButton("Clear", Icons.CLEAR);
-        clearButton.addActionListener(e -> {
-            List.of(fromField, toField, throughField).forEach(field -> field.setText(""));
-            actions.change(jumps::clear);
-        });
+        clearButton.addActionListener(e -> actions.change(this::clear));
         copyButton.setToolTipText("Copy the stops of this way");
 
         JPanel form = new JPanel(new GridBagLayout());
@@ -177,6 +178,11 @@ final class StarMapJumpPane extends JPanel {
 
     StarMapJumps jumps() {
         return jumps;
+    }
+
+    void clear() {
+        List.of(fromField, toField, throughField).forEach(field -> field.setText(""));
+        jumps.clear();
     }
 
     void load() {
@@ -297,7 +303,7 @@ final class StarMapJumpPane extends JPanel {
     static String headline(Way way) {
         int jumps = way.stops().size() - 1;
         int gates = way.gates().size() - 1;
-        return Stream.of(jumps == 0 ? "" : jumps == 1 ? "1 jump" : jumps + " jumps", gates == 0 ? ""
+        return Stream.of(jumps == 0 ? "" : Text.count(jumps, "jump"), gates == 0 ? ""
                 : StarMapJumpSteps.gates(gates)).filter(part -> !part.isEmpty()).collect(Collectors.joining(", "));
     }
 

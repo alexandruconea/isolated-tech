@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.ui.FlatScrollPaneBorder;
 
 public final class NewEdenScrollPaneBorder extends FlatScrollPaneBorder {

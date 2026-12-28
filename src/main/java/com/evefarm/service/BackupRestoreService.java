@@ -9,6 +9,7 @@ import com.evefarm.util.TokenCipher;
 import org.sqlite.SQLiteConfig;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -49,15 +50,21 @@ public final class BackupRestoreService {
     private static final DateTimeFormatter AUTO_BACKUP_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm");
     private static final Pattern AUTO_BACKUP_NAME =
             Pattern.compile("^evefarm-auto-(\\d{4}-\\d{2}-\\d{2}_\\d{4})\\.db$");
+    private static final String UNFINISHED_AUTO_BACKUPS = "{,.}" + AUTO_BACKUP_PREFIX + "*.partial*";
+    private static final Duration UNFINISHED_FOR_GOOD = Duration.ofDays(1);
     static final int KEEP_BEFORE_RESTORE = 3;
     private static final String BEFORE_RESTORE_PREFIX = "evefarm-before-restore-";
     private static final Pattern BEFORE_RESTORE_NAME = Pattern.compile("^evefarm-before-restore-\\d{8}-\\d{6}\\.db$");
+    private static final List<String> SIDE_FILES = List.of("-wal", "-shm");
 
     private final Database database;
     private final SettingsDao settingsDao;
     private final Supplier<Path> gamelogDirectory;
 
     public record Staged(List<String> toAddAgain, int gamelogsRestored, Path gamelogDirectory) {
+    }
+
+    public record Restore(Optional<Path> previous, boolean failed) {
     }
 
     public BackupRestoreService(Database database, SettingsDao settingsDao, Supplier<Path> gamelogDirectory) {
@@ -80,17 +87,13 @@ public final class BackupRestoreService {
         Files.createDirectories(target.getParent());
         Path partial = target.resolveSibling("." + target.getFileName() + "." + UUID.randomUUID() + ".partial");
         try {
-            synchronized (database) {
-                try (Statement statement = database.connection().createStatement()) {
-                    statement.execute("VACUUM INTO '" + partial.toString().replace("'", "''") + "'");
-                } catch (SQLException e) {
-                    throw new IOException("Failed to write the backup to " + target, e);
-                }
-            }
+            database.copyTo(partial);
             BackupGamelogs.addTo(partial, gamelogDirectory.get());
             backupPassword().ifPresent(password ->
                     BackupLogins.addPortableCopies(partial, new PasswordProtection(password)));
             moveReplacing(partial, target);
+        } catch (SQLException e) {
+            throw new IOException("Failed to write the backup to " + target, e);
         } finally {
             Files.deleteIfExists(partial);
         }
@@ -122,11 +125,9 @@ public final class BackupRestoreService {
         Path normalizedTarget = target.toAbsolutePath().normalize();
         Path normalizedLive = liveDatabase.toAbsolutePath().normalize();
         Path normalizedPending = pendingRestore.toAbsolutePath().normalize();
-        List<Path> reserved = List.of(
-                normalizedLive,
-                normalizedLive.resolveSibling(normalizedLive.getFileName() + "-wal"),
-                normalizedLive.resolveSibling(normalizedLive.getFileName() + "-shm"),
-                normalizedPending);
+        List<Path> reserved = new ArrayList<>(sideFiles(normalizedLive));
+        reserved.add(normalizedLive);
+        reserved.add(normalizedPending);
         for (Path path : reserved) {
             if (normalizedTarget.equals(path)
                     || (Files.exists(normalizedTarget) && Files.exists(path)
@@ -175,8 +176,12 @@ public final class BackupRestoreService {
             Path directory = configured.get();
             Files.createDirectories(directory);
             Path partial = directory.resolve(file.getFileName() + ".partial");
-            Files.copy(file, partial, StandardCopyOption.REPLACE_EXISTING);
-            moveReplacing(partial, directory.resolve(file.getFileName()));
+            try {
+                Files.copy(file, partial, StandardCopyOption.REPLACE_EXISTING);
+                moveReplacing(partial, directory.resolve(file.getFileName()));
+            } finally {
+                deleteIfExists(partial);
+            }
             prune(directory);
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Couldn't copy the automatic backup to " + extra, e);
@@ -184,8 +189,14 @@ public final class BackupRestoreService {
     }
 
     private static void prune(Path directory) throws IOException {
-        for (Path file : backupsToDelete(listAutoBackups(directory))) {
-            Files.deleteIfExists(file);
+        backupsToDelete(listAutoBackups(directory)).forEach(BackupRestoreService::deleteIfExists);
+        long longAgo = System.currentTimeMillis() - UNFINISHED_FOR_GOOD.toMillis();
+        try (DirectoryStream<Path> unfinished = Files.newDirectoryStream(directory, UNFINISHED_AUTO_BACKUPS)) {
+            for (Path file : unfinished) {
+                if (file.toFile().lastModified() < longAgo) {
+                    deleteIfExists(file);
+                }
+            }
         }
     }
 
@@ -260,8 +271,8 @@ public final class BackupRestoreService {
     static String checkUpgradedCopy(Path file) {
         Path copy = null;
         try {
-            copy = Files.createTempFile("evefarm-restore-check-", ".db");
-            Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+            copy = Files.createTempFile(AppPaths.createAppDataDir(), "restore-check-", ".db");
+            copyContent(file, copy);
             Database restored = new Database(copy.toString());
             Database reference = new Database(":memory:");
             try {
@@ -278,9 +289,14 @@ public final class BackupRestoreService {
         } finally {
             if (copy != null) {
                 deleteIfExists(copy);
-                deleteIfExists(copy.resolveSibling(copy.getFileName() + "-wal"));
-                deleteIfExists(copy.resolveSibling(copy.getFileName() + "-shm"));
+                sideFiles(copy).forEach(BackupRestoreService::deleteIfExists);
             }
+        }
+    }
+
+    private static void copyContent(Path from, Path to) throws IOException {
+        try (OutputStream out = Files.newOutputStream(to)) {
+            Files.copy(from, out);
         }
     }
 
@@ -339,7 +355,7 @@ public final class BackupRestoreService {
         BackupLogins.Here here = BackupLogins.here(database);
         Path partial = pending.resolveSibling("." + pending.getFileName() + "." + UUID.randomUUID() + ".partial");
         try {
-            Files.copy(source, partial, StandardCopyOption.REPLACE_EXISTING);
+            copyContent(source, partial);
             List<String> toAddAgain;
             BackupGamelogs.Restored gamelogs;
             Database staged = new Database(partial.toString());
@@ -362,39 +378,40 @@ public final class BackupRestoreService {
             return new Staged(toAddAgain, gamelogs.files(), gamelogs.directory());
         } finally {
             Files.deleteIfExists(partial);
-            Files.deleteIfExists(partial.resolveSibling(partial.getFileName() + "-wal"));
-            Files.deleteIfExists(partial.resolveSibling(partial.getFileName() + "-shm"));
+            deleteSideFiles(partial);
         }
     }
 
-    public static Optional<Path> applyPendingRestoreIfAny() {
-        Path pending = AppPaths.pendingRestoreFile();
+    public static Restore applyPendingRestoreIfAny() {
+        return applyRestore(AppPaths.pendingRestoreFile(), AppPaths.databaseFile());
+    }
+
+    static Restore applyRestore(Path pending, Path live) {
         if (!Files.exists(pending)) {
-            return Optional.empty();
+            return new Restore(Optional.empty(), false);
         }
-        Path live = AppPaths.databaseFile();
-        Path liveWal = live.resolveSibling(live.getFileName() + "-wal");
-        Path liveShm = live.resolveSibling(live.getFileName() + "-shm");
+        Path previous = live.resolveSibling(BEFORE_RESTORE_PREFIX + LocalDateTime.now().format(TIMESTAMP) + ".db");
         try {
-            Path safetyBackup = null;
-            if (Files.exists(live)) {
-                String suffix = LocalDateTime.now().format(TIMESTAMP);
-                safetyBackup = live.resolveSibling(BEFORE_RESTORE_PREFIX + suffix + ".db");
-                Files.copy(live, safetyBackup, StandardCopyOption.REPLACE_EXISTING);
-                copyIfExists(liveWal, live.resolveSibling(BEFORE_RESTORE_PREFIX + suffix + ".db-wal"));
-                copyIfExists(liveShm, live.resolveSibling(BEFORE_RESTORE_PREFIX + suffix + ".db-shm"));
-                LOG.info("Backed up pre-restore database to " + safetyBackup);
+            boolean hadData = Files.exists(live);
+            if (hadData) {
+                Files.copy(live, previous, StandardCopyOption.REPLACE_EXISTING);
+                copyMissingSideFiles(live, previous);
+                LOG.info("Backed up pre-restore database to " + previous);
             }
-            Files.move(pending, live, StandardCopyOption.REPLACE_EXISTING);
-            deleteIfExists(liveWal);
-            deleteIfExists(liveShm);
+            deleteSideFiles(live);
+            moveReplacing(pending, live);
             LOG.info("Applied staged database restore from " + pending);
             pruneBeforeRestoreCopies(live.toAbsolutePath().getParent(), KEEP_BEFORE_RESTORE);
-            return Optional.ofNullable(safetyBackup);
+            return new Restore(hadData ? Optional.of(previous) : Optional.empty(), false);
         } catch (IOException e) {
             LOG.log(Level.SEVERE, "Failed to apply staged database restore - keeping the previous database", e);
+            try {
+                copyMissingSideFiles(previous, live);
+            } catch (IOException notPutBack) {
+                LOG.log(Level.SEVERE, "The previous database is complete only in " + previous, notPutBack);
+            }
             deleteIfExists(pending);
-            return Optional.empty();
+            return new Restore(Optional.empty(), true);
         }
     }
 
@@ -413,8 +430,7 @@ public final class BackupRestoreService {
         copies.sort(Comparator.comparing((Path file) -> file.getFileName().toString()).reversed());
         for (Path old : copies.subList(Math.min(keep, copies.size()), copies.size())) {
             deleteIfExists(old);
-            deleteIfExists(old.resolveSibling(old.getFileName() + "-wal"));
-            deleteIfExists(old.resolveSibling(old.getFileName() + "-shm"));
+            sideFiles(old).forEach(BackupRestoreService::deleteIfExists);
         }
     }
 
@@ -424,21 +440,29 @@ public final class BackupRestoreService {
     }
 
     static void putBack(Path previous, Path live) throws IOException {
+        deleteSideFiles(live);
         Files.copy(previous, live, StandardCopyOption.REPLACE_EXISTING);
-        for (String suffix : List.of("-wal", "-shm")) {
-            Path saved = previous.resolveSibling(previous.getFileName() + suffix);
-            Path current = live.resolveSibling(live.getFileName() + suffix);
-            if (Files.exists(saved)) {
-                Files.copy(saved, current, StandardCopyOption.REPLACE_EXISTING);
-            } else {
-                Files.deleteIfExists(current);
-            }
+        copyMissingSideFiles(previous, live);
+    }
+
+    private static List<Path> sideFiles(Path databaseFile) {
+        return SIDE_FILES.stream()
+                .map(suffix -> databaseFile.resolveSibling(databaseFile.getFileName() + suffix)).toList();
+    }
+
+    private static void deleteSideFiles(Path databaseFile) throws IOException {
+        for (Path file : sideFiles(databaseFile)) {
+            Files.deleteIfExists(file);
         }
     }
 
-    private static void copyIfExists(Path source, Path destination) throws IOException {
-        if (Files.exists(source)) {
-            Files.copy(source, destination, StandardCopyOption.REPLACE_EXISTING);
+    private static void copyMissingSideFiles(Path from, Path to) throws IOException {
+        List<Path> sources = sideFiles(from);
+        List<Path> targets = sideFiles(to);
+        for (int i = 0; i < sources.size(); i++) {
+            if (Files.exists(sources.get(i)) && Files.notExists(targets.get(i))) {
+                Files.copy(sources.get(i), targets.get(i));
+            }
         }
     }
 

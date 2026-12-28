@@ -3,6 +3,10 @@ package com.evefarm.ui;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.ui.StarMapList.Entry;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;

@@ -4,10 +4,15 @@ import java.text.FieldPosition;
 import java.text.NumberFormat;
 import java.text.ParsePosition;
 import java.util.Locale;
+import java.util.function.DoubleSupplier;
 
 final class CompactIskNumberFormat extends NumberFormat {
 
+    private static final int MOST_DECIMALS = 4;
+    private static final double ROUNDING = 1e-9;
+
     private final int decimals;
+    private final transient DoubleSupplier step;
 
     CompactIskNumberFormat() {
         this(1);
@@ -15,6 +20,12 @@ final class CompactIskNumberFormat extends NumberFormat {
 
     CompactIskNumberFormat(int decimals) {
         this.decimals = decimals;
+        this.step = null;
+    }
+
+    CompactIskNumberFormat(DoubleSupplier step) {
+        this.decimals = 1;
+        this.step = step;
     }
 
     @Override
@@ -52,10 +63,15 @@ final class CompactIskNumberFormat extends NumberFormat {
             divisor = 1d;
             suffix = "";
         }
-        String number = String.format(Locale.US, "%,." + decimals + "f", value / divisor);
+        int shown = step == null ? decimals : Math.max(decimals, decimalsOf(step.getAsDouble() / divisor));
+        String number = String.format(Locale.US, "%,." + shown + "f", value / divisor);
         if (number.contains(".")) {
             number = number.replaceAll("0+$", "").replaceAll("\\.$", "");
         }
         return number + suffix;
+    }
+
+    private static int decimalsOf(double step) {
+        return step <= 0 ? 0 : (int) Math.clamp(-Math.floor(Math.log10(step) + ROUNDING), 0, MOST_DECIMALS);
     }
 }

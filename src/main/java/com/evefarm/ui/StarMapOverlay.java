@@ -7,6 +7,7 @@ import com.evefarm.model.EveCharacter;
 import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.service.CharacterLocationService.Located;
+import com.evefarm.service.IntelService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.StarMapLiveService.Live;
@@ -18,6 +19,10 @@ import com.evefarm.ui.StarMapOverlaySettings.Part;
 import com.evefarm.ui.StarMapOverlaySettings.Piece;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
 import com.evefarm.ui.StarMapOverlaySettings.When;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -61,6 +66,14 @@ final class StarMapOverlay {
         MyData mine();
 
         Set<Integer> avoided();
+
+        default Set<Integer> hostiles() {
+            return Set.of();
+        }
+
+        default int hostileRange() {
+            return IntelService.DEFAULT_ALERT_JUMPS;
+        }
 
         List<Integer> way(int from);
 
@@ -150,6 +163,10 @@ final class StarMapOverlay {
 
     JComponent control() {
         return control;
+    }
+
+    boolean isOn() {
+        return settings.isOn();
     }
 
     boolean isShown() {
@@ -344,7 +361,8 @@ final class StarMapOverlay {
             closeUp = new StarMapCloseUp(map);
         }
         return StarMapOverlayScene.of(closeUp, look(map), here, way, around.shortcuts(), around.avoided(),
-                new Crew(me, others), around.live(), settings);
+                new Crew(me, others), around.live(), settings)
+                .warning(around.hostiles(), around.hostileRange(), settings.shows(Part.DANGER_AHEAD));
     }
 
     private static int system(StarMap map, Located place) {

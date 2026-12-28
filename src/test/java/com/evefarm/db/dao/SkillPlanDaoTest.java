@@ -47,6 +47,23 @@ class SkillPlanDaoTest {
     }
 
     @Test
+    void theSkillsOfAllPlansOfACharacterAreReadAtOnce() {
+        long other = PILOT + 1;
+        new CharacterDao(database).upsert(other, "Other", List.of(), "owner");
+        SkillPlan cruisers = plans.create(PILOT, "Cruisers");
+        plans.create(PILOT, "Empty");
+        SkillPlan guns = plans.create(PILOT, "Guns");
+        List<SkillPlanEntry> two = List.of(new SkillPlanEntry(3301, 1, true, null),
+                new SkillPlanEntry(3300, 1, false, "first"));
+        List<SkillPlanEntry> one = List.of(new SkillPlanEntry(3300, 1, true, null));
+        plans.replaceEntries(cruisers.planId(), two);
+        plans.replaceEntries(guns.planId(), one);
+        plans.replaceEntries(plans.create(other, "Cruisers").planId(), one);
+
+        assertEquals(Map.of(cruisers.planId(), two, guns.planId(), one), plans.entriesByPlan(PILOT));
+    }
+
+    @Test
     void twoPlansOfOneCharacterCannotShareAName() {
         plans.create(PILOT, "Cruisers");
 

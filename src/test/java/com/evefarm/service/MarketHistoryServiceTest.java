@@ -33,7 +33,7 @@ class MarketHistoryServiceTest {
     private static final int OLD_ITEM = 600;
 
     private static MarketHistoryDto bought(String date, long volume) {
-        return new MarketHistoryDto(date, volume, 10.0, 10.0, 8.0);
+        return new MarketHistoryDto(date, volume, 10.0, 10.0, 8.0, 0);
     }
 
     @Test
@@ -51,9 +51,9 @@ class MarketHistoryServiceTest {
 
     @Test
     void onlyWhatWasBoughtFromSellOrdersCounts() {
-        MarketHistoryDto mostlyFromSellOrders = new MarketHistoryDto("2026-10-08", 40, 17.5, 20.0, 10.0);
-        MarketHistoryDto allIntoBuyOrders = new MarketHistoryDto("2026-10-07", 30, 10.0, 20.0, 10.0);
-        MarketHistoryDto onePrice = new MarketHistoryDto("2026-10-06", 2, 15.0, 15.0, 15.0);
+        MarketHistoryDto mostlyFromSellOrders = new MarketHistoryDto("2026-10-08", 40, 17.5, 20.0, 10.0, 0);
+        MarketHistoryDto allIntoBuyOrders = new MarketHistoryDto("2026-10-07", 30, 10.0, 20.0, 10.0, 0);
+        MarketHistoryDto onePrice = new MarketHistoryDto("2026-10-06", 2, 15.0, 15.0, 15.0, 0);
 
         assertEquals(0.75, MarketHistoryService.boughtFromSellOrders(mostlyFromSellOrders), 1e-9);
         assertEquals(0.0, MarketHistoryService.boughtFromSellOrders(allIntoBuyOrders), 1e-9);
@@ -73,7 +73,7 @@ class MarketHistoryServiceTest {
         List<MarketHistoryDto> history = new ObjectMapper().readValue(json, new TypeReference<>() {
         });
 
-        assertEquals(List.of(new MarketHistoryDto("2026-10-09", 47, 42750638.3, 46340000.0, 30220000.0)),
+        assertEquals(List.of(new MarketHistoryDto("2026-10-09", 47, 42750638.3, 46340000.0, 30220000.0, 38)),
                 history);
     }
 

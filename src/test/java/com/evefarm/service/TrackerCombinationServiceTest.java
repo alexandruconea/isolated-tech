@@ -61,7 +61,8 @@ class TrackerCombinationServiceTest {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         WalletJournalDao journalDao = new WalletJournalDao(database);
         IncomeSources incomeSources = new IncomeSources(journalDao, new WalletTransactionDao(database), null,
-                null, null, null, null, null, new LpPurchaseDao(database), null, settingsDao, clock);
+                null, null, null, null, null, new LpPurchaseDao(database), null, settingsDao,
+                new LpTargetSettings(settingsDao), clock);
         corporationDao = new CorporationDao(database);
         corporationSnapshotDao = new CorporationSnapshotDao(database);
         CorporationTracker corporations = new CorporationTracker(corporationDao,
@@ -292,5 +293,9 @@ class TrackerCombinationServiceTest {
                 "only what the items made beyond the LP at the target");
         assertEquals(0, service.earnedPerDay(both, Set.of(1L), Set.of(), WINDOW).get(IncomeSources.Source.LP_SALES),
                 0.01, "the LP was Bravo's");
+
+        new LpTargetSettings(settingsDao).set(1000180, 700);
+        assertEquals((beyondTarget + 100_000 * 300.0) / 30, service.earnedPerDay(both, Set.of(2L), Set.of(), WINDOW)
+                .get(IncomeSources.Source.LP_SALES), 0.01, "at the target of the corporation it was bought from");
     }
 }

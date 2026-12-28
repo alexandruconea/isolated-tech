@@ -1,11 +1,9 @@
 package com.evefarm.tray;
 
+import com.evefarm.util.Bundled;
+
 import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -160,10 +158,6 @@ final class TrayItem {
         if (!PATH.equals(path) && !MENU_PATH.equals(path)) {
             throw new IllegalArgumentException("There is no object " + path);
         }
-        try (InputStream in = TrayItem.class.getResourceAsStream("/dbus" + path + ".xml")) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return Bundled.text("/dbus" + path + ".xml");
     }
 }

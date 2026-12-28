@@ -9,6 +9,8 @@ import com.evefarm.model.JumpPilot;
 import com.evefarm.model.JumpSkills;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.JumpPlanner.Stops;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.Tile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

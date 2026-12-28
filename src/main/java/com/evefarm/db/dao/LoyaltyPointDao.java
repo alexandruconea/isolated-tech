@@ -14,7 +14,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,21 +74,12 @@ public final class LoyaltyPointDao {
     }
 
     public Map<Long, LoyaltyPointCheck> checks() {
-        synchronized (database) {
-            Map<Long, LoyaltyPointCheck> result = new HashMap<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT character_id, checked_at, next_read_at FROM loyalty_point_check");
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
+        return Queries.map(database, "SELECT character_id, checked_at, next_read_at FROM loyalty_point_check",
+                "when the LP was read", rs -> rs.getLong("character_id"), rs -> {
                     String nextRead = rs.getString("next_read_at");
-                    result.put(rs.getLong("character_id"), new LoyaltyPointCheck(Instant.parse(
-                            rs.getString("checked_at")), nextRead == null ? null : Instant.parse(nextRead)));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read when the LP was read", e);
-            }
-            return result;
-        }
+                    return new LoyaltyPointCheck(Instant.parse(rs.getString("checked_at")),
+                            nextRead == null ? null : Instant.parse(nextRead));
+                });
     }
 
     private static String lastCheck(Connection connection, long characterId) throws SQLException {
@@ -160,25 +150,14 @@ public final class LoyaltyPointDao {
                 WHERE c.removed_at IS NULL
                 ORDER BY h.recorded_at DESC, c.character_name, corporation_name
                 """;
-        synchronized (database) {
-            List<LoyaltyPointHistoryRow> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(new LoyaltyPointHistoryRow(
-                            rs.getLong("character_id"),
-                            rs.getString("character_name"),
-                            rs.getLong("corporation_id"),
-                            rs.getString("corporation_name"),
-                            rs.getLong("loyalty_points"),
-                            JdbcUtil.getNullableLong(rs, "change"),
-                            rs.getString("recorded_at")));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the loyalty point history", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the loyalty point history", rs -> new LoyaltyPointHistoryRow(
+                rs.getLong("character_id"),
+                rs.getString("character_name"),
+                rs.getLong("corporation_id"),
+                rs.getString("corporation_name"),
+                rs.getLong("loyalty_points"),
+                JdbcUtil.getNullableLong(rs, "change"),
+                rs.getString("recorded_at")));
     }
 
     public List<LpGain> listGains() {
@@ -202,21 +181,12 @@ public final class LoyaltyPointDao {
                 WHERE gained > 0
                 ORDER BY recorded_at, character_name, corporation_name
                 """;
-        synchronized (database) {
-            List<LpGain> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String since = rs.getString("checked_since");
-                    result.add(new LpGain(rs.getLong("character_id"), rs.getString("character_name"),
-                            rs.getLong("corporation_id"), rs.getString("corporation_name"), rs.getLong("gained"),
-                            Instant.parse(rs.getString("recorded_at")), since == null ? null : Instant.parse(since)));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the LP earned", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the LP earned", rs -> {
+            String since = rs.getString("checked_since");
+            return new LpGain(rs.getLong("character_id"), rs.getString("character_name"),
+                    rs.getLong("corporation_id"), rs.getString("corporation_name"), rs.getLong("gained"),
+                    Instant.parse(rs.getString("recorded_at")), since == null ? null : Instant.parse(since));
+        });
     }
 
     public Map<Long, Instant> firstRecorded() {
@@ -227,18 +197,8 @@ public final class LoyaltyPointDao {
                 WHERE c.removed_at IS NULL
                 GROUP BY h.character_id
                 """;
-        synchronized (database) {
-            Map<Long, Instant> result = new HashMap<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.put(rs.getLong("character_id"), Instant.parse(rs.getString("first_recorded")));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read when the LP history starts", e);
-            }
-            return result;
-        }
+        return Queries.map(database, sql, "when the LP history starts", rs -> rs.getLong("character_id"),
+                rs -> Instant.parse(rs.getString("first_recorded")));
     }
 
     public List<LoyaltyPointRow> listForCharacter(long characterId) {
@@ -248,23 +208,8 @@ public final class LoyaltyPointDao {
                 WHERE l.character_id = ?
                 ORDER BY l.loyalty_points DESC
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<LoyaltyPointRow> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new LoyaltyPointRow(
-                                rs.getLong("corporation_id"),
-                                rs.getLong("loyalty_points")
-                        ));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list loyalty points for character " + characterId, e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the loyalty points of character " + characterId,
+                ps -> ps.setLong(1, characterId),
+                rs -> new LoyaltyPointRow(rs.getLong("corporation_id"), rs.getLong("loyalty_points")));
     }
 }

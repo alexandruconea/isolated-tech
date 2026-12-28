@@ -3,7 +3,16 @@ package com.evefarm.ui;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.PointedRow;
+import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Completions;
+import com.evefarm.util.Text;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -104,7 +113,7 @@ final class BlueprintChooserDialog extends JDialog {
             }
         }
         countLabel.setText(matches > MAX_SHOWN ? matches + " blueprints - type to narrow the list"
-                : matches + " blueprint" + (matches == 1 ? "" : "s"));
+                : Text.count(matches, "blueprint"));
     }
 
     private void accept() {

@@ -1,5 +1,6 @@
 package com.evefarm.desktop;
 
+import com.evefarm.util.Threads;
 import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinUser;
@@ -30,9 +31,7 @@ final class WindowsKeys implements GlobalKeys {
 
     static GlobalKeys listen(List<KeyStroke> keys, Consumer<KeyStroke> pressed, Consumer<KeyStroke> refused) {
         WindowsKeys listening = new WindowsKeys(keys, pressed, refused);
-        Thread thread = new Thread(listening::run, "global-keys");
-        thread.setDaemon(true);
-        thread.start();
+        Threads.start("global-keys", listening::run);
         return listening;
     }
 

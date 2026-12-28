@@ -2,9 +2,9 @@ package com.evefarm.esi;
 
 import com.evefarm.model.Wormhole;
 import com.evefarm.model.Wormhole.Size;
+import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 
@@ -22,7 +22,7 @@ class ScoutApiTest {
     }
 
     @Test
-    void onlyWormholesWithBothEndsKnownAreRead() throws IOException {
+    void onlyWormholesWithBothEndsKnownAreRead() {
         List<Wormhole> found = ScoutApi.parse("[" + String.join(",", hole("wormhole", true, "xlarge"),
                 hole("wormhole", false, "large"), hole("combat", true, "large"), hole("wormhole", true, "new"))
                 + "]");
@@ -33,7 +33,20 @@ class ScoutApiTest {
     }
 
     @Test
+    void aWormholeWithAnUnreadableClosingTimeDoesNotHideTheOthers() {
+        String unreadable = hole("wormhole", true, "large").replace("2026-12-25T10:00:00.000Z", "tomorrow");
+        try (LogLines log = new LogLines(ScoutApi.class.getName())) {
+            List<Wormhole> found = ScoutApi.parse("[" + String.join(",", unreadable, hole("wormhole", true, "xlarge"),
+                    unreadable) + "]");
+
+            assertEquals(List.of(Size.XLARGE), found.stream().map(Wormhole::size).toList());
+            assertEquals(List.of("WARNING: Left out 2 of 3 signatures from EvE-Scout: "
+                    + "the time when the wormhole closes couldn't be read"), log.all());
+        }
+    }
+
+    @Test
     void anAnswerThatIsNotAListIsAFailure() {
-        assertThrows(IOException.class, () -> ScoutApi.parse("{\"error\":\"closed\"}"));
+        assertThrows(IllegalStateException.class, () -> ScoutApi.parse("{\"error\":\"closed\"}"));
     }
 }

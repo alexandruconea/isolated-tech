@@ -5,8 +5,6 @@ import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.OrderCompetition;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -45,22 +43,15 @@ public final class OrderCompetitionDao {
     }
 
     public Map<Long, OrderCompetition> findCheckedSince(Instant since) {
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(
-                    "SELECT order_id, best_price, outbid, checked_at FROM order_competition");
-                 ResultSet rs = ps.executeQuery()) {
-                Map<Long, OrderCompetition> result = new HashMap<>();
-                while (rs.next()) {
+        Map<Long, OrderCompetition> result = new HashMap<>();
+        Queries.each(database, "SELECT order_id, best_price, outbid, checked_at FROM order_competition",
+                "the competing market orders", rs -> {
                     Instant checkedAt = Instant.parse(rs.getString("checked_at"));
                     if (!checkedAt.isBefore(since)) {
                         result.put(rs.getLong("order_id"), new OrderCompetition(rs.getLong("order_id"),
                                 JdbcUtil.getNullableDouble(rs, "best_price"), rs.getInt("outbid") != 0, checkedAt));
                     }
-                }
-                return result;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the competing market orders", e);
-            }
-        }
+                });
+        return result;
     }
 }

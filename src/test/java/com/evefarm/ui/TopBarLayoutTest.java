@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Icons;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,8 +34,8 @@ class TopBarLayoutTest {
     private static final int SMALLEST_WINDOW = 1000;
     private static final int WINDOW_BUTTONS = 3 * 44 + 8;
     private static final List<String> TABS = List.of("Values", "Wallet", "LP Store", "NPC Kills", "Abyss", "Map",
-            "Industry", "Standings", "Skills");
-    private static final List<String> SINGLE_PAGES = List.of("Abyss", "Map", "Skills");
+            "Industry", "Planets", "Mining", "Standings", "Skills");
+    private static final List<String> SINGLE_PAGES = List.of("LP Store", "NPC Kills", "Abyss", "Map");
 
     private final Component glue = Box.createHorizontalGlue();
     private LookAndFeel themeOfTheOtherTests;
@@ -127,6 +129,21 @@ class TopBarLayoutTest {
             assertEquals(List.of(), namesShown());
             assertEquals("1.0.52", notice.getText());
             assertEquals("Update available: 1.0.52", notice.getToolTipText());
+        });
+    }
+
+    @Test
+    void theTabsAreOnlySqueezedWhileThereIsNoRoom() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            widen(SMALLEST_WINDOW);
+            int usual = tabs.strip().getComponent(0).getWidth();
+            notice.announce("1.0.52");
+            widen(bar.getPreferredSize().width - 2 * TABS.size());
+            assertEquals(usual - 2, tabs.strip().getComponent(0).getWidth());
+            widen(100);
+            assertEquals(usual - 8, tabs.strip().getComponent(0).getPreferredSize().width);
+            widen(SMALLEST_WINDOW);
+            assertEquals(usual, tabs.strip().getComponent(0).getWidth());
         });
     }
 

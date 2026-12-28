@@ -1,17 +1,24 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.SellingFees;
+import com.evefarm.service.LpOfferDepthService;
 import com.evefarm.service.LpOfferDepthService.JitaOrders;
 import com.evefarm.service.LpOfferDepthService.Purchase;
 import com.evefarm.service.LpOfferDepthService.Result;
 import com.evefarm.service.LpOfferDepthService.Sale;
-import com.evefarm.service.LpOfferDepthService;
+import com.evefarm.service.TableServices;
+import com.evefarm.service.TypeNameCacheService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Isk;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
@@ -94,7 +101,9 @@ final class LpSeveralTimesDialog extends JDialog {
                     "For a sell order, how many days of sales in The Forge the units equal. Buy orders pay right "
                             + "away"));
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final LpOfferDepthService lpOfferDepthService;
+    private final TypeNameCacheService typeNameCacheService;
     private final LpOfferRow offer;
     private final SellingFees fees;
     private final boolean averagePrices;
@@ -112,10 +121,13 @@ final class LpSeveralTimesDialog extends JDialog {
     private String outputName;
     private int tableWidth = 760;
 
-    private LpSeveralTimesDialog(Window owner, AppContext appContext, LpOfferRow offer, SellingFees fees,
+    private LpSeveralTimesDialog(Window owner, TableServices tableServices, LpOfferDepthService lpOfferDepthService,
+                                 TypeNameCacheService typeNameCacheService, LpOfferRow offer, SellingFees fees,
                                  long yourLp, boolean averagePrices) {
         super(owner, "Buy Several Times - " + offer.itemName(), ModalityType.MODELESS);
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.lpOfferDepthService = lpOfferDepthService;
+        this.typeNameCacheService = typeNameCacheService;
         this.offer = offer;
         this.fees = fees;
         this.averagePrices = averagePrices;
@@ -127,9 +139,11 @@ final class LpSeveralTimesDialog extends JDialog {
         load();
     }
 
-    static void open(Window owner, AppContext appContext, LpOfferRow offer, SellingFees fees, long yourLp,
+    static void open(Window owner, TableServices tableServices, LpOfferDepthService lpOfferDepthService,
+                     TypeNameCacheService typeNameCacheService, LpOfferRow offer, SellingFees fees, long yourLp,
                      boolean averagePrices) {
-        new LpSeveralTimesDialog(owner, appContext, offer, fees, yourLp, averagePrices).setVisible(true);
+        new LpSeveralTimesDialog(owner, tableServices, lpOfferDepthService, typeNameCacheService, offer, fees, yourLp,
+                averagePrices).setVisible(true);
     }
 
     private void buildUi(long yourLp) {
@@ -169,10 +183,10 @@ final class LpSeveralTimesDialog extends JDialog {
         header.add(statusLabel, h);
 
         TableStyler.style(purchaseTable);
-        EveEntityCells.install(purchaseTable, appContext.itemIconService);
+        EveEntityCells.install(purchaseTable, tableServices.icons());
         TableStyler.style(saleTable);
-        ColumnWidthMemory.install(purchaseTable, "lpSeveralTimesPurchases", appContext.tableColumnStateDao);
-        ColumnWidthMemory.install(saleTable, "lpSeveralTimesSales", appContext.tableColumnStateDao);
+        ColumnWidthMemory.install(purchaseTable, "lpSeveralTimesPurchases", tableServices.columns());
+        ColumnWidthMemory.install(saleTable, "lpSeveralTimesSales", tableServices.columns());
         int rowHeight = purchaseTable.getRowHeight();
         int purchaseRows = Math.clamp(offer.requiredItems().size() + offer.buildMaterials().size(), 3, 10);
         purchaseTable.setPreferredScrollableViewportSize(new Dimension(tableWidth, rowHeight * purchaseRows));
@@ -218,8 +232,8 @@ final class LpSeveralTimesDialog extends JDialog {
     private void load() {
         refreshButton.setEnabled(false);
         statusLabel.setText("Reading the orders in Jita 4-4...");
-        BackgroundLoader.load(() -> new Loaded(appContext.lpOfferDepthService.read(offer),
-                appContext.typeNameCacheService.resolveType(offer.outputTypeId()).name()), loaded -> {
+        BackgroundLoader.load(() -> new Loaded(lpOfferDepthService.read(offer),
+                typeNameCacheService.resolveType(offer.outputTypeId()).name()), loaded -> {
                     refreshButton.setEnabled(true);
                     orders = loaded.orders();
                     outputName = loaded.outputName();

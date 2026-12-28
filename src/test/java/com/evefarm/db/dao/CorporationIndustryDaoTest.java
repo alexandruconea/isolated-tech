@@ -8,6 +8,7 @@ import com.evefarm.model.BlueprintRow;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.IndustryJobEntry;
 import com.evefarm.model.IndustryJobRow;
+import com.evefarm.model.Party;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +45,7 @@ class CorporationIndustryDaoTest {
 
     @Test
     void jobsShowTheCorporationAndWhoStartedThem() {
-        new EntityNameCacheDao(database).upsert(90, "Malpais Legate", "character");
+        new EntityNameCacheDao(database).saveAll(List.of(new Party(90L, "Malpais Legate", "character")));
         dao.saveJobs(CORPORATION, List.of(new CorporationIndustryDao.Job(job(1, "active"), 90L),
                 new CorporationIndustryDao.Job(job(2, "delivered"), null)));
 

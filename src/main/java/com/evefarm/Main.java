@@ -1,9 +1,11 @@
 package com.evefarm;
 
+import com.evefarm.app.AppContext;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.BackupRestoreService;
+import com.evefarm.service.SchedulerService;
 import com.evefarm.ui.AdwaitaLaf;
 import com.evefarm.ui.ComboBoxFocus;
 import com.evefarm.ui.CompactMenuItemUI;
@@ -12,13 +14,15 @@ import com.evefarm.ui.EveLaf;
 import com.evefarm.ui.LightLaf;
 import com.evefarm.ui.MainFrame;
 import com.evefarm.ui.NewEdenLaf;
-import com.evefarm.ui.TableStyler;
 import com.evefarm.ui.UnderlineTabbedPaneUI;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppLogging;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Platform;
 import com.evefarm.util.SingleInstance;
+import com.evefarm.util.Threads;
 import com.evefarm.util.TokenCipher;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
@@ -30,7 +34,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -60,12 +63,16 @@ public final class Main {
                 LOG.log(Level.SEVERE, "Unexpected error in " + thread.getName(), error));
         try {
             startApp(instance);
-        } catch (Exception e) {
-            LOG.log(Level.SEVERE, "Fatal error during startup", e);
-            showMessage("Isolated Tech couldn't start:\n" + describe(e) + "\n\nDetails are in the log folder:\n"
-                    + AppPaths.appDataDir().resolve("logs"), JOptionPane.ERROR_MESSAGE);
-            System.exit(1);
+        } catch (Exception | LinkageError e) {
+            giveUp(e);
         }
+    }
+
+    private static void giveUp(Throwable error) {
+        LOG.log(Level.SEVERE, "Fatal error during startup", error);
+        showMessage("Isolated Tech couldn't start:\n" + describe(error) + "\n\nDetails are in the log folder:\n"
+                + AppPaths.appDataDir().resolve("logs"), JOptionPane.ERROR_MESSAGE);
+        System.exit(1);
     }
 
     private static void showMessage(String message, int type) {
@@ -82,72 +89,91 @@ public final class Main {
             root = root.getCause();
         }
         String top = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+        if (error instanceof LinkageError) {
+            top = "A part of the app couldn't be loaded: " + top;
+        }
         return root == error || root.getMessage() == null ? top : top + "\n(" + root.getMessage() + ")";
     }
 
-    private record OpenedData(Database database, AppContext appContext) {
+    record OpenedData(Database database, AppContext appContext, Optional<String> restoreProblem) {
     }
 
-    private static OpenedData openData() {
+    static OpenedData openData(BackupRestoreService.Restore restore) throws IOException {
+        try {
+            return openData(restoreProblem(restore.failed(), false));
+        } catch (RuntimeException e) {
+            if (restore.previous().isEmpty()) {
+                throw e;
+            }
+            LOG.log(Level.SEVERE, "The restored database couldn't be opened", e);
+            BackupRestoreService.undoRestore(restore.previous().get());
+            return openData(restoreProblem(false, true));
+        }
+    }
+
+    private static OpenedData openData(Optional<String> restoreProblem) {
         Database database = new Database();
         try {
             MigrationRunner.run(database);
             AppContext appContext = new AppContext(database);
-            appContext.tokenDao.migrateLegacyPlaintextTokens();
-            return new OpenedData(database, appContext);
+            appContext.authService.encryptOldLogins();
+            return new OpenedData(database, appContext, restoreProblem);
         } catch (RuntimeException e) {
             database.close();
             throw e;
         }
     }
 
-    private static void startApp(SingleInstance instance) throws IOException {
-        Optional<Path> databaseBeforeRestore = BackupRestoreService.applyPendingRestoreIfAny();
-
-        OpenedData data;
-        boolean restoreUndone = false;
-        try {
-            data = openData();
-        } catch (RuntimeException e) {
-            if (databaseBeforeRestore.isEmpty()) {
-                throw e;
-            }
-            LOG.log(Level.SEVERE, "The restored database couldn't be opened", e);
-            BackupRestoreService.undoRestore(databaseBeforeRestore.get());
-            data = openData();
-            restoreUndone = true;
+    private static Optional<String> restoreProblem(boolean failed, boolean undone) {
+        if (failed) {
+            return Optional.of("The backup couldn't be put in place, so Isolated Tech kept the data you had.\n"
+                    + "You can try again with Options > Restore Data.");
         }
+        return undone
+                ? Optional.of("The backup you restored couldn't be opened, so Isolated Tech put your previous data "
+                        + "back.")
+                : Optional.empty();
+    }
+
+    private static void startApp(SingleInstance instance) throws IOException {
+        OpenedData data = openData(BackupRestoreService.applyPendingRestoreIfAny());
         Database database = data.database();
         AppContext appContext = data.appContext();
-        boolean showRestoreUndone = restoreUndone;
 
         installLookAndFeel(appContext.settingsDao.getOrDefault(SettingsDao.LAF_THEME, SettingsDao.DEFAULT_LAF_THEME));
-        if (appContext.tokenDao.hasTokens()) {
-            Thread keyring = new Thread(TokenCipher::preload, "keyring-preload");
-            keyring.setDaemon(true);
-            keyring.start();
+        if (appContext.authService.hasLogins()) {
+            Threads.start("keyring-preload", TokenCipher::preload);
         }
         appContext.schedulerService.start();
 
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            appContext.schedulerService.stop();
-            database.close();
-        }, "shutdown"));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> close(appContext.schedulerService, database),
+                "shutdown"));
 
         SwingUtilities.invokeLater(() -> {
-            warnIfTokensUnprotected();
-            MainFrame frame = new MainFrame(appContext);
-            frame.setVisible(true);
-            if (showRestoreUndone) {
-                JOptionPane.showMessageDialog(frame,
-                        "The backup you restored couldn't be opened, so Isolated Tech put your previous data back.\n\n"
-                                + "Details are in the log folder:\n" + AppPaths.appDataDir().resolve("logs"),
-                        "Restore Data", JOptionPane.WARNING_MESSAGE);
-            }
-            if (instance != null) {
-                instance.onShowRequested(() -> SwingUtilities.invokeLater(frame::bringToFront));
+            try {
+                openWindow(appContext, instance, data.restoreProblem());
+            } catch (RuntimeException | LinkageError e) {
+                giveUp(e);
             }
         });
+    }
+
+    static void close(SchedulerService scheduler, Database database) {
+        scheduler.stop();
+        BackgroundSaver.finish();
+        database.close();
+    }
+
+    private static void openWindow(AppContext appContext, SingleInstance instance, Optional<String> restoreProblem) {
+        warnIfTokensUnprotected();
+        MainFrame frame = new MainFrame(appContext);
+        frame.setVisible(true);
+        restoreProblem.ifPresent(problem -> JOptionPane.showMessageDialog(frame,
+                problem + "\n\nDetails are in the log folder:\n" + AppPaths.appDataDir().resolve("logs"),
+                "Restore Data", JOptionPane.WARNING_MESSAGE));
+        if (instance != null) {
+            instance.onShowRequested(() -> SwingUtilities.invokeLater(frame::bringToFront));
+        }
     }
 
     private static void warnIfTokensUnprotected() {
@@ -160,7 +186,7 @@ public final class Main {
                 "Secret Storage Unavailable", JOptionPane.WARNING_MESSAGE);
     }
 
-    private static void installLookAndFeel(String theme) {
+    static void installLookAndFeel(String theme) {
         try {
             FlatLaf.registerCustomDefaultsSource("com.evefarm.ui.theme");
             if ("flatlaf-dark".equals(theme)) {

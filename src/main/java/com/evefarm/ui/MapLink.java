@@ -1,5 +1,8 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.Icons;
+
 import javax.swing.JTable;
 import javax.swing.table.TableModel;
 import java.util.Optional;

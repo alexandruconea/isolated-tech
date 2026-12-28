@@ -12,6 +12,8 @@ import com.evefarm.model.SystemKills;
 import com.evefarm.service.JumpPlanner.Stops;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.UiColors;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;

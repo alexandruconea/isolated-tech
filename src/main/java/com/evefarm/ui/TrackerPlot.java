@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.FlatLaf;
 import org.jfree.chart.axis.ValueAxis;
 import org.jfree.chart.axis.ValueTick;

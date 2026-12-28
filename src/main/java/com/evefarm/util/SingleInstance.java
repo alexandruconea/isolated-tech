@@ -52,13 +52,23 @@ public final class SingleInstance implements AutoCloseable {
             channel.close();
             return Optional.empty();
         }
-        ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
-        Files.writeString(directory.resolve(PORT_FILE), String.valueOf(server.getLocalPort()), StandardCharsets.US_ASCII);
+        ServerSocket server = openPort(directory.resolve(PORT_FILE));
         SingleInstance instance = new SingleInstance(channel, lock, server);
-        Thread listener = new Thread(instance::listen, "single-instance");
-        listener.setDaemon(true);
-        listener.start();
+        if (server != null) {
+            Threads.start("single-instance", instance::listen);
+        }
         return Optional.of(instance);
+    }
+
+    private static ServerSocket openPort(Path portFile) {
+        ServerSocket server = null;
+        try {
+            server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
+            Files.writeString(portFile, String.valueOf(server.getLocalPort()), StandardCharsets.US_ASCII);
+        } catch (IOException e) {
+            System.err.println("A second launch won't be able to bring this window to the front: " + e);
+        }
+        return server;
     }
 
     public static boolean signalRunningInstance(Path directory) {
@@ -109,7 +119,9 @@ public final class SingleInstance implements AutoCloseable {
     @Override
     public void close() {
         try {
-            server.close();
+            if (server != null) {
+                server.close();
+            }
         } catch (IOException ignored) {
         }
         try {

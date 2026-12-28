@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -18,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AggroWatchServiceTest {
 
@@ -34,12 +37,14 @@ class AggroWatchServiceTest {
 
     private final MutableClock clock = new MutableClock(START);
     private final List<AggroWatchService.Alert> alerts = new ArrayList<>();
+    private final List<AggroWatchService.Threat> threats = new ArrayList<>();
     private AggroWatchService watch;
 
     @BeforeEach
     void setUp() {
         watch = new AggroWatchService(() -> logs, () -> Map.of(NOZEU, "Nozeu", BARSET, "Barset"), clock);
         watch.addListener(alerts::add);
+        watch.addThreatListener(threats::add);
         watch.reset();
     }
 
@@ -100,6 +105,98 @@ class AggroWatchServiceTest {
 
         assertEquals(List.of(new AggroWatchService.Alert("Nozeu", "Lucifer Echo", START.plusSeconds(6))),
                 alerts);
+    }
+
+    @Test
+    void aPlayerAttackIsAThreatOnceUntilItHasBeenQuietForAMinute() throws IOException {
+        Path nozeu = log("20260928_111429_" + NOZEU, header("Nozeu"));
+        watch.tick();
+
+        append(nozeu, pvp("Some Pilot") + pvp("Some Pilot"));
+        tickAt(1);
+        append(nozeu, pvp("Other Pilot"));
+        tickAt(40);
+        append(nozeu, HIT);
+        tickAt(41);
+        append(nozeu, pvp("Some Pilot"));
+        tickAt(40 + AggroWatchService.THREAT_QUIET_TIME.toSeconds() + 1);
+
+        assertEquals(List.of(
+                new AggroWatchService.Threat("Nozeu", AggroWatchService.Kind.PLAYER_ATTACK,
+                        "Some Pilot[TICK](Rifter)"),
+                new AggroWatchService.Threat("Nozeu", AggroWatchService.Kind.NPC_ATTACK,
+                        "Lucifer Dramiel"),
+                new AggroWatchService.Threat("Nozeu", AggroWatchService.Kind.PLAYER_ATTACK,
+                        "Some Pilot[TICK](Rifter)")), threats);
+    }
+
+    @Test
+    void shotsFromYourOwnCharactersAreNoThreat() throws IOException {
+        Path nozeu = log("20260928_111429_" + NOZEU, header("Nozeu"));
+        watch.tick();
+
+        append(nozeu, pvp("Barset") + "[ 2026.09.28 11:21:43 ] (combat) <color=0xffe57f7f><b>100 GJ</b> energy "
+                + "neutralized Barset Proteus - Medium Energy Neutralizer II\r\n");
+        watch.tick();
+
+        assertEquals(List.of(), threats);
+        assertEquals(1, alerts.size());
+    }
+
+    @Test
+    void aPilotWhoseNameOnlyStartsLikeYoursIsAThreat() throws IOException {
+        Path nozeu = log("20260928_111429_" + NOZEU, header("Nozeu"));
+        watch.tick();
+
+        append(nozeu, pvp("Barset Junior"));
+        watch.tick();
+
+        assertEquals(1, threats.size());
+    }
+
+    @Test
+    void aLostCloakIsAThreatOfItsOwn() throws IOException {
+        Path nozeu = log("20260928_111429_" + NOZEU, header("Nozeu"));
+        watch.tick();
+        String lost = "[ 2026.09.28 11:21:43 ] (notify) Your cloak deactivates due to proximity to a nearby "
+                + "Astero.\r\n";
+
+        append(nozeu, lost + lost);
+        watch.tick();
+        append(nozeu, lost);
+        tickAt(AggroWatchService.DECLOAK_QUIET_TIME.toSeconds() + 1);
+
+        assertEquals(List.of(AggroWatchService.Kind.DECLOAK, AggroWatchService.Kind.DECLOAK),
+                threats.stream().map(AggroWatchService.Threat::kind).toList());
+        assertEquals("proximity to a nearby Astero", threats.get(0).source());
+        assertEquals(List.of(), alerts);
+    }
+
+    @Test
+    void anOldLogThatTurnsUpLaterIsNotAnnounced() throws IOException {
+        watch.tick();
+        Path old = log("20260101_000000_" + NOZEU, header("Nozeu") + HIT + pvp("Some Pilot"));
+        Files.setLastModifiedTime(old, FileTime.from(Instant.now().minusSeconds(3600)));
+
+        tickAt(6);
+
+        assertEquals(List.of(), alerts);
+        assertEquals(List.of(), threats);
+    }
+
+    @Test
+    void itReadsTheLogsOnlyWhileSomethingWantsIt() {
+        watch.want("voice", true);
+        watch.want("alerts", true);
+        watch.want("voice", false);
+        assertTrue(watch.isRunning());
+
+        watch.want("alerts", false);
+        assertFalse(watch.isRunning());
+    }
+
+    private static String pvp(String pilot) {
+        return "[ 2026.09.28 11:21:43 ] (combat) 50 from " + pilot + "[TICK](Rifter) - 200mm AutoCannon II - Hits\r\n";
     }
 
     private void tickAt(long secondsAfterStart) {

@@ -35,7 +35,6 @@ class JumpPlannerTest {
     private static final int GATEWAY = 6;
     private static final int SUBURB = 7;
     private static final int CAPITAL = 8;
-    private static final int BACK_DOOR = 9;
 
     private static final StarMap MAP = StarMapFixture.jumpLane();
 

@@ -8,10 +8,8 @@ import com.evefarm.model.StationService;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -22,12 +20,9 @@ import java.util.stream.Collectors;
 public final class StarMapDao {
 
     private static final List<String> TABLES = List.of("sde_map_system", "sde_map_gate", "sde_map_station");
+    private static final String THE_MAP = "the star map";
 
     public record Owned(long locationId, long systemId, double value) {
-    }
-
-    private interface Row<T> {
-        T read(ResultSet rs) throws SQLException;
     }
 
     private final Database database;
@@ -108,21 +103,21 @@ public final class StarMapDao {
     }
 
     public StarMap load() {
-        return new StarMap(
-                list("SELECT * FROM sde_map_system ORDER BY system_id", rs -> new StarSystem(rs.getLong("system_id"),
-                        rs.getString("name"), rs.getDouble("security"), rs.getLong("constellation_id"),
-                        rs.getString("constellation_name"), rs.getLong("region_id"), rs.getString("region_name"),
-                        rs.getDouble("map_x"), rs.getDouble("map_y"), rs.getDouble("x"), rs.getDouble("y"),
-                        rs.getDouble("z"))),
-                list("SELECT from_system_id, to_system_id FROM sde_map_gate",
+        return database.read(THE_MAP, ignored -> new StarMap(
+                Queries.list(database, "SELECT * FROM sde_map_system ORDER BY system_id", THE_MAP,
+                        rs -> new StarSystem(rs.getLong("system_id"), rs.getString("name"), rs.getDouble("security"),
+                                rs.getLong("constellation_id"), rs.getString("constellation_name"),
+                                rs.getLong("region_id"), rs.getString("region_name"), rs.getDouble("map_x"),
+                                rs.getDouble("map_y"), rs.getDouble("x"), rs.getDouble("y"), rs.getDouble("z"))),
+                Queries.list(database, "SELECT from_system_id, to_system_id FROM sde_map_gate", THE_MAP,
                         rs -> new StarMap.Gate(rs.getLong(1), rs.getLong(2))),
-                loadStations());
+                loadStations()));
     }
 
     private List<StarMap.Station> loadStations() {
         Map<Long, StarMap.Owner> owners = new HashMap<>();
         Map<String, Set<StationService>> services = new HashMap<>();
-        return list("SELECT * FROM sde_map_station ORDER BY station_id", rs -> {
+        return Queries.list(database, "SELECT * FROM sde_map_station ORDER BY station_id", THE_MAP, rs -> {
             Long corporation = JdbcUtil.getNullableLong(rs, "corporation_id");
             if (corporation != null && !owners.containsKey(corporation)) {
                 owners.put(corporation, new StarMap.Owner(corporation, rs.getString("corporation_name"),
@@ -141,7 +136,7 @@ public final class StarMapDao {
     }
 
     public List<Owned> assetValues() {
-        return list("""
+        return Queries.list(database, """
                 SELECT l.location_id, l.system_id, SUM(owned.total_value)
                 FROM (SELECT a.location_id, a.total_value
                       FROM asset_current a
@@ -154,33 +149,17 @@ public final class StarMapDao {
                 JOIN location_cache l ON l.location_id = owned.location_id
                 WHERE l.system_id IS NOT NULL
                 GROUP BY l.location_id
-                """, rs -> new Owned(rs.getLong(1), rs.getLong(2), rs.getDouble(3)));
+                """, "the value of the assets per location",
+                rs -> new Owned(rs.getLong(1), rs.getLong(2), rs.getDouble(3)));
     }
 
     public Map<String, Integer> npcKillsBySystem() {
-        Map<String, Integer> kills = new HashMap<>();
-        list("""
+        return Queries.map(database, """
                 SELECT k.solar_system, COUNT(*)
                 FROM character_kills k
                 JOIN characters c ON c.character_id = k.character_id
                 WHERE c.removed_at IS NULL AND k.solar_system IS NOT NULL
                 GROUP BY k.solar_system
-                """, rs -> kills.put(rs.getString(1), rs.getInt(2)));
-        return kills;
-    }
-
-    private <T> List<T> list(String sql, Row<T> row) {
-        synchronized (database) {
-            try (Statement statement = database.connection().createStatement();
-                 ResultSet rs = statement.executeQuery(sql)) {
-                List<T> rows = new ArrayList<>();
-                while (rs.next()) {
-                    rows.add(row.read(rs));
-                }
-                return rows;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the star map", e);
-            }
-        }
+                """, "the NPC kills per system", rs -> rs.getString(1), rs -> rs.getInt(2));
     }
 }

@@ -2,16 +2,14 @@ package com.evefarm.service;
 
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.StarMapDao;
-import com.evefarm.esi.FuzzworkApi;
+import com.evefarm.esi.StaticData;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.model.StationService;
 import com.evefarm.util.CsvTable;
-import com.evefarm.util.DateUtil;
+import com.evefarm.util.RomanNumerals;
 
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -21,11 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,44 +26,30 @@ import java.util.regex.Pattern;
 public final class StarMapService {
 
     private static final Logger LOG = Logger.getLogger(StarMapService.class.getName());
-    private static final Duration MAX_AGE = Duration.ofDays(30);
-    static final Duration RETRY_AFTER = Duration.ofHours(1);
     private static final long FIRST_WORMHOLE_REGION = 11_000_000L;
     private static final Set<Long> JOVE_REGIONS = Set.of(10_000_004L, 10_000_017L, 10_000_019L);
-    private static final int PARALLEL_DOWNLOADS = 5;
     private static final Pattern PLANET_NUMBER = Pattern.compile("^(?:(?! - ).)+ (\\d{1,2})(?= - |$)");
-    private static final List<String> ROMAN = List.of("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX");
-    private static final String SYSTEMS = "mapSolarSystems.csv";
-    private static final String CONSTELLATIONS = "mapConstellations.csv";
-    private static final String REGIONS = "mapRegions.csv";
     private static final String GATES = "mapSolarSystemJumps.csv";
-    private static final String STATIONS = "staStations.csv";
     private static final String SERVICES = "staOperationServices.csv";
-    private static final String CORPORATIONS = "crpNPCCorporations.csv";
-    private static final String FACTIONS = "chrFactions.csv";
 
     public record MyData(Map<Long, Double> assets, Map<Long, Double> stationAssets, Map<Long, Integer> npcKills) {
 
         public static final MyData NONE = new MyData(Map.of(), Map.of(), Map.of());
     }
 
-    private final FuzzworkApi fuzzworkApi;
+    private final StaticData staticData;
     private final StarMapDao starMapDao;
-    private final SettingsDao settingsDao;
-    private final Clock clock;
-    private final Object refreshing = new Object();
+    private final CatalogRefresh refresh;
     private StarMap map;
-    private Instant downloadFailedAt = Instant.MIN;
 
-    public StarMapService(FuzzworkApi fuzzworkApi, StarMapDao starMapDao, SettingsDao settingsDao) {
-        this(fuzzworkApi, starMapDao, settingsDao, Clock.systemUTC());
+    public StarMapService(StaticData staticData, StarMapDao starMapDao, SettingsDao settingsDao) {
+        this(staticData, starMapDao, settingsDao, Clock.systemUTC());
     }
 
-    StarMapService(FuzzworkApi fuzzworkApi, StarMapDao starMapDao, SettingsDao settingsDao, Clock clock) {
-        this.fuzzworkApi = fuzzworkApi;
+    StarMapService(StaticData staticData, StarMapDao starMapDao, SettingsDao settingsDao, Clock clock) {
+        this.staticData = staticData;
         this.starMapDao = starMapDao;
-        this.settingsDao = settingsDao;
-        this.clock = clock;
+        this.refresh = new CatalogRefresh(settingsDao, SettingsDao.STAR_MAP_IMPORTED_AT, "the star map", clock);
     }
 
     public synchronized StarMap saved() {
@@ -84,37 +63,13 @@ public final class StarMapService {
         map = downloaded;
     }
 
-    public Optional<StarMap> refreshIfStale() {
-        synchronized (refreshing) {
-            return refresh();
-        }
+    public StarMap savedOrDownloaded() {
+        StarMap saved = saved();
+        return saved.isEmpty() ? refreshIfStale().orElseGet(this::saved) : saved;
     }
 
-    private Optional<StarMap> refresh() {
-        boolean usable = !saved().isEmpty();
-        Instant now = clock.instant();
-        boolean recent = settingsDao.get(SettingsDao.STAR_MAP_IMPORTED_AT).flatMap(DateUtil::parseInstant)
-                .map(at -> at.plus(MAX_AGE).isAfter(now)).orElse(false);
-        if (usable && (recent || downloadFailedAt.isAfter(now.minus(RETRY_AFTER)))) {
-            return Optional.empty();
-        }
-        try {
-            StarMap downloaded = download();
-            starMapDao.replaceAll(downloaded.systems(), downloaded.links().stream()
-                    .map(link -> new StarMap.Gate(downloaded.system(link.from()).id(),
-                            downloaded.system(link.to()).id())).toList(), downloaded.stations());
-            settingsDao.set(SettingsDao.STAR_MAP_IMPORTED_AT, now.toString());
-            use(downloaded);
-            LOG.info("Imported a star map of " + downloaded.size() + " systems");
-            return Optional.of(downloaded);
-        } catch (RuntimeException e) {
-            if (!usable) {
-                throw e;
-            }
-            downloadFailedAt = now;
-            LOG.log(Level.WARNING, "Couldn't download the star map - using the one downloaded before", e);
-            return Optional.empty();
-        }
+    public Optional<StarMap> refreshIfStale() {
+        return refresh.ifDue(() -> !saved().isEmpty(), this::download) ? Optional.of(saved()) : Optional.empty();
     }
 
     public MyData myData() {
@@ -131,39 +86,30 @@ public final class StarMapService {
         return new MyData(bySystem, byStation, kills);
     }
 
-    private StarMap download() {
-        Map<String, Future<String>> downloads = new HashMap<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_DOWNLOADS)) {
-            for (String file : List.of(SYSTEMS, CONSTELLATIONS, REGIONS, GATES, STATIONS, SERVICES, CORPORATIONS,
-                    FACTIONS)) {
-                downloads.put(file, executor.submit(() -> fuzzworkApi.fetchStaticDataCsv(file)));
-            }
+    private void download() {
+        Map<String, String> files;
+        try {
+            files = staticData.files(StaticData.SYSTEMS, StaticData.CONSTELLATIONS, StaticData.REGIONS, GATES,
+                    StaticData.STATIONS, SERVICES, StaticData.CORPORATIONS, StaticData.FACTIONS);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Couldn't download the star map", e);
         }
-        Map<String, String> files = new HashMap<>();
-        downloads.forEach((file, content) -> files.put(file, read(content)));
-        StarMap parsed = parse(files);
-        if (parsed.isEmpty() || parsed.links().isEmpty()) {
+        StarMap downloaded = parse(files);
+        if (downloaded.isEmpty() || downloaded.links().isEmpty()) {
             throw new IllegalStateException("No systems or stargates found in the static data - has its format "
                     + "changed?");
         }
-        return parsed;
-    }
-
-    private static String read(Future<String> file) {
-        try {
-            return file.get();
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("Couldn't download the star map", e.getCause());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("The download of the star map was interrupted", e);
-        }
+        starMapDao.replaceAll(downloaded.systems(), downloaded.links().stream()
+                .map(link -> new StarMap.Gate(downloaded.system(link.from()).id(),
+                        downloaded.system(link.to()).id())).toList(), downloaded.stations());
+        use(downloaded);
+        LOG.info("Imported a star map of " + downloaded.size() + " systems");
     }
 
     static StarMap parse(Map<String, String> files) {
-        List<StarSystem> systems = systems(CsvTable.parse(files.get(SYSTEMS)),
-                names(files.get(CONSTELLATIONS), "constellationID", "constellationName"),
-                names(files.get(REGIONS), "regionID", "regionName"));
+        List<StarSystem> systems = systems(CsvTable.parse(files.get(StaticData.SYSTEMS)),
+                names(files.get(StaticData.CONSTELLATIONS), "constellationID", "constellationName"),
+                names(files.get(StaticData.REGIONS), "regionID", "regionName"));
         Set<Long> shown = new HashSet<>();
         systems.forEach(system -> shown.add(system.id()));
 
@@ -176,8 +122,9 @@ public final class StarMapService {
                 gates.add(new StarMap.Gate(from, to));
             }
         }
-        return new StarMap(systems, gates, stations(CsvTable.parse(files.get(STATIONS)), shown,
-                owners(CsvTable.parse(files.get(CORPORATIONS)), names(files.get(FACTIONS), "factionID", "factionName")),
+        return new StarMap(systems, gates, stations(CsvTable.parse(files.get(StaticData.STATIONS)), shown,
+                owners(CsvTable.parse(files.get(StaticData.CORPORATIONS)),
+                        names(files.get(StaticData.FACTIONS), "factionID", "factionName")),
                 services(CsvTable.parse(files.get(SERVICES)))));
     }
 
@@ -228,7 +175,7 @@ public final class StarMapService {
             return stationName;
         }
         int number = Integer.parseInt(planet.group(1));
-        return stationName.substring(0, planet.start(1)) + "X".repeat(number / 10) + ROMAN.get(number % 10)
+        return stationName.substring(0, planet.start(1)) + RomanNumerals.of(number)
                 + stationName.substring(planet.end(1));
     }
 

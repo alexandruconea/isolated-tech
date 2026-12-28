@@ -154,6 +154,28 @@ final class ChartTimeNavigator extends MouseAdapter {
         values().setAutoRange(true);
     }
 
+    void glideInto(Range range) {
+        Range full = fullRange();
+        if (full != null) {
+            glideTo(keepInside(range, full));
+        }
+    }
+
+    void jumpInto(Range range) {
+        Range full = fullRange();
+        if (full == null || range.getLength() >= full.getLength()) {
+            showAll();
+            return;
+        }
+        glide.stop();
+        Range inside = keepInside(range, full);
+        time().setRange(inside);
+        Range around = valuesAround(plot().getDataset(), inside);
+        if (around != null) {
+            values().setRange(around);
+        }
+    }
+
     void fitValues() {
         if (time().isAutoRange()) {
             showAll();

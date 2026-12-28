@@ -10,8 +10,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +24,6 @@ public final class MarketOrderDao {
     }
 
     public void saveForCharacter(long characterId, List<MarketOrderEntry> entries) {
-        String closeSql = "UPDATE market_order_current SET state = ? WHERE character_id = ? AND state = ?";
         String insertSql = """
                 INSERT INTO market_order_current(
                   character_id, order_id, type_id, is_buy_order, price, volume_remain, volume_total,
@@ -41,53 +38,59 @@ public final class MarketOrderDao {
                 """;
         String now = Instant.now().toString();
         database.transaction("Failed to save market orders for character " + characterId, connection -> {
-            try (PreparedStatement close = connection.prepareStatement(closeSql)) {
-                close.setString(1, MarketOrderRow.CLOSED);
-                close.setLong(2, characterId);
-                close.setString(3, MarketOrderRow.ACTIVE);
-                close.executeUpdate();
-            }
-            try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-                for (MarketOrderEntry entry : entries) {
-                    ps.setLong(1, characterId);
-                    ps.setLong(2, entry.orderId());
-                    ps.setInt(3, entry.typeId());
-                    ps.setInt(4, entry.isBuyOrder() ? 1 : 0);
-                    ps.setDouble(5, entry.price());
-                    ps.setLong(6, entry.volumeRemain());
-                    ps.setLong(7, entry.volumeTotal());
-                    JdbcUtil.setNullable(ps, 8, entry.escrow());
-                    ps.setLong(9, entry.locationId());
-                    ps.setString(10, entry.issued());
-                    JdbcUtil.setNullable(ps, 11, entry.duration());
-                    ps.setString(12, entry.state());
-                    ps.setString(13, entry.range());
-                    JdbcUtil.setNullable(ps, 14, entry.minVolume());
-                    ps.setString(15, now);
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
+            close(connection, "market_order_current", "character_id", characterId);
+            Queries.saveAll(connection, insertSql, entries, (ps, entry) -> bind(ps, characterId, entry, now));
         });
+    }
+
+    static void close(Connection connection, String table, String owner, long ownerId) throws SQLException {
+        Queries.save(connection, "UPDATE " + table + " SET state = ? WHERE " + owner + " = ? AND state = ?", ps -> {
+            ps.setString(1, MarketOrderRow.CLOSED);
+            ps.setLong(2, ownerId);
+            ps.setString(3, MarketOrderRow.ACTIVE);
+        });
+    }
+
+    static void bind(PreparedStatement ps, long ownerId, MarketOrderEntry entry, String now) throws SQLException {
+        ps.setLong(1, ownerId);
+        ps.setLong(2, entry.orderId());
+        ps.setInt(3, entry.typeId());
+        ps.setInt(4, entry.isBuyOrder() ? 1 : 0);
+        ps.setDouble(5, entry.price());
+        ps.setLong(6, entry.volumeRemain());
+        ps.setLong(7, entry.volumeTotal());
+        JdbcUtil.setNullable(ps, 8, entry.escrow());
+        ps.setLong(9, entry.locationId());
+        ps.setString(10, entry.issued());
+        JdbcUtil.setNullable(ps, 11, entry.duration());
+        ps.setString(12, entry.state());
+        ps.setString(13, entry.range());
+        JdbcUtil.setNullable(ps, 14, entry.minVolume());
+        ps.setString(15, now);
     }
 
     public Set<Long> openOrderIds(long characterId) {
         String sql = "SELECT order_id FROM market_order_current WHERE character_id = ? AND state = ?";
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, MarketOrderRow.ACTIVE);
-                Set<Long> orderIds = new HashSet<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        orderIds.add(rs.getLong("order_id"));
-                    }
-                }
-                return orderIds;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the open orders of character " + characterId, e);
-            }
-        }
+        return new HashSet<>(Queries.list(database, sql, "the open orders of character " + characterId, ps -> {
+            ps.setLong(1, characterId);
+            ps.setString(2, MarketOrderRow.ACTIVE);
+        }, rs -> rs.getLong("order_id")));
+    }
+
+    public Map<Long, String> ownersOfOpenOrders(int typeId) {
+        String sql = """
+                SELECT o.order_id, c.character_name AS owner FROM market_order_current o
+                JOIN characters c ON c.character_id = o.character_id
+                WHERE o.type_id = ?1 AND o.state = ?2 AND c.removed_at IS NULL
+                UNION ALL
+                SELECT o.order_id, co.name FROM corporation_market_order o
+                JOIN corporation co ON co.corporation_id = o.corporation_id
+                WHERE o.type_id = ?1 AND o.state = ?2
+                """;
+        return Queries.map(database, sql, "your open orders of type " + typeId, ps -> {
+            ps.setInt(1, typeId);
+            ps.setString(2, MarketOrderRow.ACTIVE);
+        }, rs -> rs.getLong("order_id"), rs -> rs.getString("owner"));
     }
 
     public List<MarketOrderRow> listRows(boolean includeClosed) {
@@ -109,42 +112,18 @@ public final class MarketOrderDao {
         }
         sql.append(" ORDER BY o.issued DESC");
 
-        synchronized (database) {
-            Connection connection = database.connection();
-            List<MarketOrderRow> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        result.add(new MarketOrderRow(
-                                rs.getLong("order_id"),
-                                rs.getLong("character_id"),
-                                rs.getString("character_name"),
-                                rs.getInt("type_id"),
-                                rs.getString("type_name"),
-                                rs.getString("group_name"),
-                                rs.getString("category_name"),
-                                rs.getInt("is_buy_order") != 0,
-                                rs.getString("state"),
-                                rs.getDouble("price"),
-                                rs.getLong("volume_remain"),
-                                rs.getLong("volume_total"),
-                                JdbcUtil.getNullableDouble(rs, "escrow"),
-                                rs.getLong("location_id"),
-                                rs.getString("location_name"),
-                                rs.getString("issued"),
-                                JdbcUtil.getNullableInt(rs, "duration"),
-                                rs.getString("range"),
-                                JdbcUtil.getNullableLong(rs, "min_volume"),
-                                rs.getDouble("volume"),
-                                null, null, null, null, null, null, null, null, null, false
-                        ));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list market order rows", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql.toString(), "the market orders", rs -> row(rs, Owner.character(rs)));
+    }
+
+    static MarketOrderRow row(ResultSet rs, Owner owner) throws SQLException {
+        return new MarketOrderRow(rs.getLong("order_id"), owner.id(), owner.name(), rs.getInt("type_id"),
+                rs.getString("type_name"), rs.getString("group_name"), rs.getString("category_name"),
+                rs.getInt("is_buy_order") != 0, rs.getString("state"), rs.getDouble("price"),
+                rs.getLong("volume_remain"), rs.getLong("volume_total"), JdbcUtil.getNullableDouble(rs, "escrow"),
+                rs.getLong("location_id"), rs.getString("location_name"), rs.getString("issued"),
+                JdbcUtil.getNullableInt(rs, "duration"), rs.getString("range"),
+                JdbcUtil.getNullableLong(rs, "min_volume"), rs.getDouble("volume"), null, null, null, null, null,
+                null, null, null, null, owner.corporation());
     }
 
     public Map<Integer, Long> listedForSale(Instant from, Instant to) {
@@ -154,20 +133,9 @@ public final class MarketOrderDao {
                 WHERE is_buy_order = 0 AND issued >= ? AND issued < ?
                 GROUP BY type_id
                 """;
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setString(1, from.toString());
-                ps.setString(2, to.toString());
-                Map<Integer, Long> listed = new HashMap<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        listed.put(rs.getInt("type_id"), rs.getLong("quantity"));
-                    }
-                }
-                return listed;
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the sell orders placed", e);
-            }
-        }
+        return Queries.map(database, sql, "the sell orders placed", ps -> {
+            ps.setString(1, from.toString());
+            ps.setString(2, to.toString());
+        }, rs -> rs.getInt("type_id"), rs -> rs.getLong("quantity"));
     }
 }

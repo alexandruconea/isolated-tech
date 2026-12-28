@@ -15,12 +15,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class GameLogKillParser {
 
-    public static final int PARSER_VERSION = 4;
+    public static final int PARSER_VERSION = 5;
 
     public static final Duration ENCOUNTER_GAP = Duration.ofSeconds(60);
 
@@ -39,11 +40,13 @@ public final class GameLogKillParser {
 
     private static final Pattern DAMAGE_PREFIX = Pattern.compile("^(\\d{1,18})\\s+(to|from)\\b");
 
+    private static final Pattern REMOTE_ASSISTANCE = Pattern.compile("\\bremote [a-z]+ [a-z]+ to\\b");
+
     private static final Pattern BOUNTY_AMOUNT = Pattern.compile("^([0-9][0-9.,\\s\\u00a0]*)\\s*ISK\\b");
     private static final Pattern DECIMAL_TAIL = Pattern.compile("^(.*)[.,](\\d{2})$");
 
-    private static final Pattern JUMP_LINE = Pattern.compile("^Jumping from \\S+ to (\\S+)$");
-    private static final Pattern UNDOCK_LINE = Pattern.compile("to (\\S+) solar system\\.\\s*$");
+    private static final Pattern JUMP_LINE = Pattern.compile("^Jumping from .+ to (.+)$");
+    private static final Pattern UNDOCK_LINE = Pattern.compile("^Undocking from .+ to (.+) solar system\\.$");
 
     private static final Map<String, String> FACTION_KEYWORDS = new LinkedHashMap<>();
 
@@ -62,6 +65,7 @@ public final class GameLogKillParser {
     }
 
     public static final String OTHER_FACTION = "Other / Unrecognized";
+    public static final String UNKNOWN_NPC = "Unknown NPC";
 
     public static Optional<Long> extractCharacterId(String fileName) {
         Matcher m = FILE_NAME_CHARACTER_ID.matcher(fileName);
@@ -81,7 +85,7 @@ public final class GameLogKillParser {
     public static ParseResult parse(List<String> lines) {
         List<ParsedKill> kills = new ArrayList<>();
         List<ParsedEncounter> encounters = new ArrayList<>();
-        String lastTargetName = null;
+        KillCredit credit = new KillCredit();
         String currentSystem = null;
         EncounterBuilder encounter = null;
         for (String line : lines) {
@@ -97,26 +101,32 @@ public final class GameLogKillParser {
                 if (target == null) {
                     continue;
                 }
-                lastTargetName = target;
+                boolean fleetMate = REMOTE_ASSISTANCE.matcher(plainText).find();
+                credit.named(target, fleetMate);
                 Optional<Instant> at = parseTimestamp(lineMatcher.group(1));
                 if (at.isPresent()) {
                     encounter = continueOrStart(encounter, encounters, at.get(), currentSystem);
-                    encounter.recordCombat(target, at.get(), plainText);
+                    if (fleetMate) {
+                        encounter.activeAt(at.get());
+                    } else if (encounter.recordCombat(target, at.get(), plainText)) {
+                        credit.hit(target, at.get());
+                    }
                 }
             } else if ("none".equalsIgnoreCase(category)) {
                 String system = extractSystem(plainText);
                 if (system != null) {
                     currentSystem = system;
                     encounter = close(encounter, encounters);
+                    credit.forgetHit();
                 }
-            } else if ("bounty".equalsIgnoreCase(category) && lastTargetName != null) {
+            } else if ("bounty".equalsIgnoreCase(category)) {
                 Optional<Instant> killedAt = parseTimestamp(lineMatcher.group(1));
-                if (killedAt.isPresent()) {
-                    Double bounty = parseBountyAmount(plainText);
-                    kills.add(new ParsedKill(killedAt.get(), lastTargetName, classifyFaction(lastTargetName),
-                            currentSystem, bounty));
+                if (killedAt.isPresent() && credit.anyoneNamed()) {
                     encounter = continueOrStart(encounter, encounters, killedAt.get(), currentSystem);
-                    encounter.recordKill(lastTargetName, killedAt.get(), bounty);
+                    String killed = credit.killedAt(killedAt.get(), encounter.npcs.keySet());
+                    Double bounty = parseBountyAmount(plainText);
+                    kills.add(new ParsedKill(killedAt.get(), killed, classifyFaction(killed), currentSystem, bounty));
+                    encounter.recordKill(killed, killedAt.get(), bounty);
                 }
             }
         }
@@ -135,7 +145,7 @@ public final class GameLogKillParser {
     }
 
     private static EncounterBuilder close(EncounterBuilder current, List<ParsedEncounter> finished) {
-        if (current != null) {
+        if (current != null && !current.npcs.isEmpty()) {
             finished.add(current.build());
         }
         return null;
@@ -157,6 +167,45 @@ public final class GameLogKillParser {
         return digits.isEmpty() ? null : Double.parseDouble(digits + "." + fraction);
     }
 
+    private static final class KillCredit {
+        private String lastNpc;
+        private boolean fleetMateLast;
+        private String lastHit;
+        private Instant hitAt;
+        private Instant creditedAt;
+
+        void named(String name, boolean fleetMate) {
+            fleetMateLast = fleetMate;
+            if (!fleetMate) {
+                lastNpc = name;
+            }
+        }
+
+        boolean anyoneNamed() {
+            return lastNpc != null || fleetMateLast;
+        }
+
+        void hit(String npc, Instant at) {
+            lastHit = npc;
+            hitAt = at;
+            creditedAt = null;
+        }
+
+        void forgetHit() {
+            lastHit = null;
+        }
+
+        String killedAt(Instant at, Set<String> npcsInThisFight) {
+            boolean yours = lastHit != null && !at.isAfter(hitAt.plus(ENCOUNTER_GAP))
+                    && (creditedAt == null || creditedAt.equals(at));
+            if (yours) {
+                creditedAt = at;
+                return lastHit;
+            }
+            return fleetMateLast && !npcsInThisFight.contains(lastNpc) ? UNKNOWN_NPC : lastNpc;
+        }
+    }
+
     private static final class EncounterBuilder {
         private final Instant startedAt;
         private final String solarSystem;
@@ -169,17 +218,20 @@ public final class GameLogKillParser {
             this.lastActivityAt = startedAt;
         }
 
-        void recordCombat(String name, Instant at, String plainText) {
+        boolean recordCombat(String name, Instant at, String plainText) {
             NpcBuilder npc = touch(name, at);
             Matcher damage = DAMAGE_PREFIX.matcher(plainText.trim());
-            if (damage.find()) {
-                long amount = Long.parseLong(damage.group(1));
-                if ("to".equals(damage.group(2))) {
-                    npc.damageDealt += amount;
-                } else {
-                    npc.damageTaken += amount;
-                }
+            if (!damage.find()) {
+                return false;
             }
+            long amount = Long.parseLong(damage.group(1));
+            boolean dealt = "to".equals(damage.group(2));
+            if (dealt) {
+                npc.damageDealt += amount;
+            } else {
+                npc.damageTaken += amount;
+            }
+            return dealt;
         }
 
         void recordKill(String name, Instant at, Double bounty) {
@@ -189,10 +241,14 @@ public final class GameLogKillParser {
             npc.lastKillAt = at;
         }
 
-        private NpcBuilder touch(String name, Instant at) {
+        void activeAt(Instant at) {
             if (at.isAfter(lastActivityAt)) {
                 lastActivityAt = at;
             }
+        }
+
+        private NpcBuilder touch(String name, Instant at) {
+            activeAt(at);
             NpcBuilder npc = npcs.computeIfAbsent(name, n -> new NpcBuilder(at));
             if (at.isAfter(npc.lastSeenAt)) {
                 npc.lastSeenAt = at;
@@ -232,7 +288,7 @@ public final class GameLogKillParser {
             return jump.group(1);
         }
         Matcher undock = UNDOCK_LINE.matcher(plainText.trim());
-        if (undock.find()) {
+        if (undock.matches()) {
             return undock.group(1);
         }
         return null;

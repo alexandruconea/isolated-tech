@@ -12,6 +12,7 @@ import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.JumpService;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
+import com.evefarm.ui.base.Mouse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -501,5 +502,21 @@ class StarMapJumpPaneTest {
         load();
 
         assertEquals(RHEA, pane.jumps().ship());
+    }
+
+    @Test
+    void clearForgetsTheJumpsAndWhatYouWereTyping() throws Exception {
+        onScreen(() -> {
+            type("Start system", "start");
+            type("Destination", "end");
+            field("Add a stop").setText("har");
+
+            press("Clear");
+
+            assertEquals(List.of("", "", ""), List.of(field("Start system").getText(), field("Destination").getText(),
+                    field("Add a stop").getText()));
+            assertEquals(List.of(), stops());
+            assertEquals("Choose the start and the destination, or right-click a system on the map.", message());
+        });
     }
 }

@@ -81,7 +81,7 @@ public final class WhatToBuildTableModel extends ColumnTableModel<Ranked> {
         if (!blueprint.copy()) {
             return "Original";
         }
-        return blueprint.runs() == 1 ? "Copy, 1 run" : "Copy, " + Text.count(blueprint.runs()) + " runs";
+        return "Copy, " + Text.count(blueprint.runs(), "run");
     }
 
     private static Isk allRunsProfit(Ranked ranked) {

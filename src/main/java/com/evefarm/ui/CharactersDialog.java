@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.app.AppContext;
 import com.evefarm.auth.CharacterIdentity;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.CharacterRole;
@@ -8,8 +8,16 @@ import com.evefarm.model.Corporation;
 import com.evefarm.model.CorporationAccess;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CorporationService;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.MainCharacterMarks;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.DateUtil;
 
 import javax.swing.DefaultComboBoxModel;
@@ -52,6 +60,7 @@ public final class CharactersDialog extends JDialog {
     private final JCheckBox corporationBox = new JCheckBox("Also read the corporation");
     private final Map<CharacterRole, JComboBox<RoleChoice>> roleCombos = new EnumMap<>(CharacterRole.class);
     private JButton addButton;
+    private JButton removeButton;
     private JButton mainButton;
     private JTable table;
     private SwingWorker<CharacterIdentity, Void> loginWorker;
@@ -105,7 +114,7 @@ public final class CharactersDialog extends JDialog {
 
         addButton = new JButton("Add Character...", Icons.ADD);
         addButton.addActionListener(e -> onAddCharacter());
-        JButton removeButton = new JButton("Remove", Icons.REMOVE);
+        removeButton = new JButton("Remove", Icons.REMOVE);
         removeButton.addActionListener(e -> onRemoveCharacter());
         mainButton = new JButton("Set as Main", Icons.MAIN);
         mainButton.setToolTipText("The main character is listed first and selected first in Values and LP Store. It "
@@ -213,14 +222,19 @@ public final class CharactersDialog extends JDialog {
         }
         int confirm = JOptionPane.showConfirmDialog(this,
                 "Remove " + selected.characterName() + "?\n\n"
-                        + "Its login token and current assets, orders, contracts and jobs are removed.\n"
+                        + "Its login ends, here and at EVE.\n"
+                        + "Its current assets, orders, contracts and jobs are removed.\n"
                         + "Its history - journal, transactions, Tracker, NPC kills and officers - is kept,\n"
                         + "hidden until you add the character again.",
                 "Confirm removal", JOptionPane.YES_NO_OPTION);
         if (confirm == JOptionPane.YES_OPTION) {
-            appContext.characterService.removeCharacter(selected.characterId());
-            reloadCharacters();
-            onChanged.run();
+            removeButton.setEnabled(false);
+            BackgroundSaver.save(this, "Remove Character", "remove " + selected.characterName(),
+                    () -> appContext.characterService.removeCharacter(selected.characterId()), () -> {
+                        removeButton.setEnabled(true);
+                        reloadCharacters();
+                        onChanged.run();
+                    }, () -> removeButton.setEnabled(true));
         }
     }
 
@@ -266,7 +280,9 @@ public final class CharactersDialog extends JDialog {
 
     private void onCopySettings() {
         EveCharacter selected = selectedCharacter();
-        new EveSettingsCopyDialog(this, appContext, selected == null ? null : selected.characterId()).setVisible(true);
+        new EveSettingsCopyDialog(this, appContext.eveSettingsService, appContext.entityNameCacheService,
+                appContext.characterService.listCharacters(), selected == null ? null : selected.characterId())
+                .setVisible(true);
     }
 
     private void updateMainButton() {

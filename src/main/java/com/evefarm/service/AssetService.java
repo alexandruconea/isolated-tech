@@ -6,6 +6,7 @@ import com.evefarm.esi.AssetsApi;
 import com.evefarm.esi.IdLookup;
 import com.evefarm.esi.dto.AssetDto;
 import com.evefarm.esi.dto.AssetNameDto;
+import com.evefarm.model.ArchivedMonth;
 import com.evefarm.model.AssetEntry;
 import com.evefarm.model.AssetRow;
 
@@ -104,7 +105,7 @@ public final class AssetService {
         return assetDao.usableStock(solarSystemId);
     }
 
-    public List<AssetDao.ArchivedMonth> getArchivedMonths() {
+    public List<ArchivedMonth> getArchivedMonths() {
         return assetDao.listArchivedMonths();
     }
 

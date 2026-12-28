@@ -9,6 +9,10 @@ import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapList.Entry;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
@@ -119,7 +123,7 @@ final class StarMapJumpSteps extends JPanel {
 
     private String stations(int system) {
         int count = jumps.map().stationsIn(jumps.map().system(system).id()).size();
-        return count == 0 ? "No NPC station" : count == 1 ? "1 station" : count + " stations";
+        return count == 0 ? "No NPC station" : Text.count(count, "station");
     }
 
     private void rebuild() {
@@ -155,7 +159,7 @@ final class StarMapJumpSteps extends JPanel {
     }
 
     static String gates(int count) {
-        return count == 1 ? "1 stargate" : count + " stargates";
+        return Text.count(count, "stargate");
     }
 
     private static String value(StarSystem system, int losses) {
@@ -163,7 +167,7 @@ final class StarMapJumpSteps extends JPanel {
     }
 
     static String lost(int ships) {
-        return ships == 1 ? "1 ship lost" : Text.count(ships) + " ships lost";
+        return Text.count(ships, "ship") + " lost";
     }
 
     private static JComponent jumpLine(JumpTrip.Jump jump) {

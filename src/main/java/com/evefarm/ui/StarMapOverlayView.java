@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.StarMapOverlaySettings.Dial;
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.Icon;
@@ -39,13 +40,14 @@ class StarMapOverlayView extends JComponent {
     }
 
     private static final int GLIDE_MILLIS = 600;
-    private static final int FRAME_MILLIS = 12;
+    private static final int FRAME_MILLIS = 25;
     private static final int EDGE = 8;
     private static final int RIM = 3;
     private static final Color GRAB = new Color(4, 8, 12, 110);
 
     private final StarMapOverlaySettings settings;
     private final Portraits portraits;
+    private final StarMapOverlayTexts texts = new StarMapOverlayTexts();
     private final Timer glide = new Timer(FRAME_MILLIS, e -> step());
     private StarMapOverlayScene scene = StarMapOverlayScene.saying(" ");
     private StarMapOverlayScene shown = scene;
@@ -87,7 +89,7 @@ class StarMapOverlayView extends JComponent {
     }
 
     private StarMapOverlayPainter painter(StarMapOverlayScene drawn) {
-        return new StarMapOverlayPainter(drawn, settings, settings.size(), getWidth(), getHeight(), getFont());
+        return new StarMapOverlayPainter(drawn, settings, settings.size(), getWidth(), getHeight(), getFont(), texts);
     }
 
     private void startGliding(StarMapOverlayScene before) {
@@ -203,9 +205,11 @@ class StarMapOverlayView extends JComponent {
         if (width <= 0 || height <= 0) {
             return;
         }
-        boolean fits = picture != null && picture.getWidth() == width && picture.getHeight() == height;
-        if (!fits || stale) {
+        if (picture == null || picture.getWidth() != width || picture.getHeight() != height) {
             picture = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB_PRE);
+            stale = true;
+        }
+        if (stale) {
             painter = painter(shown).gliding(away.x(), away.y(), painter(scene).linesTop() + away.text());
             painter.paint(picture, pixels);
             stale = false;

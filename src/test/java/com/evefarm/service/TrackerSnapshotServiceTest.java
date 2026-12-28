@@ -1,6 +1,8 @@
 package com.evefarm.service;
 
 import com.evefarm.auth.AuthService;
+import com.evefarm.db.Database;
+import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.AssetDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.SkillPointFilterDao;
@@ -30,6 +32,7 @@ import java.util.OptionalDouble;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -44,10 +47,10 @@ class TrackerSnapshotServiceTest {
         LoyaltyPointService loyalty = mock(LoyaltyPointService.class);
         when(loyalty.getLoyaltyPoints(42L)).thenReturn(List.of(
                 new LoyaltyPointRow(1000043L, 2_678_483L), new LoyaltyPointRow(1000419L, 53_000L)));
-        SettingsDao settings = mock(SettingsDao.class);
-        when(settings.getOrDefault(SettingsDao.LP_STORE_FAVORITE_CORPORATION_ID, "")).thenReturn("1000043");
-        when(settings.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP, SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP))
-                .thenReturn(700.0);
+        SettingsDao settings = settings();
+        LpTargetSettings targets = new LpTargetSettings(settings);
+        settings.set(SettingsDao.LP_STORE_FAVORITE_CORPORATION_ID, "1000043");
+        targets.setDefault(700);
         TrackerSnapshotService tracker = tracker(auth, mock(WalletApi.class), mock(AssetDao.class),
                 mock(SnapshotDao.class), mock(IndustryApi.class), mock(PriceService.class),
                 mock(IndustryCatalogService.class), loyalty, settings);
@@ -57,6 +60,10 @@ class TrackerSnapshotServiceTest {
         assertEquals(2_678_483 * 700.0, snapshot.lpValue(), "only the favorite corporation's LP, at the target");
         assertEquals(snapshot.lpValue(), snapshot.totalValue());
         verify(loyalty).refreshLoyaltyPointsForCharacter(42L);
+
+        targets.set(1000043L, 950);
+        targets.set(1000419L, 2_000);
+        assertEquals(2_678_483 * 950.0, tracker.captureSnapshot(42L).lpValue(), "at the target of that corporation");
     }
 
     @Test
@@ -97,6 +104,7 @@ class TrackerSnapshotServiceTest {
         IndustryApi industry = mock(IndustryApi.class);
         PriceService prices = mock(PriceService.class);
         IndustryCatalogService catalog = mock(IndustryCatalogService.class);
+        when(catalog.unitsPerRun(anyInt(), anyInt())).thenCallRealMethod();
         when(auth.getValidAccessToken(42L)).thenReturn("token");
         when(industry.listActiveJobs(42L, "token")).thenReturn(List.of(
                 job(9, 46166, 16672, 2),
@@ -120,20 +128,18 @@ class TrackerSnapshotServiceTest {
         AuthService auth = mock(AuthService.class);
         ClonesApi clones = mock(ClonesApi.class);
         PriceService prices = mock(PriceService.class);
-        SettingsDao settings = mock(SettingsDao.class);
         when(auth.getValidAccessToken(42L)).thenReturn("token");
         when(clones.listImplants(42L, "token")).thenReturn(List.of(10209, 10217));
-        when(clones.getClones(42L, "token")).thenReturn(new CharacterClonesDto(List.of(
-                new CharacterClonesDto.JumpClone(List.of(33516, 25868)),
-                new CharacterClonesDto.JumpClone(List.of()))));
+        when(clones.getClones(42L, "token")).thenReturn(new CharacterClonesDto(null, null, List.of(
+                new CharacterClonesDto.JumpClone(1, null, null, List.of(33516, 25868)),
+                new CharacterClonesDto.JumpClone(2, null, null, List.of()))));
         when(prices.getUnitPrice(10209)).thenReturn(OptionalDouble.of(100.0));
         when(prices.getUnitPrice(10217)).thenReturn(OptionalDouble.of(200.0));
         when(prices.getUnitPrice(33516)).thenReturn(OptionalDouble.of(1_000.0));
         when(prices.getUnitPrice(25868)).thenReturn(OptionalDouble.of(5_000.0));
-        when(settings.getOrDefault(SettingsDao.LP_STORE_FAVORITE_CORPORATION_ID, "")).thenReturn("");
         TrackerSnapshotService tracker = tracker(auth, mock(WalletApi.class), mock(AssetDao.class),
                 mock(SnapshotDao.class), mock(IndustryApi.class), prices, mock(IndustryCatalogService.class),
-                mock(LoyaltyPointService.class), settings, clones);
+                mock(LoyaltyPointService.class), settings(), clones);
 
         TrackerSnapshot snapshot = tracker.captureSnapshot(42L);
 
@@ -152,6 +158,12 @@ class TrackerSnapshotServiceTest {
 
         assertEquals(110, TrackerSnapshotService.contractsValue(contracts, 42), 1e-9);
         assertEquals(3000, TrackerSnapshotService.contractCollateralValue(contracts, 42), 1e-9);
+    }
+
+    private static SettingsDao settings() {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        return new SettingsDao(database);
     }
 
     private static IndustryJobDto job(int activityId, int blueprintTypeId, int productTypeId, int runs) {
@@ -174,10 +186,8 @@ class TrackerSnapshotServiceTest {
     private static TrackerSnapshotService tracker(AuthService auth, WalletApi wallet, AssetDao assets,
                                                    SnapshotDao snapshots, IndustryApi industry, PriceService prices,
                                                    IndustryCatalogService catalog) {
-        SettingsDao settings = mock(SettingsDao.class);
-        when(settings.getOrDefault(SettingsDao.LP_STORE_FAVORITE_CORPORATION_ID, "")).thenReturn("");
         return tracker(auth, wallet, assets, snapshots, industry, prices, catalog, mock(LoyaltyPointService.class),
-                settings);
+                settings());
     }
 
     private static TrackerSnapshotService tracker(AuthService auth, WalletApi wallet, AssetDao assets,
@@ -186,7 +196,7 @@ class TrackerSnapshotServiceTest {
                                                    SettingsDao settings) {
         ClonesApi clones = mock(ClonesApi.class);
         when(clones.listImplants(42L, "token")).thenReturn(List.of());
-        when(clones.getClones(42L, "token")).thenReturn(new CharacterClonesDto(List.of()));
+        when(clones.getClones(42L, "token")).thenReturn(new CharacterClonesDto(null, null, List.of()));
         return tracker(auth, wallet, assets, snapshots, industry, prices, catalog, loyalty, settings, clones);
     }
 
@@ -203,6 +213,6 @@ class TrackerSnapshotServiceTest {
         when(skills.getSkills(42L, "token")).thenReturn(new CharacterSkillsDto(0, null, List.of()));
         when(filters.find(42L)).thenReturn(new SkillPointFilter(false, 0));
         return new TrackerSnapshotService(auth, wallet, clones, markets, contracts, industry, skills, loyalty, prices,
-                assets, snapshots, filters, settings, catalog);
+                assets, snapshots, filters, settings, new LpTargetSettings(settings), catalog);
     }
 }

@@ -15,11 +15,9 @@ import com.evefarm.esi.dto.CharacterClonesDto;
 import com.evefarm.esi.dto.ContractDto;
 import com.evefarm.esi.dto.IndustryJobDto;
 import com.evefarm.esi.dto.MarketOrderDto;
-import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.LoyaltyPointRow;
 import com.evefarm.model.SkillPointFilter;
 import com.evefarm.model.TrackerSnapshot;
-import com.evefarm.model.TypeQuantity;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,8 +25,6 @@ import java.util.List;
 
 public final class TrackerSnapshotService {
 
-    private static final int ACTIVITY_MANUFACTURING = 1;
-    private static final int ACTIVITY_REACTIONS = 9;
     private static final String COURIER = "courier";
     private static final String OUTSTANDING = "outstanding";
     private static final String IN_PROGRESS = "in_progress";
@@ -51,6 +47,7 @@ public final class TrackerSnapshotService {
     private final SnapshotDao snapshotDao;
     private final SkillPointFilterDao skillPointFilterDao;
     private final SettingsDao settingsDao;
+    private final LpTargetSettings lpTargetSettings;
     private final IndustryCatalogService industryCatalogService;
 
     public TrackerSnapshotService(AuthService authService, WalletApi walletApi, ClonesApi clonesApi,
@@ -58,7 +55,8 @@ public final class TrackerSnapshotService {
                                    SkillsApi skillsApi, LoyaltyPointService loyaltyPointService,
                                    PriceService priceService, AssetDao assetDao,
                                    SnapshotDao snapshotDao, SkillPointFilterDao skillPointFilterDao,
-                                   SettingsDao settingsDao, IndustryCatalogService industryCatalogService) {
+                                   SettingsDao settingsDao, LpTargetSettings lpTargetSettings,
+                                   IndustryCatalogService industryCatalogService) {
         this.authService = authService;
         this.walletApi = walletApi;
         this.clonesApi = clonesApi;
@@ -72,6 +70,7 @@ public final class TrackerSnapshotService {
         this.snapshotDao = snapshotDao;
         this.skillPointFilterDao = skillPointFilterDao;
         this.settingsDao = settingsDao;
+        this.lpTargetSettings = lpTargetSettings;
         this.industryCatalogService = industryCatalogService;
     }
 
@@ -104,8 +103,9 @@ public final class TrackerSnapshotService {
 
         List<IndustryJobDto> jobs = industryApi.listActiveJobs(characterId, accessToken);
         double manufacturingValue = jobs.stream()
-                .filter(j -> makesItems(j.activityId()) && j.productTypeId() != null)
-                .mapToDouble(j -> (j.runs() == null ? 1 : j.runs()) * unitsPerRun(j)
+                .filter(j -> IndustryCatalogService.jobMakesItems(j.activityId()) && j.productTypeId() != null)
+                .mapToDouble(j -> (j.runs() == null ? 1 : j.runs())
+                        * industryCatalogService.unitsPerRun(j.activityId(), j.blueprintTypeId())
                         * priceService.getUnitPrice(j.productTypeId()).orElse(0))
                 .sum();
 
@@ -120,21 +120,6 @@ public final class TrackerSnapshotService {
                 contractCollateralValue, contractsValue, skillPoints, skillPointValue, lpValue);
         snapshotDao.insert(snapshot);
         return snapshot;
-    }
-
-    private static boolean makesItems(int activityId) {
-        return activityId == ACTIVITY_MANUFACTURING || activityId == ACTIVITY_REACTIONS
-                || activityId == IndustryActivity.REACTION;
-    }
-
-    private long unitsPerRun(IndustryJobDto job) {
-        int activity = job.activityId() == ACTIVITY_MANUFACTURING ? IndustryActivity.MANUFACTURING
-                : IndustryActivity.REACTION;
-        return industryCatalogService.activity(job.blueprintTypeId(), activity)
-                .map(IndustryActivity::product)
-                .map(TypeQuantity::quantity)
-                .filter(quantity -> quantity > 0)
-                .orElse(1L);
     }
 
     static double contractsValue(List<ContractDto> contracts, long characterId) {
@@ -183,8 +168,7 @@ public final class TrackerSnapshotService {
                 .filter(p -> p.corporationId() == corporationId)
                 .mapToLong(LoyaltyPointRow::loyaltyPoints)
                 .findFirst().orElse(0);
-        return lpBalance * settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP,
-                SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP);
+        return lpBalance * lpTargetSettings.targets().of(corporationId);
     }
 
     private double skillPointValue(long totalSkillPoints, long extraMinimumSp) {

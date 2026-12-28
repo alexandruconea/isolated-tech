@@ -4,9 +4,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.JdbcUtil;
 import com.evefarm.model.PriceBreakdown;
 import com.evefarm.model.PriceMode;
-import com.evefarm.util.Chunks;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -20,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class PriceCacheDao {
 
@@ -29,9 +28,13 @@ public final class PriceCacheDao {
     private record PriceKind(PriceMode mode, boolean sameSideOnly) {
     }
 
+    private static final class Kept {
+        private final Map<PriceKind, Map<Integer, Double>> prices = new ConcurrentHashMap<>();
+        private volatile Set<Integer> averagePriced;
+    }
+
     private final Database database;
-    private final Map<PriceKind, Map<Integer, Double>> pricesRead = new HashMap<>();
-    private Set<Integer> averagePricedRead;
+    private volatile Kept kept = new Kept();
 
     public PriceCacheDao(Database database) {
         this.database = database;
@@ -51,21 +54,9 @@ public final class PriceCacheDao {
                        sell_percentile, sell_min, buy_max, buy_avg, buy_median, buy_percentile, buy_min
                 FROM price_cache WHERE type_id = ?
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setInt(1, typeId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return OptionalDouble.empty();
-                    }
-                    Double value = resolveUnitPrice(rs, mode, sameSideOnly);
-                    return value == null ? OptionalDouble.empty() : OptionalDouble.of(value);
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read price_cache for " + typeId, e);
-            }
-        }
+        return Queries.first(database, sql, "the price of type " + typeId, ps -> ps.setInt(1, typeId),
+                        rs -> resolveUnitPrice(rs, mode, sameSideOnly))
+                .map(OptionalDouble::of).orElseGet(OptionalDouble::empty);
     }
 
     public Map<Integer, Double> findAllUnitPrices(PriceMode mode) {
@@ -77,18 +68,19 @@ public final class PriceCacheDao {
     }
 
     private Map<Integer, Double> findAllPrices(PriceMode mode, boolean sameSideOnly) {
-        synchronized (database) {
-            return pricesRead.computeIfAbsent(new PriceKind(mode, sameSideOnly),
-                    kind -> Collections.unmodifiableMap(readAllPrices(mode, sameSideOnly)));
+        Kept current = kept;
+        PriceKind kind = new PriceKind(mode, sameSideOnly);
+        Map<Integer, Double> prices = current.prices.get(kind);
+        if (prices == null) {
+            prices = Collections.unmodifiableMap(readAllPrices(mode, sameSideOnly));
+            current.prices.put(kind, prices);
         }
+        return prices;
     }
 
     private void replace(String failure, Database.Work work) {
-        synchronized (database) {
-            database.transaction(failure, work);
-            pricesRead.clear();
-            averagePricedRead = null;
-        }
+        database.transaction(failure, work);
+        kept = new Kept();
     }
 
     private Map<Integer, Double> readAllPrices(PriceMode mode, boolean sameSideOnly) {
@@ -97,22 +89,14 @@ public final class PriceCacheDao {
                        sell_percentile, sell_min, buy_max, buy_avg, buy_median, buy_percentile, buy_min
                 FROM price_cache
                 """;
-        synchronized (database) {
-            Map<Integer, Double> result = new HashMap<>();
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Double value = resolveUnitPrice(rs, mode, sameSideOnly);
-                    if (value != null) {
-                        result.put(rs.getInt("type_id"), value);
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read price_cache", e);
+        Map<Integer, Double> result = new HashMap<>();
+        Queries.each(database, sql, "the prices", rs -> {
+            Double value = resolveUnitPrice(rs, mode, sameSideOnly);
+            if (value != null) {
+                result.put(rs.getInt("type_id"), value);
             }
-            return result;
-        }
+        });
+        return result;
     }
 
     private Double resolveUnitPrice(ResultSet rs, PriceMode mode, boolean sameSideOnly) throws SQLException {
@@ -263,77 +247,34 @@ public final class PriceCacheDao {
     }
 
     public Map<Integer, Double> findAllSellVolumes() {
-        synchronized (database) {
-            Map<Integer, Double> result = new HashMap<>();
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(
-                    "SELECT type_id, sell_volume FROM price_cache WHERE sell_volume IS NOT NULL");
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.put(rs.getInt("type_id"), rs.getDouble("sell_volume"));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read price_cache sell volumes", e);
-            }
-            return result;
-        }
+        return Queries.map(database, "SELECT type_id, sell_volume FROM price_cache WHERE sell_volume IS NOT NULL",
+                "the sell volumes", rs -> rs.getInt("type_id"), rs -> rs.getDouble("sell_volume"));
     }
 
     public Set<Integer> findAveragePricedTypeIds() {
-        synchronized (database) {
-            if (averagePricedRead == null) {
-                averagePricedRead = Collections.unmodifiableSet(readAveragePricedTypeIds());
-            }
-            return averagePricedRead;
+        Kept current = kept;
+        Set<Integer> averagePriced = current.averagePriced;
+        if (averagePriced == null) {
+            averagePriced = Collections.unmodifiableSet(readAveragePricedTypeIds());
+            current.averagePriced = averagePriced;
         }
+        return averagePriced;
     }
 
     private Set<Integer> readAveragePricedTypeIds() {
         String sql = "SELECT type_id FROM price_cache WHERE COALESCE(" + String.join(", ", MARKET_SIDE_COLUMNS)
                 + ") IS NULL AND (average_price > 0 OR adjusted_price > 0)";
-        synchronized (database) {
-            Set<Integer> result = new HashSet<>();
-            Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(rs.getInt("type_id"));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read price_cache average prices", e);
-            }
-            return result;
-        }
+        return new HashSet<>(Queries.list(database, sql, "the average prices", rs -> rs.getInt("type_id")));
     }
 
     public Set<Integer> findStaleTypeIds(Collection<Integer> typeIds, Instant freshSince) {
-        List<Integer> distinct = typeIds.stream().distinct().toList();
-        Set<Integer> known = new HashSet<>();
-        int chunkSize = 500;
-        synchronized (database) {
-            Connection connection = database.connection();
-            for (List<Integer> chunk : Chunks.of(distinct, chunkSize)) {
-                String placeholders = JdbcUtil.placeholders(chunk.size());
-                String sql = "SELECT type_id, updated_at FROM price_cache WHERE type_id IN (" + placeholders + ")";
-                try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                    int index = 1;
-                    for (Integer id : chunk) {
-                        ps.setInt(index++, id);
+        Set<Integer> stale = new HashSet<>(typeIds);
+        Queries.eachOf(database, "SELECT type_id, updated_at FROM price_cache WHERE type_id IN (%s)",
+                "the age of the prices", typeIds, rs -> {
+                    if (isFresh(rs.getString("updated_at"), freshSince)) {
+                        stale.remove(rs.getInt("type_id"));
                     }
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            if (isFresh(rs.getString("updated_at"), freshSince)) {
-                                known.add(rs.getInt("type_id"));
-                            }
-                        }
-                    }
-                } catch (SQLException e) {
-                    throw new IllegalStateException("Failed to read price_cache", e);
-                }
-            }
-        }
-        Set<Integer> stale = new HashSet<>(distinct);
-        stale.removeAll(known);
+                });
         return stale;
     }
 

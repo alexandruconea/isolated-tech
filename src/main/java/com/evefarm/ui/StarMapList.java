@@ -1,5 +1,11 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.PointedRow;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
+
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JList;

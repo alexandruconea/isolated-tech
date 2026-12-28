@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.util.Animator;
 import com.formdev.flatlaf.util.CubicBezierEasing;
 
@@ -28,10 +29,6 @@ final class Glow {
     private float from;
     private float level;
     private float wanted;
-
-    Glow(JComponent on) {
-        this(on, on::repaint);
-    }
 
     Glow(JComponent on, Runnable changed) {
         this.on = on;

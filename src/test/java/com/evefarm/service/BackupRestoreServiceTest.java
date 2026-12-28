@@ -3,29 +3,45 @@ package com.evefarm.service;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.util.AppPaths;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 class BackupRestoreServiceTest {
 
@@ -65,6 +81,26 @@ class BackupRestoreServiceTest {
     }
 
     @Test
+    void aBackupIsWrittenWhileTheAppIsSavingAndHasOnlyWhatIsSaved(@TempDir Path directory) throws Exception {
+        Database database = databaseWithTheme(directory.resolve("evefarm.db"), "adwaita");
+        BackupRestoreService service = new BackupRestoreService(database, new SettingsDao(database), () -> null);
+        Path file = directory.resolve("Malpais' backup.db");
+        try {
+            database.transaction("Failed", connection -> {
+                try (Statement statement = connection.createStatement()) {
+                    statement.executeUpdate("UPDATE app_settings SET value = 'half done'");
+                }
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> service.backupTo(file));
+            });
+        } finally {
+            database.close();
+        }
+
+        assertEquals("adwaita", theme(file));
+        assertNull(service.validateBackupFile(file));
+    }
+
+    @Test
     void aBackupFromANewerVersionOfTheAppIsRefused(@TempDir Path directory) throws Exception {
         Database database = new Database(":memory:");
         MigrationRunner.run(database);
@@ -101,6 +137,65 @@ class BackupRestoreServiceTest {
         assertTrue(error != null && error.contains("is missing"), error);
     }
 
+    private static Path backupOf(String theme, Path directory) throws IOException {
+        Database database = databaseWithTheme(directory.resolve("evefarm.db"), theme);
+        try {
+            Path backup = directory.resolve("evefarm-backup.db");
+            new BackupRestoreService(database, new SettingsDao(database), () -> null).backupTo(backup);
+            return backup;
+        } finally {
+            database.close();
+        }
+    }
+
+    private static Path fileOf(Database database) throws SQLException {
+        try (Statement statement = database.connection().createStatement();
+             ResultSet rs = statement.executeQuery("PRAGMA database_list")) {
+            rs.next();
+            return Path.of(rs.getString("file"));
+        }
+    }
+
+    @Test
+    void theCopyMadeToCheckABackupIsPrivateAndDeletedAfterwards(@TempDir Path directory) throws Exception {
+        Path backup = backupOf("adwaita", directory);
+        List<Path> upgraded = new ArrayList<>();
+        try (MockedStatic<MigrationRunner> migrations = mockStatic(MigrationRunner.class, CALLS_REAL_METHODS)) {
+            migrations.when(() -> MigrationRunner.run(any())).thenAnswer(call -> {
+                Path file = fileOf(call.getArgument(0));
+                upgraded.add(file);
+                if (!file.toString().isEmpty()
+                        && file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+                    assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+                }
+                return call.callRealMethod();
+            });
+
+            assertNull(BackupRestoreService.checkUpgradedCopy(backup));
+        }
+
+        assertEquals(AppPaths.appDataDir().toRealPath(), upgraded.getFirst().getParent().toRealPath());
+        assertFalse(Files.exists(upgraded.getFirst()));
+    }
+
+    @Test
+    void aBackupMarkedReadOnlyCanBeRestored(@TempDir Path directory) throws Exception {
+        Path backup = backupOf("adwaita", directory);
+        Path pending = directory.resolve("pending-restore.db");
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        BackupRestoreService service = new BackupRestoreService(database, new SettingsDao(database), () -> null);
+        assertTrue(backup.toFile().setReadOnly());
+        try {
+            assertNull(service.validateBackupFile(backup));
+            service.stage(backup, pending, null);
+        } finally {
+            backup.toFile().setWritable(true);
+        }
+
+        assertEquals("adwaita", theme(pending));
+    }
+
     @Test
     void puttingThePreviousDatabaseBackAlsoRestoresItsJournal(@TempDir Path directory) throws Exception {
         Path previous = directory.resolve("evefarm-before-restore.db");
@@ -115,6 +210,192 @@ class BackupRestoreServiceTest {
         assertEquals("previous", Files.readString(live));
         assertEquals("previous wal", Files.readString(directory.resolve("evefarm.db-wal")));
         assertFalse(Files.exists(directory.resolve("evefarm.db-shm")));
+    }
+
+    @Test
+    void thePreviousDatabaseIsNotPutBackBesideAJournalThatCannotBeRemoved(@TempDir Path directory) throws Exception {
+        Path previous = Files.writeString(directory.resolve("evefarm-before-restore.db"), "previous");
+        Path live = Files.writeString(directory.resolve("evefarm.db"), "broken restore");
+        Files.createDirectories(directory.resolve("evefarm.db-wal").resolve("in-the-way"));
+
+        assertThrows(IOException.class, () -> BackupRestoreService.putBack(previous, live));
+
+        assertEquals("broken restore", Files.readString(live));
+    }
+
+    @Test
+    void aRestoreKeepsACompleteCopyOfTheDataItReplaces(@TempDir Path directory) throws Exception {
+        Path live = directory.resolve("evefarm.db");
+        Path pending = directory.resolve("pending-restore.db");
+        Path stopped = Files.createDirectories(directory.resolve("stopped")).resolve("evefarm.db");
+        Database unfinished = databaseWithTheme(stopped, "before");
+        Files.copy(stopped, live);
+        Files.copy(stopped.resolveSibling("evefarm.db-wal"), directory.resolve("evefarm.db-wal"));
+        unfinished.close();
+        databaseWithTheme(pending, "restored").close();
+
+        BackupRestoreService.Restore restore = BackupRestoreService.applyRestore(pending, live);
+
+        assertFalse(restore.failed());
+        assertFalse(Files.exists(pending));
+        assertFalse(Files.exists(directory.resolve("evefarm.db-wal")), "the journal of the replaced data is gone");
+        assertEquals("restored", theme(live));
+        assertEquals("before", theme(restore.previous().orElseThrow()));
+    }
+
+    @Test
+    void aBackupIsNotPutBesideAJournalThatCannotBeRemoved(@TempDir Path directory) throws Exception {
+        Path live = Files.writeString(directory.resolve("evefarm.db"), "before");
+        Path pending = Files.writeString(directory.resolve("pending-restore.db"), "restored");
+        Files.createDirectories(directory.resolve("evefarm.db-wal").resolve("in-the-way"));
+
+        BackupRestoreService.Restore restore = BackupRestoreService.applyRestore(pending, live);
+
+        assertEquals("before", Files.readString(live));
+        assertEquals(new BackupRestoreService.Restore(Optional.empty(), true), restore);
+        assertFalse(Files.exists(pending), "a backup that can't be put in place isn't tried again at every start");
+    }
+
+    @Test
+    void aRestoreThatStopsHalfwayPutsTheJournalOfTheDataBack(@TempDir Path directory) throws Exception {
+        Path live = Files.writeString(directory.resolve("evefarm.db"), "before");
+        Path pending = Files.writeString(directory.resolve("pending-restore.db"), "restored");
+        Files.writeString(directory.resolve("evefarm.db-wal"), "the last changes");
+        Files.createDirectories(directory.resolve("evefarm.db-shm").resolve("in-the-way"));
+
+        assertTrue(BackupRestoreService.applyRestore(pending, live).failed());
+
+        assertEquals("before", Files.readString(live));
+        assertEquals("the last changes", Files.readString(directory.resolve("evefarm.db-wal")));
+    }
+
+    @Test
+    void withoutABackupWaitingTheDataIsLeftAlone(@TempDir Path directory) throws Exception {
+        Path live = Files.writeString(directory.resolve("evefarm.db"), "before");
+        Files.writeString(directory.resolve("evefarm.db-wal"), "the last changes");
+
+        assertEquals(new BackupRestoreService.Restore(Optional.empty(), false),
+                BackupRestoreService.applyRestore(directory.resolve("pending-restore.db"), live));
+
+        assertEquals(Set.of("evefarm.db", "evefarm.db-wal"), Set.of(directory.toFile().list()));
+    }
+
+    private static Database databaseWithTheme(Path file, String theme) {
+        Database database = new Database(file.toString());
+        MigrationRunner.run(database);
+        new SettingsDao(database).set(SettingsDao.LAF_THEME, theme);
+        return database;
+    }
+
+    private static String theme(Path file) {
+        Database database = new Database(file.toString());
+        try {
+            return new SettingsDao(database).getOrDefault(SettingsDao.LAF_THEME, "");
+        } finally {
+            database.close();
+        }
+    }
+
+    private record DailyBackup(Path home, BackupRestoreService service, Path extra) {
+
+        Set<String> files() {
+            return Set.of(home.resolve(".evefarm").resolve("backups").toFile().list());
+        }
+
+        Set<String> extraFiles() {
+            return Set.of(extra.toFile().list());
+        }
+    }
+
+    private interface DailyBackupCheck {
+        void run(DailyBackup daily) throws Exception;
+    }
+
+    private static void withDailyBackups(Path directory, DailyBackupCheck check) throws Exception {
+        String home = System.getProperty("user.home");
+        System.setProperty("user.home", directory.toString());
+        Database database = databaseWithTheme(directory.resolve("live.db"), "adwaita");
+        try {
+            Path extra = Files.createDirectories(directory.resolve("extra"));
+            SettingsDao settings = new SettingsDao(database);
+            settings.set(SettingsDao.BACKUP_COPY_DIRECTORY, extra.toString());
+            check.run(new DailyBackup(directory, new BackupRestoreService(database, settings, () -> null), extra));
+        } finally {
+            database.close();
+            System.setProperty("user.home", home);
+        }
+    }
+
+    @Test
+    void theDailyBackupIsWrittenOnceAndCopiedToTheExtraFolder(@TempDir Path directory) throws Exception {
+        withDailyBackups(directory, daily -> {
+            Path backup = daily.service().autoBackupIfDue().orElseThrow();
+
+            assertEquals(Optional.empty(), daily.service().autoBackupIfDue(), "one a day is enough");
+            assertEquals(Set.of(backup.getFileName().toString()), daily.files());
+            assertEquals(Set.of(backup.getFileName().toString()), daily.extraFiles());
+            assertEquals("adwaita", theme(daily.extra().resolve(backup.getFileName())));
+        });
+    }
+
+    @Test
+    void anOldBackupThatCannotBeDeletedDoesNotStopTheExtraCopy(@TempDir Path directory) throws Exception {
+        withDailyBackups(directory, daily -> {
+            Path backups = Files.createDirectories(directory.resolve(".evefarm").resolve("backups"));
+            Files.createDirectories(backups.resolve("evefarm-auto-2026-11-01_1200.db").resolve("in-use"));
+            for (int day = 2; day <= 8; day++) {
+                Files.writeString(backups.resolve("evefarm-auto-2026-11-0" + day + "_1200.db"), "");
+            }
+
+            Path backup = daily.service().autoBackupIfDue().orElseThrow();
+
+            assertEquals(Set.of(backup.getFileName().toString()), daily.extraFiles());
+            assertFalse(daily.files().contains("evefarm-auto-2026-11-02_1200.db"), "the others are still deleted");
+        });
+    }
+
+    @Test
+    void aCopyThatFailsLeavesNothingBehindInTheExtraFolder(@TempDir Path directory) throws Exception {
+        withDailyBackups(directory, daily -> {
+            LocalDateTime now = LocalDateTime.now();
+            Set<String> inTheWay = new HashSet<>();
+            for (int minutes = 0; minutes < 3; minutes++) {
+                String name = "evefarm-auto-" + now.plusMinutes(minutes)
+                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")) + ".db";
+                Files.createDirectories(daily.extra().resolve(name).resolve("in-the-way"));
+                inTheWay.add(name);
+            }
+            Logger log = Logger.getLogger(BackupRestoreService.class.getName());
+            log.setLevel(Level.OFF);
+            try {
+                assertTrue(daily.service().autoBackupIfDue().isPresent(), "the backup itself is saved");
+            } finally {
+                log.setLevel(null);
+            }
+
+            assertEquals(inTheWay, daily.extraFiles());
+        });
+    }
+
+    @Test
+    void whatAnInterruptedBackupLeftIsDeletedWithTheNextOne(@TempDir Path directory) throws Exception {
+        withDailyBackups(directory, daily -> {
+            Path backups = Files.createDirectories(directory.resolve(".evefarm").resolve("backups"));
+            FileTime twoDaysAgo = FileTime.from(Instant.now().minus(Duration.ofDays(2)));
+            for (Path left : List.of(backups.resolve(".evefarm-auto-2026-12-01_1200.db.5f3c.partial"),
+                    backups.resolve(".evefarm-auto-2026-12-01_1200.db.5f3c.partial-journal"),
+                    daily.extra().resolve("evefarm-auto-2026-12-01_1200.db.partial"))) {
+                Files.setLastModifiedTime(Files.writeString(left, "half"), twoDaysAgo);
+            }
+            Files.writeString(daily.extra().resolve("evefarm-auto-2026-12-02_1200.db.partial"), "still being copied");
+            Files.setLastModifiedTime(Files.writeString(daily.extra().resolve("holiday.partial"), "mine"), twoDaysAgo);
+
+            String backup = daily.service().autoBackupIfDue().orElseThrow().getFileName().toString();
+
+            assertEquals(Set.of(backup), daily.files());
+            assertEquals(Set.of(backup, "evefarm-auto-2026-12-02_1200.db.partial", "holiday.partial"),
+                    daily.extraFiles());
+        });
     }
 
     @Test
@@ -246,6 +527,19 @@ class BackupRestoreServiceTest {
         assertFalse(BackupGamelogs.restore(logs, "C:evil.txt", 0, 1, new byte[0]));
         assertFalse(BackupGamelogs.restore(logs, "settings.ini", 0, 1, new byte[0]));
         assertEquals(Set.of(), Set.of(directory.resolve("Gamelogs").toFile().list()));
+    }
+
+    @Test
+    void aGamelogThatUnpacksToMoreThanItsSizeIsNotRestored(@TempDir Path directory) throws Exception {
+        Path logs = Files.createDirectories(directory.resolve("Gamelogs"));
+        ByteArrayOutputStream packed = new ByteArrayOutputStream();
+        try (GZIPOutputStream zip = new GZIPOutputStream(packed)) {
+            zip.write(new byte[200_000]);
+        }
+
+        assertThrows(IOException.class,
+                () -> BackupGamelogs.restore(logs, "20261126_201500_1.txt", 0, 10, packed.toByteArray()));
+        assertEquals(Set.of(), Set.of(logs.toFile().list()));
     }
 
     @Test

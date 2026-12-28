@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.ui.base.Icons;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,11 +31,6 @@ class SubTabsTest {
         @Override
         void onShown() {
             shown.add(name);
-        }
-
-        @Override
-        void onOpenedAtStart() {
-            shown.add(name + " at start");
         }
     }
 
@@ -71,7 +67,7 @@ class SubTabsTest {
     }
 
     @Test
-    void thePageTheAppOpensOnIsToldSo() {
+    void thePageTheAppOpensOnIsShownOnce() {
         SubTabs wallet = wallet();
         wallet.select(wallet.pages().get(1));
         shown.clear();
@@ -83,15 +79,15 @@ class SubTabsTest {
         MainTabs.Tab second = new MainTabs.Tab("Skills", Icons.CHART, skills);
 
         tabs.setTabs(List.of(first, second));
-        assertEquals(List.of("transactions at start"), shown);
+        assertEquals(List.of("transactions"), shown);
 
         tabs.setTabs(List.of(second, first));
-        assertEquals(List.of("transactions at start"), shown, "it is still the one you see");
+        assertEquals(List.of("transactions"), shown, "it is still the one you see");
 
         tabs.setTabs(List.of(second));
         tabs.setTabs(List.of(second, first));
         tabs.select(reopened);
-        assertEquals(List.of("transactions at start", "skills", "transactions"), shown);
+        assertEquals(List.of("transactions", "skills", "transactions"), shown);
     }
 
     @Test

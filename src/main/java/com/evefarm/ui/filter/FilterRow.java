@@ -1,9 +1,9 @@
 package com.evefarm.ui.filter;
 
-import com.evefarm.ui.ButtonSizing;
-import com.evefarm.ui.ComboFilter;
-import com.evefarm.ui.ComboSizing;
-import com.evefarm.ui.InlineCompletion;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.InlineCompletion;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;

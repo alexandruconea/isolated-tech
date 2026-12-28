@@ -1,12 +1,15 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MiningRow;
 import com.evefarm.service.MiningService;
 import com.evefarm.service.MiningStats;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
@@ -31,7 +34,9 @@ public final class MiningPanel extends TabPanel {
 
     private static final String PANEL_KEY = "mining";
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final SettingsDao settingsDao;
+    private final MiningService miningService;
     private final MiningTableModel tableModel = new MiningTableModel();
     private final JTable table = new JTable() {
         @Override
@@ -61,19 +66,21 @@ public final class MiningPanel extends TabPanel {
     private volatile double refineRate = MiningService.DEFAULT_REFINE_RATE;
     private DataTablePanelSupport<MiningRow> support;
 
-    public MiningPanel(AppContext appContext) {
-        this.appContext = appContext;
+    public MiningPanel(TableServices tableServices, SettingsDao settingsDao, MiningService miningService) {
+        this.tableServices = tableServices;
+        this.settingsDao = settingsDao;
+        this.miningService = miningService;
         buildUi();
         postInit();
     }
 
     private void postInit() {
         periodCombo.setSelectedItem(MiningService.Period.MONTH);
-        appContext.settingsDao.getEnum(SettingsDao.MINING_PERIOD, MiningService.Period.class)
+        settingsDao.getEnum(SettingsDao.MINING_PERIOD, MiningService.Period.class)
                 .ifPresent(periodCombo::setSelectedItem);
-        appContext.settingsDao.getEnum(SettingsDao.MINING_VALUATION, MiningService.Valuation.class)
+        settingsDao.getEnum(SettingsDao.MINING_VALUATION, MiningService.Valuation.class)
                 .ifPresent(valuationCombo::setSelectedItem);
-        appContext.settingsDao.getEnum(SettingsDao.MINING_GROUP_BY, MiningStats.GroupBy.class)
+        settingsDao.getEnum(SettingsDao.MINING_GROUP_BY, MiningStats.GroupBy.class)
                 .ifPresent(groupByCombo::setSelectedItem);
         rateSpinner.setValue(savedRefineRate());
         readChoices();
@@ -84,22 +91,22 @@ public final class MiningPanel extends TabPanel {
         rateSpinner.addChangeListener(e -> choiceChanged(SettingsDao.MINING_REFINE_RATE,
                 String.valueOf(((Number) rateSpinner.getValue()).doubleValue())));
         groupByCombo.addActionListener(e -> {
-            appContext.settingsDao.set(SettingsDao.MINING_GROUP_BY, selectedGroupBy().name());
+            settingsDao.set(SettingsDao.MINING_GROUP_BY, selectedGroupBy().name());
             refreshStats();
         });
         valuationCombo.setToolTipText("Ore price: what the ore sells for. Compressed ore price: what the same ore "
                 + "sells for compressed. Refined minerals: what the minerals from reprocessing it sell for.");
         rateSpinner.setToolTipText("Your reprocessing yield, used for the refined minerals value");
 
-        support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
-                countLabel, "entries", () -> appContext.miningService.getRows(period, valuation, refineRate / 100.0));
+        support = new DataTablePanelSupport<>(tableServices, PANEL_KEY, tableModel, table, filterBarContainer,
+                countLabel, "entry", () -> miningService.getRows(period, valuation, refineRate / 100.0));
         support.setOnRowsShown(this::refreshStats);
         support.setEmptyText("No mining here yet.\nRun Update > Mining Ledger to read it from EVE, or choose a longer "
                 + "time above.\nA character added before Isolated Tech read mining has to be added again in File > "
                 + "Characters...");
         support.init();
         TableStyler.style(statsTable);
-        ColumnWidthMemory.install(statsTable, "miningStats", appContext.tableColumnStateDao);
+        ColumnWidthMemory.install(statsTable, "miningStats", tableServices.columns());
     }
 
     @Override
@@ -113,12 +120,12 @@ public final class MiningPanel extends TabPanel {
     }
 
     private double savedRefineRate() {
-        double rate = appContext.settingsDao.getDouble(SettingsDao.MINING_REFINE_RATE, MiningService.DEFAULT_REFINE_RATE);
+        double rate = settingsDao.getDouble(SettingsDao.MINING_REFINE_RATE, MiningService.DEFAULT_REFINE_RATE);
         return Math.clamp(rate, 0, 100);
     }
 
     private void choiceChanged(String key, String value) {
-        appContext.settingsDao.set(key, value);
+        settingsDao.set(key, value);
         readChoices();
         updateRefinedControls();
         support.reload();
@@ -170,7 +177,7 @@ public final class MiningPanel extends TabPanel {
 
     static String summary(MiningStats.Summary overall) {
         return MiningTableModel.formatVolume(overall.volume()) + "  ·  " + IskFormatter.format(overall.value())
-                + "  ·  " + overall.days() + (overall.days() == 1 ? " day" : " days") + " mined"
+                + "  ·  " + Text.count(overall.days(), "day") + " mined"
                 + "  ·  " + IskFormatter.format(overall.valuePerDay()) + " per day";
     }
 

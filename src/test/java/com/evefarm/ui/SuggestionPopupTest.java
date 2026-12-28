@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
-import com.evefarm.ui.InlineCompletion.Use;
+import com.evefarm.ui.base.InlineCompletion.Use;
+import com.evefarm.ui.base.Keys;
 import com.evefarm.util.Completions;
 import org.junit.jupiter.api.Test;
 

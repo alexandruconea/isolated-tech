@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Icons;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.Icon;

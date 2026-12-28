@@ -2,14 +2,18 @@ package com.evefarm.service;
 
 import com.evefarm.auth.AuthService;
 import com.evefarm.db.dao.WalletJournalDao;
+import com.evefarm.db.dao.WalletJournalDao.MissionIncomeEntry;
 import com.evefarm.esi.WalletApi;
 import com.evefarm.esi.dto.WalletJournalEntryDto;
 import com.evefarm.model.JournalEntry;
 import com.evefarm.model.JournalRow;
+import com.evefarm.model.MissionAgent;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class JournalService {
 
@@ -55,6 +59,15 @@ public final class JournalService {
                         entry.description(), entry.reason(), entry.firstPartyId(), entry.secondPartyId(),
                         entry.tax() == null ? 0 : entry.tax(), entry.taxReceiverId()))
                 .toList();
+    }
+
+    public List<MissionIncomeEntry> missionIncome() {
+        return walletJournalDao.findMissionIncome();
+    }
+
+    public Map<String, MissionAgent> missionAgentsByName() {
+        return walletJournalDao.findMissionAgents().stream().collect(Collectors.toMap(MissionAgent::agentName,
+                agent -> agent, (first, second) -> first));
     }
 
     public List<JournalRow> getJournalRows() {

@@ -1,11 +1,11 @@
 package com.evefarm.ui.column;
 
+import com.evefarm.ui.base.ClipboardText;
+
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -91,7 +91,7 @@ public final class ColumnCopySupport {
                     "Copy", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+        ClipboardText.copy(table, text);
     }
 
     private static <T> List<T> selectedRows(JTable table, ColumnTableModel<T> model) {

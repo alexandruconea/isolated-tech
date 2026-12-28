@@ -1,7 +1,10 @@
 package com.evefarm.model;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import java.util.stream.IntStream;
 
 public final class StarMap {
@@ -176,6 +180,30 @@ public final class StarMap {
         return neighbors[index];
     }
 
+    public int[] jumpsFrom(int index) {
+        return jumpsFrom(index, any -> true);
+    }
+
+    public int[] jumpsFrom(int index, IntPredicate canPassThrough) {
+        int[] jumps = new int[systems.size()];
+        Arrays.fill(jumps, -1);
+        jumps[index] = 0;
+        Deque<Integer> next = new ArrayDeque<>(List.of(index));
+        while (!next.isEmpty()) {
+            int at = next.poll();
+            if (at != index && !canPassThrough.test(at)) {
+                continue;
+            }
+            for (int neighbor : neighbors[at]) {
+                if (jumps[neighbor] < 0) {
+                    jumps[neighbor] = jumps[at] + 1;
+                    next.add(neighbor);
+                }
+            }
+        }
+        return jumps;
+    }
+
     public boolean hasGate(int from, int to) {
         return IntStream.of(neighbors[from]).anyMatch(near -> near == to);
     }
@@ -212,7 +240,7 @@ public final class StarMap {
         return matching(places.stream().filter(place -> place.kind() == Kind.SYSTEM).toList(), text, limit);
     }
 
-    private static List<Place> matching(List<Place> places, String text, int limit) {
+    public static List<Place> matching(List<Place> places, String text, int limit) {
         String wanted = text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
         if (wanted.isEmpty()) {
             return List.of();

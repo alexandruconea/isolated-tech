@@ -6,21 +6,28 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.EveSettingsService.CopyRequest;
 import com.evefarm.service.EveSettingsService.CopyResult;
 import com.evefarm.service.EveSettingsService.ScanResult;
+import com.evefarm.util.AppPaths;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 class EveSettingsServiceTest {
 
@@ -199,36 +206,80 @@ class EveSettingsServiceTest {
         assertEquals(Map.of(30089031L, List.of(2124165849L), 30491279L, List.of(2122680043L)), result);
     }
 
-    @Test
-    void recognisesTheClientRunThroughProtonOrWine(@TempDir Path directory) throws Exception {
-        String preloader = "/usr/share/steam/compatibilitytools.d/proton/files/lib/wine/i386-unix/wine64-preloader";
-        Path client = process(directory, "8324", "exefile.exe\n",
-                "C:\\CCP\\EVE\\tq\\bin64\\exefile.exe\0/noconsole\0/settingsprofile=Default\0");
-        Path renamedThread = process(directory, "8325", "MainThread\n",
-                "Z:\\home\\alex\\Games\\eve\\drive_c\\EVE\\tq\\bin64\\exefile.exe\0/noconsole\0");
-        Path launcher = process(directory, "6653", "CrBrowserMain\n",
-                "S:\\steamapps\\common\\Eve Online\\app-1.17.2\\eve-online.exe\0--type=renderer\0");
+    private static Path usedAt(Path home, String installation, String day) throws IOException {
+        Path root = home.resolve("AppData/Local/CCP/EVE").resolve(installation);
+        Path file = write(Files.createDirectories(root.resolve("settings_Default")), "core_char_1.dat", installation);
+        Files.setLastModifiedTime(file, FileTime.from(Instant.parse(day + "T12:00:00Z")));
+        return root.toRealPath();
+    }
 
-        assertTrue(EveSettingsService.isClient(preloader, preloader + " /noconsole",
-                EveSettingsService.linuxProcessNames(client)));
-        assertTrue(EveSettingsService.isClient(preloader, preloader + " /noconsole",
-                EveSettingsService.linuxProcessNames(renamedThread)));
-        assertFalse(EveSettingsService.isClient(preloader, preloader + " --type=renderer",
-                EveSettingsService.linuxProcessNames(launcher)));
-        assertFalse(EveSettingsService.isClient(preloader, preloader,
-                EveSettingsService.linuxProcessNames(directory.resolve("ended"))));
-        assertTrue(EveSettingsService.isClient("C:\\EVE\\tq\\bin64\\exefile.exe", "", List.of()));
+    private Optional<Path> foundIn(Path... homes) {
+        try (MockedStatic<AppPaths> paths = mockStatic(AppPaths.class, CALLS_REAL_METHODS)) {
+            paths.when(AppPaths::eveUserDirectories).thenReturn(List.of(homes));
+            return service(false).findSettingsDirectory();
+        }
+    }
+
+    @Test
+    void theInstallationThatWasPlayedLastIsFoundByItself(@TempDir Path home, @TempDir Path otherHome)
+            throws Exception {
+        usedAt(home, "c_eve_sharedcache_tq_tranquility", "2025-03-01");
+        Path newest = usedAt(home, "d_games_eve_tranquility", "2026-12-20");
+        usedAt(otherHome, "z_eve_tranquility", "2026-11-30");
+        usedAt(home, "the_test_server_singularity", "2026-12-24");
+        write(newest.resolve("settings_Default"), "core_user_5.dat", "an account isn't a character");
+
+        assertEquals(Optional.of(newest), foundIn(otherHome, home));
+    }
+
+    @Test
+    void theChosenFolderIsUsedUntilItIsGone(@TempDir Path home) throws Exception {
+        Path chosen = usedAt(home, "c_old_tranquility", "2020-01-01");
+        Path newest = usedAt(home, "d_new_tranquility", "2026-12-20");
+        settings.set(SettingsDao.EVE_SETTINGS_DIRECTORY, chosen.toString());
+        assertEquals(Optional.of(chosen), foundIn(home));
+
+        settings.set(SettingsDao.EVE_SETTINGS_DIRECTORY, chosen.resolveSibling("gone_tranquility").toString());
+        assertEquals(Optional.of(newest), foundIn(home));
+
+        settings.set(SettingsDao.EVE_SETTINGS_DIRECTORY, "not\0a path");
+        assertEquals(Optional.of(newest), foundIn(home), "what can't be a folder doesn't stop the search");
+    }
+
+    @Test
+    void aProfileCanBeChosenInsteadOfItsFolder(@TempDir Path home) throws Exception {
+        Path root = usedAt(home, "c_eve_tranquility", "2026-12-20");
+
+        assertEquals(root, service(false).setSettingsDirectory(root.resolve("settings_Default")));
+        assertEquals(root, service(false).setSettingsDirectory(root.getParent()));
+    }
+
+    @Test
+    void aFolderWithoutProfilesIsNotTakenForEve(@TempDir Path home) throws Exception {
+        Path empty = Files.createDirectories(home.resolve("AppData/Local/CCP/EVE/c_eve_tranquility"));
+        write(empty, "settings_Default", "a file, not a profile");
+
+        assertEquals(Optional.empty(), foundIn(home));
+        EveSettingsService service = service(false);
+        assertThrows(IOException.class, () -> service.setSettingsDirectory(empty));
+        assertThrows(IOException.class, () -> service.setSettingsDirectory(home.resolve("nowhere")));
+        assertEquals("", settings.getOrDefault(SettingsDao.EVE_SETTINGS_DIRECTORY, ""));
+    }
+
+    @Test
+    void withoutAnyEveTheUserIsToldWhatToChoose(@TempDir Path home) {
+        try (MockedStatic<AppPaths> paths = mockStatic(AppPaths.class, CALLS_REAL_METHODS)) {
+            paths.when(AppPaths::eveUserDirectories).thenReturn(List.of(home));
+            EveSettingsService service = service(false);
+
+            IOException told = assertThrows(IOException.class, service::scan);
+
+            assertEquals("EVE settings were not found. Select the folder ending in _tranquility.", told.getMessage());
+        }
     }
 
     private EveSettingsService service(boolean running) {
         return new EveSettingsService(settings, () -> running);
-    }
-
-    private static Path process(Path directory, String pid, String name, String commandLine) throws IOException {
-        Path process = Files.createDirectories(directory.resolve(pid));
-        Files.writeString(process.resolve("comm"), name);
-        Files.writeString(process.resolve("cmdline"), commandLine);
-        return process;
     }
 
     private static Path tranquility(Path directory) throws IOException {

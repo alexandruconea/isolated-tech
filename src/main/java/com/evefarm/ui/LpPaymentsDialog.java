@@ -1,18 +1,27 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
-import com.evefarm.model.LpPurchase;
+import com.evefarm.service.LpPurchaseService;
 import com.evefarm.service.LpPurchaseService.Candidate;
 import com.evefarm.service.LpPurchaseService.PendingPayment;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.TableStyler;
 import com.evefarm.util.Completions;
+import com.evefarm.util.Text;
 
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -31,7 +40,8 @@ import java.util.Locale;
 
 final class LpPaymentsDialog extends JDialog {
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final LpPurchaseService lpPurchaseService;
     private final Runnable onChanged;
     private final LpPaymentsTableModel model = new LpPaymentsTableModel();
     private final JTable table = new JTable(model);
@@ -43,9 +53,11 @@ final class LpPaymentsDialog extends JDialog {
     private final JLabel statusLabel = UiColors.mutedLabel("Looking up the offers of each store...");
     private List<PendingPayment> payments = new ArrayList<>();
 
-    LpPaymentsDialog(Window owner, AppContext appContext, Runnable onChanged) {
+    LpPaymentsDialog(Window owner, TableServices tableServices, LpPurchaseService lpPurchaseService,
+                     Runnable onChanged) {
         super(owner, "LP Store Payments", ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.lpPurchaseService = lpPurchaseService;
         this.onChanged = onChanged;
         buildUi();
         load();
@@ -61,8 +73,8 @@ final class LpPaymentsDialog extends JDialog {
             }
         });
         TableStyler.style(table);
-        EveEntityCells.install(table, appContext.itemIconService);
-        ColumnWidthMemory.install(table, "lpPayments", appContext.tableColumnStateDao);
+        EveEntityCells.install(table, tableServices.icons());
+        ColumnWidthMemory.install(table, "lpPayments", tableServices.columns());
         ComboSizing.fix(offerCombo, 300);
         offerCombo.setToolTipText("The offer you bought with this payment, and how many times. Listed and sold "
                 + "count the units of the item put up for sale and sold in the 30 days after the payment, in assets "
@@ -122,7 +134,7 @@ final class LpPaymentsDialog extends JDialog {
     }
 
     private void load() {
-        BackgroundLoader.load(appContext.lpPurchaseService::pendingPayments, loaded -> {
+        BackgroundLoader.load(lpPurchaseService::pendingPayments, loaded -> {
             payments = new ArrayList<>(loaded);
             showPayments();
         }, "the LP Store payments", failure -> statusLabel.setText("Couldn't look up the payments: "
@@ -133,7 +145,7 @@ final class LpPaymentsDialog extends JDialog {
         model.setRows(List.copyOf(payments));
         TableStyler.packColumns(table);
         statusLabel.setText(payments.isEmpty() ? "Every LP Store payment is recorded."
-                : payments.size() + (payments.size() == 1 ? " payment" : " payments")
+                : Text.count(payments.size(), "payment")
                         + " not recorded yet. Pick one, check the offer and click Record.");
         if (!payments.isEmpty()) {
             table.setRowSelectionInterval(0, 0);
@@ -171,33 +183,24 @@ final class LpPaymentsDialog extends JDialog {
         if (payment == null || candidate == null) {
             return;
         }
-        LpPurchase base;
-        try {
-            base = appContext.lpPurchaseService.purchaseFrom(candidate.offer(), candidate.times(),
-                    payment.payment().characterId(), payment.payment().corporationId(), payment.corporationName(),
-                    payment.payment().date(), payment.payment().entryId());
-        } catch (IllegalStateException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Record Purchase", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        new LpPurchaseDialog(this, "Record Purchase", base, purchase -> {
-            appContext.lpPurchaseService.record(purchase);
-            done(payment);
-        }).setVisible(true);
+        LpPurchaseDialog.record(this, () -> lpPurchaseService.purchaseFrom(candidate.offer(),
+                        candidate.times(), payment.payment().characterId(), payment.payment().corporationId(),
+                        payment.corporationName(), payment.payment().date(), payment.payment().entryId()),
+                purchase -> save(payment, "record the purchase",
+                        () -> lpPurchaseService.record(purchase)));
     }
 
     private void ignore() {
         PendingPayment payment = selected();
-        if (payment == null) {
-            return;
+        if (payment != null) {
+            save(payment, "ignore the payment",
+                    () -> lpPurchaseService.ignorePayment(payment.payment().entryId()));
         }
-        appContext.lpPurchaseService.ignorePayment(payment.payment().entryId());
-        done(payment);
     }
 
-    private void done(PendingPayment payment) {
+    private void save(PendingPayment payment, String what, Runnable work) {
         payments.remove(payment);
         showPayments();
-        onChanged.run();
+        BackgroundSaver.save(this, getTitle(), what, work, onChanged, this::load);
     }
 }

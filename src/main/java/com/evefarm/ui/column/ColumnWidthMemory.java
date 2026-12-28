@@ -1,7 +1,6 @@
 package com.evefarm.ui.column;
 
 import com.evefarm.db.dao.TableColumnStateDao;
-import com.evefarm.ui.TableStyler;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;

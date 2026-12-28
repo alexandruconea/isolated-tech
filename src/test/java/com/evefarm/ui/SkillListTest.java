@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.SkillInfo;
+import com.evefarm.ui.base.Mouse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

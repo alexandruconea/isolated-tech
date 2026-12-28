@@ -1,9 +1,16 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.model.ItemType;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.service.OfficerService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Completions;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.TypedNumber;
@@ -34,7 +41,7 @@ final class AddDropDialog extends JDialog {
     record Result(ItemType item, int quantity, double unitPrice) {
     }
 
-    private final AppContext appContext;
+    private final OfficerService officerService;
     private final String officerName;
     private final JTextField searchField = new JTextField(28);
     private final DefaultListModel<ItemType> itemModel = new DefaultListModel<>();
@@ -50,11 +57,12 @@ final class AddDropDialog extends JDialog {
     private final InlineCompletion completion;
     private Result result;
 
-    private AddDropDialog(Window owner, AppContext appContext, String officerName) {
+    private AddDropDialog(Window owner, ItemIconService itemIconService, OfficerService officerService,
+                          String officerName) {
         super(owner, "Add Drop - " + officerName, ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.officerService = officerService;
         this.officerName = officerName;
-        this.itemList = TileList.of(itemModel, item -> new TileList.Look(appContext.itemIconService.liveImage(
+        this.itemList = TileList.of(itemModel, item -> new TileList.Look(itemIconService.liveImage(
                 EveImage.item(item.typeId()), ItemIconService.RENDER_SIZE), item.typeName()));
         this.searchDebounce = new Timer(250, e -> runSearch());
         searchDebounce.setRepeats(false);
@@ -66,8 +74,9 @@ final class AddDropDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
-    static Result showDialog(Window owner, AppContext appContext, String officerName) {
-        AddDropDialog dialog = new AddDropDialog(owner, appContext, officerName);
+    static Result showDialog(Window owner, ItemIconService itemIconService, OfficerService officerService,
+                             String officerName) {
+        AddDropDialog dialog = new AddDropDialog(owner, itemIconService, officerService, officerName);
         dialog.setVisible(true);
         return dialog.result;
     }
@@ -131,8 +140,8 @@ final class AddDropDialog extends JDialog {
     private void runSearch() {
         String text = searchField.getText().trim();
         BackgroundLoader.load(searchGeneration, () -> text.isEmpty()
-                ? appContext.officerService.suggestedDrops(officerName)
-                : appContext.officerService.searchItems(text), items -> {
+                ? officerService.suggestedDrops(officerName)
+                : officerService.searchItems(text), items -> {
                     itemModel.clear();
                     items.forEach(itemModel::addElement);
                     items.stream().filter(item -> item.typeName().equalsIgnoreCase(text)).findFirst()
@@ -156,7 +165,7 @@ final class AddDropDialog extends JDialog {
             return;
         }
         priceHint.setText("Looking up the market price...");
-        BackgroundLoader.load(priceGeneration, () -> appContext.officerService.currentPrice(item.typeId()), price -> {
+        BackgroundLoader.load(priceGeneration, () -> officerService.currentPrice(item.typeId()), price -> {
             if (price.isPresent()) {
                 priceField.setText(IskFormatter.formatPlain(price.getAsDouble()));
                 priceHint.setText(" ");

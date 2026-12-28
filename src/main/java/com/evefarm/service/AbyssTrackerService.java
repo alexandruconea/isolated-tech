@@ -13,6 +13,7 @@ import com.evefarm.model.AbyssWeather;
 import com.evefarm.model.AbyssalRun;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TypeInfo;
+import com.evefarm.util.Threads;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -20,7 +21,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -143,11 +143,7 @@ public final class AbyssTrackerService {
     }
 
     private static PollScheduler defaultScheduler() {
-        ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "abyss-tracker");
-            thread.setDaemon(true);
-            return thread;
-        });
+        ScheduledExecutorService executor = Threads.timed("abyss-tracker");
         return poll -> executor.scheduleWithFixedDelay(poll, 0, POLL_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -252,7 +248,7 @@ public final class AbyssTrackerService {
         } catch (NoLoginException e) {
             stop("Tracking stopped - " + current.characterName + " was removed from Isolated Tech");
         } catch (EsiException e) {
-            if (e.statusCode() == 401 || e.statusCode() == 403) {
+            if (e.isLoginProblem()) {
                 stop("EVE refused to share the location of " + current.characterName
                         + ". Log this character in again from Characters, then start tracking.");
             } else {

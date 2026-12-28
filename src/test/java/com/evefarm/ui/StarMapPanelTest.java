@@ -14,13 +14,16 @@ import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.SystemKills;
 import com.evefarm.model.WormholeFixture;
 import com.evefarm.service.AgentImportService;
+import com.evefarm.service.AgentService;
 import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.CharacterService;
+import com.evefarm.service.IntelService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.JumpService;
+import com.evefarm.service.KillService;
 import com.evefarm.service.RoutePlanner.Preference;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapLiveService.Live;
@@ -28,13 +31,21 @@ import com.evefarm.service.StarMapService;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.service.WormholeService;
 import com.evefarm.ui.StarMapCamera.Spot;
+import com.evefarm.ui.StarMapPins.Pin;
+import com.evefarm.ui.StarMapPins.Tone;
+import com.evefarm.ui.base.Answers;
+import com.evefarm.ui.base.Mouse;
+import com.evefarm.ui.base.Parts;
+import com.evefarm.util.Browser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
+import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -63,6 +74,7 @@ import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,7 +87,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -91,16 +105,19 @@ import static com.evefarm.model.StarMapFixture.JITA_WAREHOUSE;
 import static com.evefarm.model.StarMapFixture.NIYABAINEN;
 import static com.evefarm.model.StarMapFixture.PERIMETER;
 import static com.evefarm.model.StarMapFixture.URLEN;
+import static com.evefarm.ui.base.Parts.layOut;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -131,6 +148,7 @@ class StarMapPanelTest {
     private volatile List<JumpPilot> pilots = List.of();
     private AgentDao agents;
     private SettingsDao settings;
+    private int[] asAtFirst;
 
     @BeforeEach
     void setUp() {
@@ -162,11 +180,57 @@ class StarMapPanelTest {
                 Map.of(), Map.of(), Instant.parse(time), List.of());
     }
 
+    @Test
+    void theIntelTabAsksForChannelsUntilSomeAreChosen(@TempDir Path logs) throws Exception {
+        settings.set(SettingsDao.GAMELOG_DIRECTORY, logs.toString());
+        StarMapPanel page = openPage();
+        IntelService intel = new IntelService(new KillService(settings, null, null, null, null), null, settings,
+                mapService, null, null);
+
+        SwingUtilities.invokeAndWait(() -> page.readIntel(intel));
+
+        SwingUtilities.invokeAndWait(() -> {
+            JTabbedPane sides = all(page, JTabbedPane.class).getFirst();
+            assertEquals("Intel", sides.getTitleAt(sides.getTabCount() - 1));
+            assertTrue(all(page, JTextArea.class).stream()
+                    .anyMatch(area -> area.getText().startsWith("Choose your intel channels")));
+        });
+    }
+
+    @Test
+    void aHostileYourIntelReportsIsOnTheMapAndTheOverlayUntilItIsGone() throws Exception {
+        AtomicReference<Map<Long, IntelService.Report>> hostiles = new AtomicReference<>(Map.of(JITA,
+                new IntelService.Report(Instant.now(), "Intel", "Scout", "Jita +3",
+                        List.of(MAP.system(MAP.indexOf(JITA))), List.of("Loki"), 3, false, false)));
+        List<Runnable> listeners = new ArrayList<>();
+        IntelService intel = mock(IntelService.class);
+        when(intel.alertJumps()).thenReturn(7);
+        when(intel.hostiles()).thenAnswer(call -> hostiles.get());
+        doAnswer(call -> listeners.add(call.getArgument(0))).when(intel).addListener(any());
+        StarMapPanel page = openPage();
+        assertEquals(IntelService.DEFAULT_ALERT_JUMPS, page.surroundings().hostileRange());
+
+        SwingUtilities.invokeAndWait(() -> {
+            page.readIntel(intel);
+            find(page, "Jita");
+        });
+
+        assertTrue(shows(page, "Reported hostile"));
+        assertEquals(Set.of(MAP.indexOf(JITA)), page.surroundings().hostiles());
+        assertEquals(7, page.surroundings().hostileRange());
+
+        hostiles.set(Map.of());
+        listeners.getFirst().run();
+
+        until(() -> !shows(page, "Reported hostile"));
+        assertEquals(Set.of(), page.surroundings().hostiles());
+    }
+
     private StarMapPanel page() throws Exception {
         StarMapPanel[] page = new StarMapPanel[1];
         SwingUtilities.invokeAndWait(() -> page[0] = new StarMapPanel(mapService, liveService, wormholeService,
-                locationService, agents, agentImport, jumpService, autopilotService, characterService, icons, settings,
-                agent -> {
+                locationService, new AgentService(agents), agentImport, jumpService, autopilotService,
+                characterService, icons, settings, agent -> {
                 }));
         return page[0];
     }
@@ -206,7 +270,7 @@ class StarMapPanelTest {
                 .anyMatch(shown -> shown != null && shown.contains(text));
     }
 
-    private static JTextField field(StarMapPanel page, String hint) {
+    private static JTextField field(Container page, String hint) {
         return all(page, JTextField.class).stream()
                 .filter(field -> hint.equals(field.getClientProperty("JTextField.placeholderText")))
                 .findFirst().orElseThrow();
@@ -220,16 +284,6 @@ class StarMapPanelTest {
     private static void settle(StarMapPanel page) throws Exception {
         for (int pass = 0; pass < 4; pass++) {
             SwingUtilities.invokeAndWait(() -> layOut(page));
-        }
-    }
-
-    private static void layOut(Container parent) {
-        parent.invalidate();
-        parent.doLayout();
-        for (Component child : parent.getComponents()) {
-            if (child instanceof Container container) {
-                layOut(container);
-            }
         }
     }
 
@@ -337,6 +391,61 @@ class StarMapPanelTest {
 
         until(() -> shows(page, "Kills and jumps of the hour until 19:24 EVE"));
         assertEquals("Peri", field(page, "Start system").getText());
+    }
+
+    @Test
+    void aRouteIsTurnedAround() throws Exception {
+        StarMapPanel page = openPage();
+
+        SwingUtilities.invokeAndWait(() -> {
+            field(page, "Start system").setText("jita");
+            type(page, "Destination", "amarr");
+            all(all(page, StarMapRoutePane.class).getFirst(), JButton.class).stream()
+                    .filter(button -> "Swap the start and the destination".equals(button.getToolTipText())).findFirst()
+                    .orElseThrow().doClick();
+        });
+
+        assertEquals("Amarr", field(page, "Start system").getText());
+        assertEquals("Jita", field(page, "Destination").getText());
+        assertTrue(shows(page, "3 jumps  ·  2 high, 1 low security"));
+    }
+
+    @Test
+    void theButtonsOfASystemPlanARouteAndItsMenuKeepsRoutesAwayFromIt() throws Exception {
+        StarMapPanel page = openPage();
+
+        SwingUtilities.invokeAndWait(() -> {
+            find(page, "Jita");
+            click(page, "Route From");
+            find(page, "Amarr");
+            click(page, "Route To");
+            assertTrue(shows(page, "3 jumps  ·  2 high, 1 low security"));
+
+            entry(page.menu(MAP.indexOf(AHBAZON)), "Avoid on Routes").doClick();
+            assertFalse(shows(page, "3 jumps  ·  2 high, 1 low security"));
+
+            entry(page.menu(MAP.indexOf(AHBAZON)), "Stop Avoiding on Routes").doClick();
+            assertTrue(shows(page, "3 jumps  ·  2 high, 1 low security"));
+            assertEquals("", settings.getOrDefault(SettingsDao.STAR_MAP_AVOIDED, "?"));
+        });
+    }
+
+    @Test
+    void aSystemIsLookedUpOnZkillboardAndDotlan() throws Exception {
+        StarMapPanel page = openPage();
+
+        SwingUtilities.invokeAndWait(() -> {
+            try (MockedStatic<Browser> browser = mockStatic(Browser.class)) {
+                find(page, "Jita");
+                click(page, "zKillboard");
+                click(page, "Dotlan");
+                entry(page.menu(MAP.indexOf(AMARR)), "Open on zKillboard").doClick();
+
+                browser.verify(() -> Browser.open("https://zkillboard.com/system/" + JITA + "/"));
+                browser.verify(() -> Browser.open("https://evemaps.dotlan.net/system/Jita"));
+                browser.verify(() -> Browser.open("https://zkillboard.com/system/" + AMARR + "/"));
+            }
+        });
     }
 
     private static JButton avoidButton(StarMapPanel page) {
@@ -1578,5 +1687,256 @@ class StarMapPanelTest {
         SwingUtilities.invokeAndWait(page::onShown);
 
         until(() -> shows(page, "Couldn't read the kills, the jumps - trying again in a minute"));
+    }
+
+    private static void savePin(Runnable asking, Tone tone, String note) {
+        try (MockedStatic<StarMapPinDialog> dialogs = mockStatic(StarMapPinDialog.class)) {
+            StarMapPinDialog dialog = mock(StarMapPinDialog.class);
+            dialogs.when(() -> StarMapPinDialog.forNew(any(), any(), any(), any())).thenAnswer(call -> {
+                call.<Consumer<Pin>>getArgument(3).accept(new Pin(call.<Pin>getArgument(2).system(), tone, note));
+                return dialog;
+            });
+            asking.run();
+            verify(dialog).setVisible(true);
+        }
+    }
+
+    private static boolean offers(Container parent, String text) {
+        return Arrays.stream(parent.getComponents()).anyMatch(child -> child instanceof AbstractButton button
+                && text.equals(button.getText()) || child instanceof Container inside && offers(inside, text));
+    }
+
+    private static int whereThePinWouldBe(StarMapPanel page, StarMap map) {
+        StarMapView view = all(page, StarMapView.class).getFirst();
+        view.flyTo(Spot.WHOLE_MAP);
+        view.camera().finish();
+        Point amarr = at(page, map, AMARR);
+        return view.systemAt(new Point(amarr.x, amarr.y - 18));
+    }
+
+    @Test
+    void thePinYouPutOnASystemStaysUntilYouRemoveIt() throws Exception {
+        int amarr = MAP.indexOf(AMARR);
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(-1, whereThePinWouldBe(page, MAP));
+            find(page, "Amarr");
+            assertFalse(shows(page, "Your pin"));
+            assertFalse(offers(page.menu(amarr), "Remove Pin"));
+
+            savePin(() -> click(page, "Pin Here..."), Tone.GREEN, "Second market");
+
+            assertTrue(shows(page, "Your pin") && shows(page, "Second market"));
+            assertTrue(offers(page, "Change Pin...") && !offers(page, "Pin Here..."));
+            assertTrue(offers(page, "Avoid on Routes"));
+            assertEquals(amarr, whereThePinWouldBe(page, MAP));
+        });
+
+        StarMapPanel later = openPage();
+        resize(later, 1_400);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(amarr, whereThePinWouldBe(later, MAP));
+            find(later, "Amarr");
+            assertTrue(shows(later, "Second market"));
+            assertTrue(offers(later.menu(amarr), "Change Pin..."));
+
+            try (MockedStatic<StarMapPinDialog> dialogs = mockStatic(StarMapPinDialog.class)) {
+                entry(later.menu(amarr), "Remove Pin").doClick();
+                dialogs.verifyNoInteractions();
+            }
+
+            assertFalse(shows(later, "Your pin") || shows(later, "Second market"));
+            assertTrue(offers(later, "Pin Here...") && offers(later.menu(amarr), "Pin Here..."));
+            assertEquals(-1, whereThePinWouldBe(later, MAP));
+        });
+        assertEquals("[]", settings.getOrDefault(SettingsDao.STAR_MAP_PINS, "?"));
+    }
+
+    @Test
+    void aSystemIsPinnedFromItsMenuWithoutOpeningIt() throws Exception {
+        StarMapPanel page = openPage();
+        SwingUtilities.invokeAndWait(() -> {
+            savePin(() -> entry(page.menu(MAP.indexOf(JITA)), "Pin Here...").doClick(), Tone.RED, "");
+
+            assertEquals("Ranking", openTab(page));
+            assertTrue(offers(page.menu(MAP.indexOf(JITA)), "Remove Pin"));
+            assertFalse(offers(page.menu(MAP.indexOf(AMARR)), "Remove Pin"));
+            find(page, "Jita");
+            assertFalse(shows(page, "Your pin"));
+        });
+    }
+
+    @Test
+    void onANewMapThePinsStandWhereTheirSystemsAre() throws Exception {
+        settings.set(SettingsDao.STAR_MAP_PINS, "[{\"system\":" + AMARR + ",\"note\":\"Second market\"}]");
+        StarMap changed = new StarMap(MAP.systems().reversed(), List.of(), List.of());
+        Runnable download = downloading(changed);
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(MAP.indexOf(AMARR), whereThePinWouldBe(page, MAP));
+            find(page, "Jita");
+        });
+
+        download.run();
+        until(() -> !way(page, "Back").isEnabled());
+
+        SwingUtilities.invokeAndWait(() -> {
+            find(page, "Amarr");
+            assertTrue(shows(page, "Second market"));
+            assertNotEquals(MAP.indexOf(AMARR), changed.indexOf(AMARR));
+            assertEquals(changed.indexOf(AMARR), whereThePinWouldBe(page, changed));
+        });
+    }
+
+    private StarMapPanel withEverythingOnTheMap() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        added(scout, pilot(1, "Trader"));
+        isIn(scout, JITA);
+        when(locationService.locate()).thenReturn(List.of(new Located(pilot(1, "Trader"), URLEN, true)));
+        openTheraBetweenJitaAndDelve();
+        ships = () -> List.of(RHEA);
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        asAtFirst = paint(page);
+        SwingUtilities.invokeAndWait(() -> all(page, CharacterCombo.class).getFirst().setSelectedItem("Scout"));
+        until(() -> isInTheMiddle(page, JITA));
+        SwingUtilities.invokeAndWait(() -> {
+            all(page, JComboBox.class).getFirst().setSelectedItem(StarMapLayer.SHIP_KILLS);
+            box(page, "My characters").doClick();
+            box(page, "Thera and Turnur").doClick();
+            savePin(() -> entry(page.menu(MAP.indexOf(AMARR)), "Pin Here...").doClick(), Tone.GREEN, "Market");
+            entry(page.menu(MAP.indexOf(ASHAB)), "Avoid on Routes").doClick();
+            jump(page, "jita", "ahbazon");
+        });
+        until(() -> shows(page, "1 jump"));
+        SwingUtilities.invokeAndWait(() -> {
+            field(all(page, StarMapJumpPane.class).getFirst(), "Add a stop").setText("uml");
+            entry(page.menu(MAP.indexOf(JITA)), "Route From Here").doClick();
+            entry(page.menu(MAP.indexOf(AMARR)), "Route To Here").doClick();
+            assertTrue(shows(page, "3 jumps  ·  2 high, 1 low security"));
+            find(page, "Perimeter");
+            all(page, JComboBox.class).stream().filter(combo -> combo.getSelectedItem() == JumpRange.OFF)
+                    .forEach(ranges -> ranges.setSelectedItem(JumpRange.CAPITALS));
+        });
+        until(() -> hasRings(page) && page.surroundings().everyone().size() == 1);
+        SwingUtilities.invokeAndWait(() -> find(page, "Perimeter"));
+        return page;
+    }
+
+    private static List<String> clearAll(StarMapPanel page, Object... answers) {
+        try (Answers given = new Answers().then(answers)) {
+            Parts.press(page, "Clear All");
+            assertEquals(0, given.left());
+            return given.said();
+        }
+    }
+
+    private List<String> remembered() {
+        return Stream.of(SettingsDao.STAR_MAP_LAYER, SettingsDao.STAR_MAP_CHARACTERS, SettingsDao.STAR_MAP_WORMHOLES,
+                SettingsDao.STAR_MAP_FOLLOWED, SettingsDao.STAR_MAP_AVOIDED).map(key -> settings.getOrDefault(key,
+                "?")).toList();
+    }
+
+    @Test
+    void clearAllBringsTheMapBackToItsNormalSettings() throws Exception {
+        StarMapPanel page = withEverythingOnTheMap();
+        assertEquals(List.of("SHIP_KILLS", "true", "true", "2", String.valueOf(ASHAB)), remembered());
+        assertFalse(Arrays.equals(asAtFirst, paint(page)));
+
+        List<String> asked = clearAll(page, 0);
+
+        assertEquals(List.of("This also removes your pin and lets your routes go through the system you avoid now."),
+                asked);
+        assertEquals("Ranking", openTab(page));
+        assertTrue(spot(page).equals(Spot.WHOLE_MAP));
+        assertArrayEquals(asAtFirst, paint(page));
+        assertEquals(List.of("SECURITY", "false", "false", "", ""), remembered());
+        assertEquals("[]", settings.getOrDefault(SettingsDao.STAR_MAP_PINS, "?"));
+        assertNull(page.surroundings().followed());
+        assertNull(jumps(page).from());
+        assertTrue(jumps(page).way().isEmpty());
+        assertEquals("Avoid", avoidButton(page).getText());
+        assertEquals(List.of("", "", "", "", "", ""), all(page, JTextField.class).stream()
+                .filter(field -> field.getClientProperty("JTextField.placeholderText") != null)
+                .map(JTextField::getText).toList());
+        SwingUtilities.invokeAndWait(() -> find(page, "Jita"));
+        assertTrue(all(page, JButton.class).stream().filter(Component::isVisible).map(JButton::getText)
+                .noneMatch(text -> text != null && text.startsWith("Jump range: ")));
+    }
+
+    @Test
+    void clearAllKeepsThePinsIfYouSaySo() throws Exception {
+        StarMapPanel page = withEverythingOnTheMap();
+
+        clearAll(page, 1);
+
+        assertEquals(List.of("SECURITY", "false", "false", "", ""), remembered());
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(MAP.indexOf(AMARR), whereThePinWouldBe(page, MAP));
+            assertTrue(offers(page.menu(MAP.indexOf(AMARR)), "Remove Pin"));
+        });
+    }
+
+    @Test
+    void clearAllChangesNothingWithCancel() throws Exception {
+        StarMapPanel page = withEverythingOnTheMap();
+        int[] before = paint(page);
+
+        clearAll(page, 2);
+
+        assertEquals("System", openTab(page));
+        assertArrayEquals(before, paint(page));
+        assertEquals(List.of("SHIP_KILLS", "true", "true", "2", String.valueOf(ASHAB)), remembered());
+        assertTrue(shows(page, "3 jumps  ·  2 high, 1 low security"));
+    }
+
+    @Test
+    void youCanGoBackToWhatWasOpenBeforeClearAll() throws Exception {
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> find(page, "Amarr"));
+
+        assertEquals(List.of(), clearAll(page));
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("nothing", opened(page));
+            way(page, "Back").doClick();
+            assertEquals("Throne Worlds  ·  Domain", opened(page));
+            assertEquals(closeUp(AMARR), spot(page));
+        });
+    }
+
+    @Test
+    void theOverlayKeepsItsCharacterAfterClearAll() throws Exception {
+        settings.set(SettingsDao.STAR_MAP_OVERLAY, "ON=true");
+        EveCharacter scout = pilot(2, "Scout");
+        StarMapPanel page = following(scout, JITA);
+        until(() -> isInTheMiddle(page, JITA));
+        SwingUtilities.invokeAndWait(() -> {
+            entry(page.menu(MAP.indexOf(AMARR)), "Route To Here").doClick();
+            assertFalse(page.surroundings().way(MAP.indexOf(JITA)).isEmpty());
+        });
+
+        clearAll(page);
+
+        assertEquals(scout, page.surroundings().followed());
+        assertEquals(List.of(), page.surroundings().way(MAP.indexOf(JITA)), "the route is gone");
+        assertTrue(spot(page).equals(Spot.WHOLE_MAP));
+    }
+
+    @Test
+    void clearAllDoesNoHarmBeforeTheMapIsThere() throws Exception {
+        settings.set(SettingsDao.STAR_MAP_PINS, "[{\"system\":" + AMARR + "}]");
+        settings.set(SettingsDao.STAR_MAP_LAYER, StarMapLayer.SHIP_KILLS.name());
+        StarMapPanel page = page();
+
+        clearAll(page, 0);
+
+        assertEquals("SECURITY", settings.getOrDefault(SettingsDao.STAR_MAP_LAYER, "?"));
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> shows(page, "Kills and jumps of the hour until 18:24 EVE"));
+        SwingUtilities.invokeAndWait(() -> assertFalse(offers(page.menu(MAP.indexOf(AMARR)), "Remove Pin")));
     }
 }

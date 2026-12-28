@@ -5,7 +5,9 @@ import com.evefarm.model.ValueSummary;
 import com.evefarm.model.ValueSummary.Item;
 import com.evefarm.model.ValueSummary.Today;
 import com.evefarm.service.ItemIconService;
-import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
@@ -26,7 +28,6 @@ import java.awt.LayoutManager;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 final class ValueCard {
@@ -148,8 +149,9 @@ final class ValueCard {
 
     private JComponent best(String kind, Item item) {
         boolean known = item != null && item.value() > 0;
-        return tile(icons.liveImage(known ? EveImage.item(item.typeId()) : null, ItemIconService.RENDER_SIZE),
-                known ? item.name() : NOTHING, kind, known ? item.value() : 0);
+        EveEntity shown = known ? EveEntity.item(item.name(), item.typeId()) : EveEntity.NONE;
+        return tile(shown.icon(icons, ItemIconService.RENDER_SIZE), known ? item.name() : NOTHING, kind,
+                known ? item.value() : 0);
     }
 
     private JComponent tile(Icon picture, String title, String note, double value) {
@@ -203,9 +205,9 @@ final class ValueCard {
 
     private static String todayTip(Today today) {
         String tip = "ISK from missions and the LP earned today, as in LP Store > Report";
-        if (today != null && today.targetIskPerLp() > 0) {
-            tip += ". The total counts the LP at " + String.format(Locale.US, "%,.0f ISK/LP", today.targetIskPerLp())
-                    + ", your target set with Set ISK/LP Target... in Offers";
+        if (today != null && today.lpWorth().hasTarget()) {
+            tip += ". The total counts the LP at " + LpTargetText.of(today.lpWorth())
+                    + ", set with Set ISK/LP Target... in Offers";
         }
         return tip;
     }

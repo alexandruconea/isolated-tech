@@ -6,10 +6,14 @@ import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.ui.StarMapFacts.Fact;
+import com.evefarm.ui.StarMapPins.Pin;
+import com.evefarm.ui.StarMapPins.Tone;
 import com.evefarm.util.Platform;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -25,6 +29,7 @@ import java.awt.image.BufferedImage;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +37,7 @@ import java.util.TreeSet;
 
 import static com.evefarm.model.StarMapFixture.AMARR;
 import static com.evefarm.model.StarMapFixture.JITA;
+import static com.evefarm.model.StarMapFixture.system;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -92,10 +98,13 @@ class StarMapViewTest {
 
     private void open() throws Exception {
         onScreen(() -> {
-            view.show(StarMapLook.of(StarMapLayer.SECURITY, map, Live.NONE, MyData.NONE, StarMapColors.ofTheme()),
-                    map);
+            view.show(look(), map);
             paint();
         });
+    }
+
+    private StarMapLook look() {
+        return StarMapLook.of(StarMapLayer.SECURITY, map, Live.NONE, MyData.NONE, StarMapColors.ofTheme());
     }
 
     private static void onScreen(Runnable action) throws Exception {
@@ -545,6 +554,132 @@ class StarMapViewTest {
             assertEquals(Cursor.HAND_CURSOR, view.getCursor().getType());
         });
         assertEquals(List.of(), heard);
+    }
+
+    private static Point above(Point system) {
+        return new Point(system.x, system.y - 18);
+    }
+
+    private static Pin pinOn(long system) {
+        return new Pin(system, Tone.BLUE, "");
+    }
+
+    @Test
+    void aPinIsClickedLikeTheSystemItStandsOn() throws Exception {
+        open();
+
+        onScreen(() -> {
+            Point pin = above(at(amarr));
+            click(pin);
+            view.showPins(Map.of(amarr, pinOn(AMARR)));
+            click(pin);
+            mouse(MouseEvent.MOUSE_PRESSED, pin, MouseEvent.BUTTON3, 1, true);
+            view.showPins(Map.of());
+            click(pin);
+        });
+
+        assertEquals(List.of("selected -1", "selected " + amarr, "menu of " + amarr, "selected -1"), heard);
+    }
+
+    @Test
+    void aPinComesBeforeTheSystemsAndTheWaysBehindIt() throws Exception {
+        open();
+        int niyabainen = map.indexOf(StarMapFixture.NIYABAINEN);
+
+        onScreen(() -> {
+            boolean above = at(niyabainen).y < at(jita).y;
+            int lower = above ? jita : niyabainen;
+            int upper = above ? niyabainen : jita;
+            view.camera().flyTo(map.x(lower), map.y(lower), 24);
+            view.camera().finish();
+            Point nearTheUpper = new Point(at(lower).x, at(lower).y - 20);
+            Way up = new Way(List.of(lower, upper), List.of(upper));
+            click(nearTheUpper);
+            view.showPins(Map.of(lower, pinOn(JITA)));
+            click(nearTheUpper);
+
+            view.camera().flyTo(map.x(lower), map.y(lower), 50);
+            view.camera().finish();
+            view.showPins(Map.of());
+            view.offer(List.of(up));
+            Point line = onTheFirstArc(up);
+            click(line);
+            view.showPins(Map.of(lower, pinOn(JITA)));
+            click(line);
+            assertEquals(List.of("selected " + upper, "selected " + lower, "way through " + up.stops(),
+                    "selected " + lower), heard);
+        });
+    }
+
+    private static Icon portrait(Color color) {
+        BufferedImage portrait = new BufferedImage(StarMapView.PORTRAIT, StarMapView.PORTRAIT,
+                BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = portrait.createGraphics();
+        g.setColor(color);
+        g.fillRect(0, 0, StarMapView.PORTRAIT, StarMapView.PORTRAIT);
+        g.dispose();
+        return new ImageIcon(portrait);
+    }
+
+    @Test
+    void thePortraitsOfYourCharactersStandAboveThePin() throws Exception {
+        open();
+
+        onScreen(() -> {
+            Color pin = Tone.BLUE.mark(StarMapColors.ofTheme()).color();
+            view.showPilots(Map.of(amarr, List.of(new StarMapView.Pilot("Trader", portrait(Color.RED)))));
+            view.showPins(Map.of(amarr, pinOn(AMARR)));
+            BufferedImage picture = paint();
+
+            double radius = StarMapPainter.radius(look(), view.camera().scale(), amarr);
+            Point dot = at(amarr);
+            double head = dot.y - radius - StarMapPainter.PIN_GAP - PinMark.HEIGHT + PinMark.WIDTH / 2.0;
+            assertEquals(pin, new Color(picture.getRGB(dot.x, (int) head - 5)));
+            assertEquals(pin, new Color(picture.getRGB(dot.x, (int) head + 6)));
+            double portrait = dot.y - radius - PinMark.HEIGHT - StarMapPainter.PORTRAIT_GAP
+                    - StarMapView.PORTRAIT / 2.0;
+            assertEquals(Color.RED, new Color(picture.getRGB(dot.x, (int) portrait)));
+        });
+    }
+
+    @Test
+    void anotherMapForgetsThePins() throws Exception {
+        open();
+        StarMap road = StarMapFixture.jumpLane();
+        StarMapLook look = StarMapLook.of(StarMapLayer.SECURITY, road, Live.NONE, MyData.NONE,
+                StarMapColors.ofTheme());
+
+        onScreen(() -> {
+            view.show(look, road);
+            BufferedImage alone = paint();
+            view.showPins(Map.of(4, pinOn(5)));
+            assertFalse(same(alone, paint()));
+            view.show(look, StarMapFixture.jumpLane());
+            assertTrue(same(alone, paint()));
+        });
+    }
+
+    @Test
+    void ofTwoPinsOneOverTheOtherTheUpperOneIsClicked() throws Exception {
+        StarMap close = new StarMap(List.of(system(1, "One", 0.5, "Pair", "Pair", 0, 0),
+                system(2, "Two", 0.5, "Pair", "Pair", 0.3, 0), system(3, "Far", 0.5, "Far", "Far", 20, 20)),
+                List.of(), List.of());
+
+        onScreen(() -> {
+            view.show(StarMapLook.of(StarMapLayer.SECURITY, close, Live.NONE, MyData.NONE,
+                    StarMapColors.ofTheme()), close);
+            paint();
+            Point between = new Point((int) view.camera().screenX((close.x(0) + close.x(1)) / 2),
+                    (int) view.camera().screenY(close.y(0)) - 18);
+            for (List<Integer> order : List.of(List.of(0, 1), List.of(1, 0))) {
+                Map<Integer, Pin> pins = new LinkedHashMap<>();
+                order.forEach(system -> pins.put(system, pinOn(system)));
+                view.showPins(pins);
+                click(between);
+            }
+        });
+
+        assertEquals(List.of("selected 1", "selected 0"), heard);
     }
 
     private JPanel zoomButtons() {

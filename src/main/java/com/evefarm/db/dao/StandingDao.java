@@ -6,10 +6,7 @@ import com.evefarm.model.StandingEntry;
 import com.evefarm.model.StandingRow;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 
 public final class StandingDao {
@@ -69,32 +66,19 @@ public final class StandingDao {
                          CASE s.from_type WHEN 'faction' THEN 0 WHEN 'npc_corp' THEN 1 ELSE 2 END,
                          s.standing DESC, name
                 """;
-        synchronized (database) {
-            List<StandingRow> result = new ArrayList<>();
-            try (PreparedStatement ps = database.connection().prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    int levelValue = rs.getInt("level");
-                    Integer level = rs.wasNull() ? null : levelValue;
-                    result.add(new StandingRow(
-                            rs.getLong("character_id"),
-                            rs.getString("character_name"),
-                            rs.getLong("from_id"),
-                            rs.getString("from_type"),
-                            rs.getString("name"),
-                            rs.getDouble("standing"),
-                            JdbcUtil.getNullableLong(rs, "corporation_id"),
-                            rs.getString("corporation_name"),
-                            JdbcUtil.getNullableLong(rs, "faction_id"),
-                            rs.getString("faction_name"),
-                            level,
-                            rs.getString("division_name"),
-                            rs.getString("solar_system_name")));
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to list the standings", e);
-            }
-            return result;
-        }
+        return Queries.list(database, sql, "the standings", rs -> new StandingRow(
+                rs.getLong("character_id"),
+                rs.getString("character_name"),
+                rs.getLong("from_id"),
+                rs.getString("from_type"),
+                rs.getString("name"),
+                rs.getDouble("standing"),
+                JdbcUtil.getNullableLong(rs, "corporation_id"),
+                rs.getString("corporation_name"),
+                JdbcUtil.getNullableLong(rs, "faction_id"),
+                rs.getString("faction_name"),
+                JdbcUtil.getNullableInt(rs, "level"),
+                rs.getString("division_name"),
+                rs.getString("solar_system_name")));
     }
 }

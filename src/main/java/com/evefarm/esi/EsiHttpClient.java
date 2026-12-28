@@ -1,13 +1,14 @@
 package com.evefarm.esi;
 
 import com.evefarm.util.Http;
+import com.evefarm.util.Json;
+import com.evefarm.util.Parallel;
+import com.evefarm.util.WebService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -21,79 +22,74 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.IntConsumer;
-import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 public final class EsiHttpClient {
 
     private static final Logger LOG = Logger.getLogger(EsiHttpClient.class.getName());
-    private static final int LOW_ERROR_BUDGET_THRESHOLD = 5;
-    private static final int DEFAULT_RETRY_AFTER_SECONDS = 5;
-    private static final int MAX_RETRY_AFTER_SECONDS = 60;
     private static final int PAGED_READ_ATTEMPTS = 3;
-    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(20);
+    private static final int PAGES_AT_ONCE = 5;
+    private static final int NOT_MODIFIED = 304;
+    private static final int NOT_FOUND = 404;
+    private static final long MOST_BYTES_KEPT = 16 * 1024 * 1024;
+    private static final Pattern NUMBERS = Pattern.compile("\\d+");
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
-    private final AtomicInteger errorLimitRemain = new AtomicInteger(100);
-    private final AtomicInteger errorLimitResetSeconds = new AtomicInteger(0);
-    private final String baseUrl;
-    private final IntConsumer sleeper;
-    private final Duration silenceLimit;
-
-    public EsiHttpClient() {
-        this(EsiConfig.BASE_URL, EsiHttpClient::sleepSeconds, SILENCE_LIMIT);
+    public record Cached(String body, Duration age, Duration freshFor) {
     }
 
-    EsiHttpClient(String baseUrl, IntConsumer sleeper, Duration silenceLimit) {
+    private record Question(HttpRequest.Builder request, String route, boolean repeatable, Http.Body known) {
+    }
+
+    private record Answer(HttpHeaders headers, Http.Body body) {
+
+        private String text() {
+            return body.text();
+        }
+    }
+
+    private final String baseUrl;
+    private final EsiLimits limits;
+    private final WebService esi;
+    private final KeptAnswers kept = new KeptAnswers(MOST_BYTES_KEPT);
+
+    public EsiHttpClient() {
+        this(EsiConfig.BASE_URL, new EsiLimits(), Http.Limits.USUAL);
+    }
+
+    EsiHttpClient(String baseUrl, EsiLimits limits, Http.Limits answerLimits) {
         this.baseUrl = baseUrl;
-        this.sleeper = sleeper;
-        this.silenceLimit = silenceLimit;
+        this.limits = limits;
+        this.esi = new WebService("ESI", answerLimits);
     }
 
     public <T> T read(String json, Class<T> type, String what) {
-        try {
-            return objectMapper.readValue(json, type);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to parse " + what, e);
-        }
+        return Json.read(json, type, what);
     }
 
     public <T> T read(String json, TypeReference<T> type, String what) {
-        try {
-            return objectMapper.readValue(json, type);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to parse " + what, e);
-        }
+        return Json.read(json, type, what);
     }
 
     public <T> List<T> readPages(List<String> pages, TypeReference<List<T>> type, String what) {
-        List<T> result = new ArrayList<>();
-        for (String page : pages) {
-            result.addAll(read(page, type, what));
-        }
-        return result;
+        return pages.stream().flatMap(page -> read(page, type, what).stream()).toList();
     }
 
     public JsonNode readTree(String json, String what) {
-        try {
-            return objectMapper.readTree(json);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to parse " + what, e);
-        }
+        return Json.tree(json, what);
     }
 
     public String get(String path, String accessTokenOrNull, Map<String, String> query) {
-        return send(buildRequest("GET", path, accessTokenOrNull, query, null));
+        return ask(path, accessTokenOrNull, query).text();
     }
 
     public Cached getCached(String path, String accessTokenOrNull, Map<String, String> query) {
-        HttpResponse<String> response = sendRaw(buildRequest("GET", path, accessTokenOrNull, query, null));
-        return cached(response.body(), httpDate(response.headers().firstValue("Date")),
-                httpDate(response.headers().firstValue("Last-Modified")),
-                httpDate(response.headers().firstValue("Expires")));
+        Answer answer = ask(path, accessTokenOrNull, query);
+        return cached(answer.text(), httpDate(answer.headers().firstValue("Date")),
+                httpDate(answer.headers().firstValue("Last-Modified")),
+                httpDate(answer.headers().firstValue("Expires")));
     }
 
     static Cached cached(String body, Instant served, Instant lastModified, Instant expires) {
@@ -102,9 +98,6 @@ public final class EsiHttpClient {
         Duration freshFor = served == null || expires == null ? null
                 : expires.isAfter(served) ? Duration.between(served, expires) : Duration.ZERO;
         return new Cached(body, age, freshFor);
-    }
-
-    public record Cached(String body, Duration age, Duration freshFor) {
     }
 
     static Instant httpDate(Optional<String> header) {
@@ -117,151 +110,94 @@ public final class EsiHttpClient {
     }
 
     public String postJson(String path, String accessTokenOrNull, Object body) {
-        try {
-            String json = objectMapper.writeValueAsString(body);
-            return send(buildRequest("POST", path, accessTokenOrNull, Map.of(), json));
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to serialize ESI request body", e);
-        }
+        HttpRequest.Builder request = request(address(path, Map.of()), accessTokenOrNull)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(Json.write(body), StandardCharsets.UTF_8));
+        return answer(new Question(request, route(path, accessTokenOrNull), true, null)).text();
     }
 
     public void post(String path, String accessToken, Map<String, String> query) {
-        send(buildRequest("POST", path, accessToken, query, null));
+        answer(new Question(request(address(path, query), accessToken).POST(HttpRequest.BodyPublishers.noBody()),
+                route(path, accessToken), false, null));
     }
 
     public List<String> getAllPages(String path, String accessTokenOrNull, Map<String, String> query) {
         for (int attempt = 1; ; attempt++) {
-            List<String> pages = new ArrayList<>();
-            Map<String, String> pageQuery = new HashMap<>(query);
-            pageQuery.put("page", "1");
-            HttpResponse<String> first = sendRaw(buildRequest("GET", path, accessTokenOrNull, pageQuery, null));
-            pages.add(first.body());
-            Optional<String> snapshot = first.headers().firstValue("Last-Modified");
-            boolean sameSnapshot = true;
-
-            int totalPages = intHeader(first, "X-Pages").orElse(1);
-            for (int page = 2; page <= totalPages; page++) {
-                pageQuery.put("page", String.valueOf(page));
-                HttpResponse<String> response = sendRaw(buildRequest("GET", path, accessTokenOrNull, pageQuery, null));
-                pages.add(response.body());
-                if (snapshot.isPresent() && !snapshot.equals(response.headers().firstValue("Last-Modified"))) {
-                    sameSnapshot = false;
+            boolean lastAttempt = attempt == PAGED_READ_ATTEMPTS;
+            List<Answer> pages = new ArrayList<>();
+            pages.add(page(1, path, accessTokenOrNull, query));
+            int totalPages = EsiLimits.number(pages.getFirst().headers(), "X-Pages").orElse(1);
+            try {
+                pages.addAll(Parallel.map(IntStream.rangeClosed(2, totalPages).boxed().toList(), PAGES_AT_ONCE,
+                        number -> page(number, path, accessTokenOrNull, query)));
+                if (lastAttempt || areOneSnapshot(pages)) {
+                    return pages.stream().map(Answer::text).toList();
                 }
-            }
-            if (sameSnapshot || attempt == PAGED_READ_ATTEMPTS) {
-                return pages;
+            } catch (EsiException e) {
+                if (lastAttempt || e.statusCode() != NOT_FOUND) {
+                    throw e;
+                }
             }
             LOG.info("ESI refreshed " + path + " while its pages were being read; reading them again");
         }
     }
 
-    private HttpRequest buildRequest(String method, String path, String accessTokenOrNull,
-                                      Map<String, String> query, String jsonBodyOrNull) {
-        String queryString = query.entrySet().stream()
-                .map(e -> encode(e.getKey()) + "=" + encode(e.getValue()))
-                .collect(Collectors.joining("&"));
-        String url = queryString.isBlank() ? baseUrl + path : baseUrl + path + "?" + queryString;
+    private Answer page(int number, String path, String accessTokenOrNull, Map<String, String> query) {
+        Map<String, String> pageQuery = new HashMap<>(query);
+        pageQuery.put("page", String.valueOf(number));
+        return ask(path, accessTokenOrNull, pageQuery);
+    }
 
-        HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("User-Agent", EsiConfig.USER_AGENT)
+    private static boolean areOneSnapshot(List<Answer> pages) {
+        return pages.stream().map(page -> page.headers().firstValue("Last-Modified")).distinct().count() == 1;
+    }
+
+    private Answer ask(String path, String accessTokenOrNull, Map<String, String> query) {
+        String address = address(path, query);
+        HttpRequest.Builder request = request(address, accessTokenOrNull).GET();
+        KeptAnswers.Kept known = kept.at(address);
+        if (known != null) {
+            request.header("If-None-Match", known.tag());
+        }
+        Answer answer = answer(new Question(request, route(path, accessTokenOrNull), true,
+                known == null ? null : known.body()));
+        kept.keep(address, answer.headers(), answer.body());
+        return answer;
+    }
+
+    private String address(String path, Map<String, String> query) {
+        String queryString = query.entrySet().stream()
+                .map(part -> encode(part.getKey()) + "=" + encode(part.getValue()))
+                .collect(Collectors.joining("&"));
+        return baseUrl + path + (queryString.isEmpty() ? "" : "?" + queryString);
+    }
+
+    private static HttpRequest.Builder request(String address, String accessTokenOrNull) {
+        HttpRequest.Builder request = Http.request(address)
                 .header("Accept", "application/json")
                 .header("X-Compatibility-Date", EsiConfig.COMPATIBILITY_DATE);
-        if (accessTokenOrNull != null) {
-            builder.header("Authorization", "Bearer " + accessTokenOrNull);
-        }
-        if (jsonBodyOrNull != null) {
-            builder.header("Content-Type", "application/json");
-        }
-        if ("POST".equals(method)) {
-            builder.POST(jsonBodyOrNull == null ? HttpRequest.BodyPublishers.noBody()
-                    : HttpRequest.BodyPublishers.ofString(jsonBodyOrNull));
-        } else {
-            builder.GET();
-        }
-        return builder.build();
+        return accessTokenOrNull == null ? request : request.header("Authorization", "Bearer " + accessTokenOrNull);
     }
 
-    private String send(HttpRequest request) {
-        return sendRaw(request).body();
+    private static String route(String path, String accessTokenOrNull) {
+        return NUMBERS.matcher(path).replaceAll("#")
+                + (accessTokenOrNull == null ? "" : " of " + Integer.toHexString(accessTokenOrNull.hashCode()));
     }
 
-    private HttpResponse<String> sendRaw(HttpRequest request) {
-        backoffIfBudgetLow();
-        HttpResponse<String> response = sendOnce(request);
-
-        if (response.statusCode() == 420) {
-            int waitSeconds = Math.max(1, errorLimitResetSeconds.get());
-            LOG.warning("ESI error limit hit (420); backing off for " + waitSeconds + "s");
-            sleeper.accept(waitSeconds);
-            response = sendOnce(request);
-        } else if (response.statusCode() == 429) {
-            int waitSeconds = retryAfterSeconds(response.headers().firstValue("Retry-After"));
-            LOG.warning("ESI rate limit hit (429); retrying in " + waitSeconds + "s");
-            sleeper.accept(waitSeconds);
-            response = sendOnce(request);
-        }
-
-        if (response.statusCode() / 100 != 2) {
-            throw new EsiException(response.statusCode(), response.body());
-        }
-        return response;
-    }
-
-    private HttpResponse<String> sendOnce(HttpRequest request) {
-        try {
-            HttpResponse<String> response = Http.DIRECT.send(request,
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), silenceLimit);
-            trackErrorBudget(response);
-            return response;
-        } catch (IOException | InterruptedException e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
+    private Answer answer(Question question) {
+        for (int attempt = 1; ; attempt++) {
+            limits.waitForTurn(question.route());
+            HttpResponse<Http.Body> response = esi.ask(question.request());
+            limits.heard(response);
+            if (Http.isGood(response)) {
+                return new Answer(response.headers(), response.body());
             }
-            throw new IllegalStateException("Failed to reach ESI at " + request.uri(), e);
-        }
-    }
-
-    static int retryAfterSeconds(Optional<String> retryAfterHeader) {
-        try {
-            int seconds = retryAfterHeader.map(String::trim).map(Integer::parseInt)
-                    .orElse(DEFAULT_RETRY_AFTER_SECONDS);
-            return Math.max(1, Math.min(seconds, MAX_RETRY_AFTER_SECONDS));
-        } catch (NumberFormatException e) {
-            return DEFAULT_RETRY_AFTER_SECONDS;
-        }
-    }
-
-    private void trackErrorBudget(HttpResponse<String> response) {
-        intHeader(response, "X-Esi-Error-Limit-Remain").ifPresent(errorLimitRemain::set);
-        intHeader(response, "X-Esi-Error-Limit-Reset").ifPresent(errorLimitResetSeconds::set);
-    }
-
-    private static Optional<Integer> intHeader(HttpResponse<String> response, String name) {
-        try {
-            return response.headers().firstValue(name).map(String::trim).map(Integer::valueOf);
-        } catch (NumberFormatException e) {
-            LOG.fine("Ignoring the unreadable ESI header " + name);
-            return Optional.empty();
-        }
-    }
-
-    private void backoffIfBudgetLow() {
-        if (errorLimitRemain.get() < LOW_ERROR_BUDGET_THRESHOLD && errorLimitResetSeconds.get() > 0) {
-            LOG.log(Level.WARNING, "ESI error budget low ({0}); pausing {1}s",
-                    new Object[]{errorLimitRemain.get(), errorLimitResetSeconds.get()});
-            sleeper.accept(errorLimitResetSeconds.get());
-        }
-    }
-
-    private static void sleepSeconds(int seconds) {
-        if (seconds <= 0) {
-            return;
-        }
-        try {
-            Thread.sleep(Duration.ofSeconds(seconds));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            if (response.statusCode() == NOT_MODIFIED && question.known() != null) {
+                return new Answer(response.headers(), question.known());
+            }
+            if (!limits.mayAskAgain(response, question.route(), question.repeatable(), attempt)) {
+                throw new EsiException(response.statusCode(), response.body().text());
+            }
         }
     }
 

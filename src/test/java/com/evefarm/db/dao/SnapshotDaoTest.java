@@ -75,7 +75,7 @@ class SnapshotDaoTest {
                 snapshots.listBetween(Set.of(PILOT), DAY_1, DAY_3));
 
         characters.remove(ALT);
-        snapshots.delete(PILOT, DAY_1);
+        snapshots.delete(List.of(snapshot(PILOT, DAY_1, 100)));
 
         assertEquals(List.of(snapshot(PILOT, DAY_3, 300)),
                 snapshots.listBetween(Set.of(PILOT, ALT), DAY_1, DAY_3));

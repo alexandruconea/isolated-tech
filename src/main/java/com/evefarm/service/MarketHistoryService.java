@@ -4,6 +4,7 @@ import com.evefarm.db.dao.DailyVolumeDao;
 import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.dto.MarketHistoryDto;
+import com.evefarm.util.Parallel;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -16,9 +17,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.logging.Logger;
 
 public final class MarketHistoryService {
@@ -56,13 +54,9 @@ public final class MarketHistoryService {
             return volumes;
         }
         LocalDate lastDay = refreshed.atZone(ZoneOffset.UTC).toLocalDate().minusDays(1);
-        Map<Integer, Double> fetched = new ConcurrentHashMap<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_REQUESTS)) {
-            for (int typeId : missing) {
-                executor.submit(() -> fetch(regionId, typeId, lastDay)
-                        .ifPresent(volume -> fetched.put(typeId, volume)));
-            }
-        }
+        Map<Integer, Double> fetched = new HashMap<>();
+        Parallel.byItem(missing, PARALLEL_REQUESTS, typeId -> fetch(regionId, typeId, lastDay))
+                .forEach((typeId, volume) -> volume.ifPresent(known -> fetched.put(typeId, known)));
         dailyVolumeDao.save(regionId, fetched, now);
         volumes.putAll(fetched);
         return volumes;
@@ -72,7 +66,7 @@ public final class MarketHistoryService {
         try {
             return Optional.of(dailyVolume(marketsApi.listRegionHistory(regionId, typeId), lastDay));
         } catch (EsiException e) {
-            if (e.statusCode() == 400 || e.statusCode() == 404 || e.statusCode() == 422) {
+            if (e.isNothingThere()) {
                 return Optional.of(0.0);
             }
             failed(typeId, e);

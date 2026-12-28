@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.LpTargets;
 import com.evefarm.model.ValueSummary;
 import com.evefarm.model.ValueSummary.Item;
 import com.evefarm.model.ValueSummary.Today;
@@ -17,7 +18,10 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 class ValueCardTest {
@@ -29,6 +33,10 @@ class ValueCardTest {
 
     private static ValueSummary summary(Map<String, Double> parts) {
         return new ValueSummary(parts, null, null, null, null);
+    }
+
+    private static Today today(double isk, long lp, double iskPerLp) {
+        return new Today(isk, lp, new LpTargets.Worth(lp * iskPerLp, iskPerLp));
     }
 
     private List<JLabel> labels() {
@@ -77,7 +85,7 @@ class ValueCardTest {
     @Test
     void theBestItemsHaveTheirPictureNameAndValue() {
         Item ship = new Item(28844, STRANGE, 6_000);
-        card.show(new ValueCard.Owner(null, "Alpha", null), new ValueSummary(Map.of(), new Today(2_000, 3, 1_000),
+        card.show(new ValueCard.Owner(null, "Alpha", null), new ValueSummary(Map.of(), today(2_000, 3, 1_000),
                 ship, null, new Item(2048, "Damage Control II", 0)), List.of());
 
         assertEquals(List.of("Alpha", "—", "Earned Today", "2,000.00 ISK + 3 LP", "5,000.00 ISK", STRANGE,
@@ -88,10 +96,21 @@ class ValueCardTest {
     }
 
     @Test
+    void aSkinAmongTheBestItemsHasAnIcon() {
+        Item skin = new Item(44219, "Astero Blood Raiders SKIN", 6_000);
+        card.show(new ValueCard.Owner(null, "Alpha", null), new ValueSummary(Map.of(), null, skin, null, null),
+                List.of());
+
+        verify(icons, never()).liveImage(eq(EveImage.item(44219)), anyInt());
+        assertEquals(2, labels().stream().map(JLabel::getIcon).filter(icon -> icon != null
+                && icon.getIconWidth() == ItemIconService.RENDER_SIZE).count(), "the wallet and the SKIN");
+    }
+
+    @Test
     void whatWasEarnedTodayIsWrittenInShort() {
         assertEquals("From missions", ValueCard.earned(null));
-        assertEquals("From missions", ValueCard.earned(new Today(5_000, 0, 1_000)));
-        assertEquals("4,500 LP", ValueCard.earned(new Today(0, 4_500, 1_000)));
-        assertEquals("5,000.00 ISK + 4,500 LP", ValueCard.earned(new Today(5_000, 4_500, 0)));
+        assertEquals("From missions", ValueCard.earned(today(5_000, 0, 1_000)));
+        assertEquals("4,500 LP", ValueCard.earned(today(0, 4_500, 1_000)));
+        assertEquals("5,000.00 ISK + 4,500 LP", ValueCard.earned(today(5_000, 4_500, 0)));
     }
 }

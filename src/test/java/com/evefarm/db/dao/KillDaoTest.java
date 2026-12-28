@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class KillDaoTest {
 
     private static final long CHARACTER_ID = 2124165849L;
+    private static final long OTHER_CHARACTER_ID = 95465499L;
     private static final String FACTION = "Guristas";
     private static final String NPC = "Pithi Destructor";
 
@@ -29,6 +30,7 @@ class KillDaoTest {
         Database database = new Database(":memory:");
         MigrationRunner.run(database);
         new CharacterDao(database).upsert(CHARACTER_ID, "Malpais Legate", List.of(), null);
+        new CharacterDao(database).upsert(OTHER_CHARACTER_ID, "Barset", List.of(), null);
         dao = new KillDao(database);
     }
 
@@ -50,6 +52,19 @@ class KillDaoTest {
                 dao.listDayTypeRows(Set.of(CHARACTER_ID), Set.of(FACTION), Set.of(NPC), null,
                         DateUtil.startOfDay(day), DateUtil.endOfDay(day)));
         assertEquals(Map.of(NPC, 4L), dao.countKillsByNpcName());
+    }
+
+    @Test
+    void aLogReadAgainReplacesOnlyTheKillsOfItsSecondsAndItsCharacter() {
+        Instant at = Instant.parse("2026-10-28T12:00:00Z");
+        ParsedKill wrong = new ParsedKill(at, "Pithi Arrogator", FACTION, "Sosh", 30_000.0);
+        dao.saveFromLog(CHARACTER_ID, List.of(wrong, wrong));
+        kill(at.minusSeconds(1));
+        dao.saveFromLog(OTHER_CHARACTER_ID, List.of(wrong));
+
+        kill(at);
+
+        assertEquals(Map.of(NPC, 2L, "Pithi Arrogator", 1L), dao.countKillsByNpcName());
     }
 
     @Test

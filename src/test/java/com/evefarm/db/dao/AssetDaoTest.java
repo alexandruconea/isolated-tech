@@ -2,11 +2,13 @@ package com.evefarm.db.dao;
 
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
+import com.evefarm.model.ArchivedMonth;
 import com.evefarm.model.AssetEntry;
 import com.evefarm.model.AssetRow;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
@@ -36,6 +38,23 @@ class AssetDaoTest {
                 5.0 * quantity);
     }
 
+    private void archive(long characterId, String... savedAt) throws SQLException {
+        try (PreparedStatement ps = database.connection().prepareStatement("""
+                INSERT INTO asset_archive(character_id, month, captured_at, item_id, type_id, quantity)
+                VALUES (?, substr(?, 1, 7), ?, ?, 34, 1)
+                """)) {
+            for (String saved : savedAt) {
+                for (int item = 1; item <= 3; item++) {
+                    ps.setLong(1, characterId);
+                    ps.setString(2, saved);
+                    ps.setString(3, saved);
+                    ps.setInt(4, item);
+                    ps.executeUpdate();
+                }
+            }
+        }
+    }
+
     @Test
     void theCustomNamesSavedLastTimeCanBeReadBack() {
         assets.replaceForCharacter(PILOT, List.of(
@@ -61,9 +80,26 @@ class AssetDaoTest {
         assets.replaceForCharacter(PILOT, List.of(asset(1, 250), asset(2, 10)));
         String month = Instant.now().toString().substring(0, 7);
 
-        assertEquals(List.of(month), assets.listArchivedMonths().stream().map(AssetDao.ArchivedMonth::month).toList());
+        assertEquals(List.of(month), assets.listArchivedMonths().stream().map(ArchivedMonth::month).toList());
         assertEquals(List.of(250L, 10L),
                 assets.listArchivedRows(month).stream().map(AssetRow::quantity).toList());
+    }
+
+    @Test
+    void theArchivedMonthsAreThoseOfTheCharactersThatArentRemoved() throws SQLException {
+        long alt = 90_000_002L;
+        long removed = 90_000_003L;
+        CharacterDao characters = new CharacterDao(database);
+        characters.upsert(alt, "Alt", List.of(), "owner");
+        characters.upsert(removed, "Removed", List.of(), "owner");
+        archive(PILOT, "2026-03-30T10:00:00Z", "2026-05-02T10:00:00Z");
+        archive(alt, "2026-04-11T10:00:00Z", "2026-05-20T10:00:00Z");
+        archive(removed, "2026-01-05T10:00:00Z", "2026-05-31T10:00:00Z");
+        characters.remove(removed);
+
+        assertEquals(List.of(new ArchivedMonth("2026-05", "2026-05-20T10:00:00Z"),
+                new ArchivedMonth("2026-04", "2026-04-11T10:00:00Z"),
+                new ArchivedMonth("2026-03", "2026-03-30T10:00:00Z")), assets.listArchivedMonths());
     }
 
     @Test

@@ -36,6 +36,19 @@ class IskAxisTest {
     }
 
     @Test
+    void theBottomCanBeKeptForSomethingElse() {
+        IskAxis axis = new IskAxis();
+        axis.setRange(0, 100);
+        Rectangle2D area = new Rectangle2D.Double(40, 10, 900, 500);
+        axis.useOnlyTheTop(0.8);
+
+        assertEquals(new Rectangle2D.Double(40, 10, 900, 400), axis.used(area));
+        assertEquals(410, axis.valueToJava2D(0, area, RectangleEdge.LEFT), 1e-6);
+        assertEquals(10, axis.valueToJava2D(100, area, RectangleEdge.LEFT), 1e-6);
+        assertEquals(50, axis.java2DToValue(210, area, RectangleEdge.LEFT), 1e-6);
+    }
+
+    @Test
     void theLabelsAreShortAmountsOfIsk() {
         assertEquals("380B", new IskAxis().getNumberFormatOverride().format(380_000_000_000d));
     }

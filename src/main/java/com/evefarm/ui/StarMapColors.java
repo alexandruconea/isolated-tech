@@ -2,6 +2,8 @@ package com.evefarm.ui;
 
 import com.evefarm.model.SolarSystem;
 import com.evefarm.model.Wormhole;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.FlatLaf;
 
 import java.awt.Color;
@@ -13,6 +15,7 @@ record StarMapColors(boolean dark, Color background, Color foreground, Color mut
     static final int ORANGE = 1;
     static final int AQUA = 2;
     static final int YELLOW = 3;
+    static final int PINK = 4;
     static final int GREEN = 5;
     static final int VIOLET = 6;
     static final int RED = 7;

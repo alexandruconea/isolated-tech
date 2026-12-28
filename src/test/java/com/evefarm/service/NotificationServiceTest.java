@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -36,6 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class NotificationServiceTest {
@@ -54,6 +58,7 @@ class NotificationServiceTest {
     private final ContractsApi contracts = mock(ContractsApi.class);
     private final TypeNameCacheService types = mock(TypeNameCacheService.class);
     private final LpPurchaseService lpPurchases = mock(LpPurchaseService.class);
+    private final PlanetaryService planetary = mock(PlanetaryService.class);
     private final List<Notification> sent = new ArrayList<>();
     private SettingsDao settings;
     private NotificationService service;
@@ -64,7 +69,8 @@ class NotificationServiceTest {
         MigrationRunner.run(database);
         settings = new SettingsDao(database);
         for (String key : List.of(SettingsDao.NOTIFY_INDUSTRY_JOBS, SettingsDao.NOTIFY_OUTBID_ORDERS,
-                SettingsDao.NOTIFY_SKILL_QUEUE, SettingsDao.NOTIFY_CONTRACTS, SettingsDao.NOTIFY_LP_TARGET)) {
+                SettingsDao.NOTIFY_SKILL_QUEUE, SettingsDao.NOTIFY_CONTRACTS, SettingsDao.NOTIFY_LP_TARGET,
+                SettingsDao.NOTIFY_PLANETARY)) {
             settings.set(key, "false");
         }
         when(auth.getValidAccessToken(PILOT)).thenReturn("token");
@@ -75,7 +81,7 @@ class NotificationServiceTest {
         MarketWatchService watch = new MarketWatchService(auth, markets, new OrderCompetitionDao(database),
                 new MarketOrderDao(database), clock);
         service = new NotificationService(auth, characters, jobs, watch, skills, contracts, types,
-                new NotificationDao(database), settings, lpPurchases, clock);
+                new NotificationDao(database), settings, lpPurchases, planetary, clock);
         service.addListener(sent::add);
     }
 
@@ -94,6 +100,24 @@ class NotificationServiceTest {
         return new ContractDto(contractId, type, status, "", 0.0, 1_000.0, 0.0, 1.0, NOW.toString(),
                 expires.toString(), null, false, issuer, null, null, JITA, JITA,
                 accepted == null ? null : accepted.toString());
+    }
+
+    @Test
+    void aColonyNeedingAttentionIsNotifiedOnce() {
+        settings.set(SettingsDao.NOTIFY_PLANETARY, "true");
+        when(characters.listCharacters()).thenReturn(List.of(
+                new EveCharacter(PILOT, "Pilot", List.of(OAuthConfig.PLANETS_SCOPE), NOW),
+                new EveCharacter(PILOT + 1, "Added before", List.of(), NOW)));
+        when(planetary.alerts(PILOT, NOW)).thenReturn(Map.of("101:EXTRACTOR_ENDS",
+                "Pilot: Uedama IV - Extractor stops in 3h"));
+
+        service.check();
+        service.check();
+
+        verify(planetary, times(2)).refreshColoniesForCharacter(PILOT);
+        verify(planetary, never()).refreshColoniesForCharacter(PILOT + 1);
+        assertEquals(List.of(new Notification("Planetary colony needs attention",
+                "Pilot: Uedama IV - Extractor stops in 3h")), sent);
     }
 
     @Test

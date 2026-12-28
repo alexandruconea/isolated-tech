@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 public final class LpProduction {
 
@@ -47,6 +48,15 @@ public final class LpProduction {
         return gain.since() != null
                 && Duration.between(gain.since(), gain.seenAt()).compareTo(UNSEEN_GAP) > 0
                 && gain.since().atZone(zone).toLocalDate().isBefore(gain.seenAt().atZone(zone).toLocalDate());
+    }
+
+    public static Map<Long, Long> byCorporation(List<LpGain> gains) {
+        return gains.stream().collect(Collectors.groupingBy(LpGain::corporationId,
+                Collectors.summingLong(LpGain::points)));
+    }
+
+    public static Map<Long, Long> byCorporation(Map<LocalDate, Day> days, LocalDate from, LocalDate to) {
+        return byCorporation(inRange(days, from, to).stream().flatMap(day -> day.gains().stream()).toList());
     }
 
     public static long total(Map<LocalDate, Day> days, LocalDate from, LocalDate to) {

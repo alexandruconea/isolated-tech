@@ -8,7 +8,6 @@ import com.evefarm.db.dao.LpPurchaseDao;
 import com.evefarm.db.dao.MarketOrderDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.WalletJournalDao;
-import com.evefarm.db.dao.WalletJournalDao.LpStorePayment;
 import com.evefarm.db.dao.WalletTransactionDao;
 import com.evefarm.db.dao.WalletTransactionDao.Sale;
 import com.evefarm.model.CharacterSkills;
@@ -16,6 +15,7 @@ import com.evefarm.model.EveCharacter;
 import com.evefarm.model.JournalEntry;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.LpPurchase;
+import com.evefarm.model.LpStorePayment;
 import com.evefarm.model.MarketOrderEntry;
 import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.model.OwnedSkill;
@@ -86,7 +86,7 @@ class LpPurchaseServiceTest {
                 Instant.parse("2026-01-01T00:00:00Z"))));
         service = new LpPurchaseService(purchases, journal, transactions, orders,
                 new AssetDao(database), prices, history, new SellingFeesService(characters, skills, standings),
-                settings, offers, loyalty, characters, types);
+                new LpTargetSettings(settings), offers, loyalty, characters, types);
     }
 
     private static LpPurchase purchase(long id, int typeId, long units, double cashCost, String boughtOn) {
@@ -358,6 +358,12 @@ class LpPurchaseServiceTest {
         settings.set(SettingsDao.LP_STORE_TARGET_ISK_PER_LP, "800");
         assertEquals(800.0, service.purchaseFrom(losing, 20, PILOT, CALDARI_NAVY, "Caldari Navy", boughtOn, null)
                 .targetIskPerLp(), "the LP Store target instead of a loss");
+
+        new LpTargetSettings(settings).set(CALDARI_NAVY, 950);
+        assertEquals(950.0, service.purchaseFrom(losing, 20, PILOT, CALDARI_NAVY, "Caldari Navy", boughtOn, null)
+                .targetIskPerLp(), "the target of the corporation it was bought from");
+        assertEquals(800.0, service.purchaseFrom(losing, 20, PILOT, CALDARI_NAVY + 1, "Another", boughtOn, null)
+                .targetIskPerLp());
     }
 
     @Test

@@ -1,10 +1,17 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
-import com.evefarm.db.dao.AssetDao;
+import com.evefarm.model.ArchivedMonth;
 import com.evefarm.model.AssetRow;
+import com.evefarm.service.AssetService;
+import com.evefarm.service.CorporationService;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
@@ -31,12 +38,13 @@ public final class AssetsPanel extends TabPanel {
         }
     }
 
-    private record Loaded(List<AssetDao.ArchivedMonth> months, List<AssetRow> rows) {
+    private record Loaded(List<ArchivedMonth> months, List<AssetRow> rows) {
     }
 
     private static final Snapshot CURRENT = new Snapshot(null, "Current assets");
 
-    private final AppContext appContext;
+    private final AssetService assetService;
+    private final CorporationService corporationService;
     private final AssetsTableModel assets = new AssetsTableModel();
     private final AssetCards stations = new AssetCards(assets);
     private final AtomicInteger loadGeneration = new AtomicInteger();
@@ -47,11 +55,12 @@ public final class AssetsPanel extends TabPanel {
     private boolean updatingSnapshots;
     private String shownMonth;
 
-    public AssetsPanel(AppContext appContext) {
-        this.appContext = appContext;
-        AssetsTable table = new AssetsTable(stations, appContext.itemIconService);
+    public AssetsPanel(TableServices tableServices, AssetService assetService, CorporationService corporationService) {
+        this.assetService = assetService;
+        this.corporationService = corporationService;
+        AssetsTable table = new AssetsTable(stations, tableServices.icons());
         JPanel filterBarContainer = new JPanel();
-        filteredTable = new FilteredTable<>(appContext, PANEL_KEY, assets, stations.assets(), table,
+        filteredTable = new FilteredTable<>(tableServices, PANEL_KEY, assets, stations.assets(), table,
                 filterBarContainer, this::showTotal);
         filteredTable.setEmptyText("No assets yet.\nRun Update > Assets to read them from EVE.");
         table.showAsCards();
@@ -90,10 +99,10 @@ public final class AssetsPanel extends TabPanel {
     private void loadRowsFromDatabase() {
         Snapshot snapshot = (Snapshot) snapshotCombo.getSelectedItem();
         String month = snapshot == null ? null : snapshot.month();
-        BackgroundLoader.load(loadGeneration, () -> new Loaded(appContext.assetService.getArchivedMonths(),
-                month == null ? Stream.concat(appContext.assetService.getAssetRows().stream(),
-                        appContext.corporationService.assetRows().stream()).toList()
-                        : appContext.assetService.getArchivedAssetRows(month)), loaded -> {
+        BackgroundLoader.load(loadGeneration, () -> new Loaded(assetService.getArchivedMonths(),
+                month == null ? Stream.concat(assetService.getAssetRows().stream(),
+                        corporationService.assetRows().stream()).toList()
+                        : assetService.getArchivedAssetRows(month)), loaded -> {
             showSnapshots(loaded.months(), month);
             shownMonth = month;
             filteredTable.showRows(loaded.rows());
@@ -104,19 +113,19 @@ public final class AssetsPanel extends TabPanel {
         totalLabel.setText((shownMonth == null ? "Total: " : "Total in " + monthName(shownMonth) + ": ")
                 + IskFormatter.format(assets.totalValue()));
         int count = stations.stations().size();
-        String where = count == 1 ? "in 1 location" : "in " + count + " locations";
+        String where = "in " + Text.count(count, "location");
         whereLabel.setText(count == 0 ? " " : !stations.isSearching() ? where
                 : "Found: " + IskFormatter.format(stations.stations().stream()
                         .mapToDouble(AssetCards.Station::value).sum()) + " " + where);
     }
 
-    private void showSnapshots(List<AssetDao.ArchivedMonth> months, String selectedMonth) {
+    private void showSnapshots(List<ArchivedMonth> months, String selectedMonth) {
         updatingSnapshots = true;
         try {
             snapshotCombo.removeAllItems();
             snapshotCombo.addItem(CURRENT);
             Snapshot selected = CURRENT;
-            for (AssetDao.ArchivedMonth month : months) {
+            for (ArchivedMonth month : months) {
                 Snapshot snapshot = new Snapshot(month.month(), monthName(month.month()) + " (saved "
                         + DateUtil.formatIsoInstant(month.lastSavedAt()) + ")");
                 snapshotCombo.addItem(snapshot);

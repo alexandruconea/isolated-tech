@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Icons;
 import com.evefarm.util.Browser;
 
 import javax.swing.JOptionPane;

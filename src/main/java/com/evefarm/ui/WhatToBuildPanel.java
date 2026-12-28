@@ -1,12 +1,20 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TechLevel;
 import com.evefarm.service.BuildRankingService;
 import com.evefarm.service.BuildRankingService.Ranked;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.IndustryService;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.Clicks;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -45,9 +53,13 @@ final class WhatToBuildPanel extends TabPanel {
     private static final String KEY = "whatToBuild";
     private static final String ALL_CATEGORIES = "All categories";
     private static final int SOLD_PER_DAY_READS = 200;
+    private static final String CHARACTERS_CHANGED =
+            "Your characters changed - click Rank Again to rank with the new ones.";
     private static final String[] SCOPES = {"Yours and your corporations'", "All in EVE"};
 
-    private final AppContext appContext;
+    private final SettingsDao settingsDao;
+    private final BuildRankingService buildRankingService;
+    private final CharacterService characterService;
     private final Supplier<IndustryService.Settings> calculatorSettings;
     private final WhatToBuildTableModel model = new WhatToBuildTableModel();
     private final JTable table = new JTable();
@@ -63,19 +75,23 @@ final class WhatToBuildPanel extends TabPanel {
     private final AtomicInteger generation = new AtomicInteger();
     private final AtomicInteger soldGeneration = new AtomicInteger();
     private final DataTablePanelSupport<Ranked> support;
-    private final Map<Boolean, List<Ranked>> computed = new HashMap<>();
+    private final Map<Boolean, List<Ranked>> computed = new ConcurrentHashMap<>();
     private final Map<Boolean, String> summaries = new HashMap<>();
     private final Map<Integer, Double> soldPerDay = new ConcurrentHashMap<>();
     private volatile boolean everything;
     private volatile Set<TechLevel> techLevels = EnumSet.allOf(TechLevel.class);
     private volatile String category;
     private boolean ranking;
+    private boolean charactersChanged;
     private boolean filling;
 
-    WhatToBuildPanel(AppContext appContext, Supplier<IndustryService.Settings> calculatorSettings,
+    WhatToBuildPanel(TableServices tableServices, SettingsDao settingsDao, BuildRankingService buildRankingService,
+                     CharacterService characterService, Supplier<IndustryService.Settings> calculatorSettings,
                      Consumer<Ranked> openInCalculator) {
         super(new BorderLayout());
-        this.appContext = appContext;
+        this.settingsDao = settingsDao;
+        this.buildRankingService = buildRankingService;
+        this.characterService = characterService;
         this.calculatorSettings = calculatorSettings;
         loadChoices();
 
@@ -129,8 +145,8 @@ final class WhatToBuildPanel extends TabPanel {
         JLabel countLabel = new JLabel("0 blueprints");
         JPanel body = new JPanel();
         FilteredTable.layOut(body, filterBarContainer, new JScrollPane(table), countLabel);
-        support = new DataTablePanelSupport<>(appContext, KEY, model, table, filterBarContainer, countLabel,
-                "blueprints", this::shownRows);
+        support = new DataTablePanelSupport<>(tableServices, KEY, model, table, filterBarContainer, countLabel,
+                "blueprint", this::shownRows);
         support.init();
         table.setToolTipText("Double-click a blueprint to open it in the Calculator");
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)), openInCalculator);
@@ -140,10 +156,9 @@ final class WhatToBuildPanel extends TabPanel {
     }
 
     private void loadChoices() {
-        SettingsDao settings = appContext.settingsDao;
-        everything = "all".equals(settings.getOrDefault(SettingsDao.WHAT_TO_BUILD_SCOPE, ""));
+        everything = "all".equals(settingsDao.getOrDefault(SettingsDao.WHAT_TO_BUILD_SCOPE, ""));
         scopeCombo.setSelectedIndex(everything ? 1 : 0);
-        String saved = settings.getOrDefault(SettingsDao.WHAT_TO_BUILD_TECH, "");
+        String saved = settingsDao.getOrDefault(SettingsDao.WHAT_TO_BUILD_TECH, "");
         Set<TechLevel> levels = saved.isBlank() ? EnumSet.allOf(TechLevel.class) : Arrays.stream(saved.split(","))
                 .map(String::strip)
                 .flatMap(name -> Arrays.stream(TechLevel.values()).filter(level -> level.name().equals(name)))
@@ -152,7 +167,7 @@ final class WhatToBuildPanel extends TabPanel {
             techBoxes.put(level, new JCheckBox(level.label(), levels.contains(level)));
         }
         techLevels = levels;
-        String savedCategory = settings.getOrDefault(SettingsDao.WHAT_TO_BUILD_CATEGORY, "");
+        String savedCategory = settingsDao.getOrDefault(SettingsDao.WHAT_TO_BUILD_CATEGORY, "");
         category = savedCategory.isBlank() ? null : savedCategory;
         if (category != null) {
             categoryCombo.addItem(category);
@@ -166,7 +181,7 @@ final class WhatToBuildPanel extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 
@@ -179,16 +194,17 @@ final class WhatToBuildPanel extends TabPanel {
 
     @Override
     void refreshCharacterFilter() {
+        charactersChanged = true;
         if (!computed.isEmpty() && !ranking) {
-            computed.clear();
-            status.setText("Your characters changed - click Rank Again to rank with the new ones.");
+            status.setText(CHARACTERS_CHANGED);
         }
+        computed.clear();
     }
 
     private void scopeChanged() {
         everything = scopeCombo.getSelectedIndex() == 1;
         assumptions.setVisible(everything);
-        appContext.settingsDao.set(SettingsDao.WHAT_TO_BUILD_SCOPE, everything ? "all" : "mine");
+        settingsDao.set(SettingsDao.WHAT_TO_BUILD_SCOPE, everything ? "all" : "mine");
         if (computed.containsKey(everything)) {
             showRanking();
         } else if (!ranking) {
@@ -206,9 +222,9 @@ final class WhatToBuildPanel extends TabPanel {
         techLevels = levels;
         Object selected = categoryCombo.getSelectedItem();
         category = selected == null || ALL_CATEGORIES.equals(selected) ? null : selected.toString();
-        appContext.settingsDao.set(SettingsDao.WHAT_TO_BUILD_TECH,
+        settingsDao.set(SettingsDao.WHAT_TO_BUILD_TECH,
                 levels.stream().map(Enum::name).collect(Collectors.joining(",")));
-        appContext.settingsDao.set(SettingsDao.WHAT_TO_BUILD_CATEGORY, category == null ? "" : category);
+        settingsDao.set(SettingsDao.WHAT_TO_BUILD_CATEGORY, category == null ? "" : category);
         showRanking();
     }
 
@@ -233,7 +249,7 @@ final class WhatToBuildPanel extends TabPanel {
         if (wanted.isEmpty()) {
             return;
         }
-        BackgroundLoader.load(soldGeneration, () -> appContext.buildRankingService.soldPerDay(wanted), read -> {
+        BackgroundLoader.load(soldGeneration, () -> buildRankingService.soldPerDay(wanted), read -> {
             soldPerDay.putAll(read);
             support.reload();
         }, "how many sell a day", failure -> {
@@ -244,6 +260,7 @@ final class WhatToBuildPanel extends TabPanel {
         IndustryService.Settings settings = calculatorSettings.get();
         boolean scope = everything;
         ranking = true;
+        charactersChanged = false;
         rankButton.setEnabled(false);
         scopeCombo.setEnabled(false);
         progress.setValue(0);
@@ -252,18 +269,22 @@ final class WhatToBuildPanel extends TabPanel {
         status.setText(scope ? "Working out every blueprint in EVE with the Calculator's settings - this takes "
                 + "about a minute..." : "Working out each of your blueprints with the Calculator's settings...");
         BackgroundLoader.load(generation,
-                () -> appContext.buildRankingService.rank(settings, scope, (done, total) ->
+                () -> buildRankingService.rank(settings, scope, (done, total) ->
                         SwingUtilities.invokeLater(() -> {
                             progress.setMaximum(total);
                             progress.setValue(done);
                             progress.setString(done + " of " + total);
                         })),
                 rows -> {
+                    finish();
+                    if (charactersChanged) {
+                        status.setText(CHARACTERS_CHANGED);
+                        return;
+                    }
                     computed.put(scope, rows);
                     summaries.put(scope, summary(rows.size(), scope, settings,
                             characterName(settings.characterId())));
                     fillCategories();
-                    finish();
                     showRanking();
                 }, "the blueprint ranking", failure -> {
                     finish();
@@ -298,7 +319,7 @@ final class WhatToBuildPanel extends TabPanel {
     }
 
     private String characterName(Long characterId) {
-        return characterId == null ? null : appContext.characterService.listCharacters().stream()
+        return characterId == null ? null : characterService.listCharacters().stream()
                 .filter(character -> character.characterId() == characterId)
                 .map(EveCharacter::characterName).findFirst().orElse(null);
     }
@@ -314,8 +335,8 @@ final class WhatToBuildPanel extends TabPanel {
                 everything ? "in EVE" : "of yours and your corporations'",
                 LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
                 characterName == null ? "" : characterName + ", ", settings.structure(), settings.systemName(),
-                settings.rigs().isEmpty() ? "no rigs" : settings.rigs().size() == 1 ? "1 rig"
-                        : settings.rigs().size() + " rigs", settings.buildMode());
+                settings.rigs().isEmpty() ? "no rigs" : Text.count(settings.rigs().size(), "rig"),
+                settings.buildMode());
         return ranked + " Double-click one to open it in the Calculator.";
     }
 }

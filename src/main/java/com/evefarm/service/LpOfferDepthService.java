@@ -2,13 +2,13 @@ package com.evefarm.service;
 
 import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
-import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.LpRequiredItem;
 import com.evefarm.model.SellingFees;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.HubMarket.Fill;
+import com.evefarm.util.Parallel;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,9 +16,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 public final class LpOfferDepthService {
 
@@ -59,9 +56,9 @@ public final class LpOfferDepthService {
     private final MarketsApi marketsApi;
     private final JumpCounter jumpCounter;
 
-    public LpOfferDepthService(MarketsApi marketsApi, UniverseApi universeApi) {
+    public LpOfferDepthService(MarketsApi marketsApi, JumpCounter jumpCounter) {
         this.marketsApi = marketsApi;
-        this.jumpCounter = new JumpCounter(universeApi);
+        this.jumpCounter = jumpCounter;
     }
 
     public JitaOrders read(LpOfferRow offer) {
@@ -70,32 +67,21 @@ public final class LpOfferDepthService {
             orderTypes.put(item.typeId(), "sell");
         }
         orderTypes.put(offer.outputTypeId(), "all");
-        Map<Integer, Future<List<MarketOrderDto>>> pending = new LinkedHashMap<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_REQUESTS)) {
-            orderTypes.forEach((typeId, orderType) -> pending.put(typeId,
-                    executor.submit(() -> fetch(typeId, orderType))));
-        }
-        Map<Integer, List<MarketOrderDto>> byType = new HashMap<>();
-        pending.forEach((typeId, future) -> {
-            if (future.state() == Future.State.FAILED && future.exceptionNow() instanceof RuntimeException e) {
-                throw e;
-            }
-            byType.put(typeId, future.resultNow());
-        });
+        Map<Integer, List<MarketOrderDto>> byType = Parallel.byItem(orderTypes.keySet(), PARALLEL_REQUESTS,
+                typeId -> fetch(typeId, orderTypes.get(typeId)));
         return new JitaOrders(byType, jumpsToJita(byType.getOrDefault(offer.outputTypeId(), List.of())),
                 Instant.now());
     }
 
     private Map<Long, Integer> jumpsToJita(List<MarketOrderDto> output) {
-        return jumpCounter.toSystem(HubMarket.systemsToMeasure(output, TradeHub.JITA), TradeHub.JITA.systemId(),
-                "its buy orders are left out");
+        return jumpCounter.toSystem(HubMarket.systemsToMeasure(output, TradeHub.JITA), TradeHub.JITA.systemId());
     }
 
     private List<MarketOrderDto> fetch(int typeId, String orderType) {
         try {
             return marketsApi.listRegionOrders(TradeHub.JITA.regionId(), typeId, orderType);
         } catch (EsiException e) {
-            if (e.statusCode() == 400 || e.statusCode() == 404 || e.statusCode() == 422) {
+            if (e.isNothingThere()) {
                 return List.of();
             }
             throw e;

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 if defined JAVA_HOME if not exist "%JAVA_HOME%\bin\jpackage.exe" set "JAVA_HOME="
-if not defined JAVA_HOME set "JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-25.0.4.101-hotspot"
+if not defined JAVA_HOME for /f "delims=" %%d in ('dir /b /ad /od "%ProgramFiles%\Eclipse Adoptium\jdk-25*" 2^>nul') do set "JAVA_HOME=%ProgramFiles%\Eclipse Adoptium\%%d"
 set "PATH=%JAVA_HOME%\bin;%PATH%"
 cd /d "%~dp0"
 

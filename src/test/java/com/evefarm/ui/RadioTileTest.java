@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Mouse;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.ButtonGroup;

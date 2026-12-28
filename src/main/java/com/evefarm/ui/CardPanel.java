@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.base.UiColors;
 import com.formdev.flatlaf.ui.FlatLineBorder;
 
 import javax.swing.JPanel;
@@ -8,7 +10,7 @@ import java.awt.Color;
 import java.awt.Insets;
 import java.awt.LayoutManager;
 
-final class CardPanel extends JPanel {
+class CardPanel extends JPanel {
 
     CardPanel(LayoutManager layout) {
         super(layout);

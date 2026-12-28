@@ -5,10 +5,6 @@ import java.util.List;
 
 public final class CsvParsing {
 
-    public static List<List<String>> parseRecords(String text) {
-        return parseRecords(text, ',');
-    }
-
     public static List<List<String>> parseRecords(String text, char separator) {
         List<List<String>> records = new ArrayList<>();
         List<String> fields = new ArrayList<>();

@@ -25,7 +25,8 @@ class GlowTest {
 
     @Test
     void aPartThatIsNotOnTheScreenChangesAtOnce() {
-        Glow glow = new Glow(new JPanel());
+        JPanel on = new JPanel();
+        Glow glow = new Glow(on, on::repaint);
         assertEquals(0, glow.level());
         glow.light(true);
         assertEquals(1, glow.level());

@@ -1,11 +1,18 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
-import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.LoyaltyPointCheck;
 import com.evefarm.model.LpGain;
+import com.evefarm.model.LpTargets;
+import com.evefarm.service.LoyaltyPointService;
 import com.evefarm.service.LpProduction;
 import com.evefarm.service.LpProduction.Day;
+import com.evefarm.service.LpTargetSettings;
+import com.evefarm.service.TableServices;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.ComboFilter;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.column.TableStyler;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
@@ -46,10 +53,12 @@ public final class LpProductionPanel extends TabPanel {
     private static final int TIP_LINES = 6;
 
     private record Loaded(List<LpGain> gains, Map<Long, Instant> firstRecorded, Map<Long, LoyaltyPointCheck> checks,
-                          double targetIskPerLp) {
+                          LpTargets targets) {
     }
 
-    private final AppContext appContext;
+    private final TableServices tableServices;
+    private final LoyaltyPointService loyaltyPointService;
+    private final LpTargetSettings lpTargetSettings;
     private final ZoneId zone = ZoneId.systemDefault();
     private final JComboBox<String> characterCombo = new JComboBox<>();
     private final JComboBox<String> corporationCombo = new JComboBox<>();
@@ -61,17 +70,20 @@ public final class LpProductionPanel extends TabPanel {
     private final JTable gainsTable = new JTable(gainsModel);
     private final EmptyHint dayHint = EmptyHint.in(gainsTable);
     private final AtomicInteger generation = new AtomicInteger();
-    private Loaded loaded = new Loaded(List.of(), Map.of(), Map.of(), 0);
+    private Loaded loaded = new Loaded(List.of(), Map.of(), Map.of(), new LpTargets(0, Map.of()));
     private Map<LocalDate, Day> days = Map.of();
     private LocalDate trackedFrom;
     private LocalDate selected;
     private boolean updatingFilters;
 
-    public LpProductionPanel(AppContext appContext) {
+    public LpProductionPanel(TableServices tableServices, LoyaltyPointService loyaltyPointService,
+                             LpTargetSettings lpTargetSettings) {
         super(new BorderLayout());
-        this.appContext = appContext;
+        this.tableServices = tableServices;
+        this.loyaltyPointService = loyaltyPointService;
+        this.lpTargetSettings = lpTargetSettings;
         buildUi();
-        appContext.loyaltyPointService.addChangeListener(() -> SwingUtilities.invokeLater(() -> {
+        loyaltyPointService.addChangeListener(() -> SwingUtilities.invokeLater(() -> {
             if (isShowing()) {
                 onShown();
             }
@@ -79,15 +91,14 @@ public final class LpProductionPanel extends TabPanel {
     }
 
     @Override
-    void onOpenedAtStart() {
+    void onFirstShown() {
         onShown();
     }
 
     public void onShown() {
-        BackgroundLoader.load(generation, () -> new Loaded(appContext.loyaltyPointService.gains(),
-                        appContext.loyaltyPointService.firstRecorded(), appContext.loyaltyPointService.checks(),
-                        appContext.settingsDao.getDouble(SettingsDao.LP_STORE_TARGET_ISK_PER_LP,
-                                SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP)),
+        BackgroundLoader.load(generation, () -> new Loaded(loyaltyPointService.gains(),
+                        loyaltyPointService.firstRecorded(), loyaltyPointService.checks(),
+                        lpTargetSettings.targets()),
                 this::apply, "the LP earned per day",
                 failure -> summaryLabel.setText("Couldn't load the LP history - see the log."));
     }
@@ -125,8 +136,8 @@ public final class LpProductionPanel extends TabPanel {
                 + "and counts it at the time EVE's data is from");
         overview.add(summaryLines, BorderLayout.CENTER);
 
-        SortableTables.withColumnChooser(gainsTable, gainsModel, "lpGains", appContext.tableColumnStateDao);
-        EveEntityCells.install(gainsTable, appContext.itemIconService);
+        SortableTables.withColumnChooser(gainsTable, gainsModel, "lpGains", tableServices.columns());
+        EveEntityCells.install(gainsTable, tableServices.icons());
         JPanel dayPanel = new JPanel(new BorderLayout(0, 4));
         dayPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
         dayPanel.add(dayLabel, BorderLayout.NORTH);
@@ -182,7 +193,7 @@ public final class LpProductionPanel extends TabPanel {
                 checks.stream().map(LoyaltyPointCheck::nextRead).filter(Objects::nonNull)
                         .min(Comparator.naturalOrder()).orElse(null), Instant.now(), zone));
         heatmap.setData(days, trackedFrom, today);
-        summaryLabel.setText(summary(days, today, loaded.targetIskPerLp()));
+        summaryLabel.setText(summary(days, today, loaded.targets()));
         if (selected == null || selected.isAfter(today) || selected.isBefore(heatmap.firstShownDay())) {
             selected = days.keySet().stream().max(Comparator.naturalOrder()).orElse(null);
         }
@@ -214,7 +225,7 @@ public final class LpProductionPanel extends TabPanel {
                 .orElse(null);
     }
 
-    static String summary(Map<LocalDate, Day> days, LocalDate today, double targetIskPerLp) {
+    static String summary(Map<LocalDate, Day> days, LocalDate today, LpTargets targets) {
         if (days.isEmpty()) {
             return "No LP earned that Isolated Tech has seen yet. It reads your LP from EVE once an hour, as soon "
                     + "as EVE renews it.";
@@ -223,9 +234,9 @@ public final class LpProductionPanel extends TabPanel {
         long month = LpProduction.total(days, today.minusDays(29), today);
         StringBuilder text = new StringBuilder(String.format(Locale.US, "Last 7 days: %,d LP  ·  Last 30 days: %,d LP",
                 week, month));
-        if (targetIskPerLp > 0 && month > 0) {
-            text.append(", about ").append(isk(month * targetIskPerLp)).append(" at ")
-                    .append(String.format(Locale.US, "%,.0f", targetIskPerLp)).append(" ISK/LP");
+        LpTargets.Worth worth = targets.worth(LpProduction.byCorporation(days, today.minusDays(29), today));
+        if (worth.isk() > 0) {
+            text.append(", about ").append(isk(worth.isk())).append(" at ").append(LpTargetText.of(worth));
         }
         LpProduction.best(days, today.minusDays(364), today).ifPresent(best -> text.append(String.format(Locale.US,
                 "  ·  Best day: %s, %,d LP", SHORT_DAY.format(best.date()), best.points())));
@@ -278,9 +289,9 @@ public final class LpProductionPanel extends TabPanel {
         if (sources.size() > TIP_LINES) {
             text.append("\nand ").append(sources.size() - TIP_LINES).append(" more");
         }
-        if (loaded.targetIskPerLp() > 0) {
-            text.append("\nAbout ").append(isk(lp.points() * loaded.targetIskPerLp())).append(" at your target of ")
-                    .append(String.format(Locale.US, "%,.0f", loaded.targetIskPerLp())).append(" ISK/LP");
+        LpTargets.Worth worth = loaded.targets().worth(LpProduction.byCorporation(lp.gains()));
+        if (worth.isk() > 0) {
+            text.append("\nAbout ").append(isk(worth.isk())).append(" at ").append(LpTargetText.of(worth));
         }
         if (lp.includesEarlierDays()) {
             text.append("\nIncludes LP earned since ").append(SINCE.format(lp.earnedSince().atZone(zone)))

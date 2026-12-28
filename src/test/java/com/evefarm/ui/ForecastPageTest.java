@@ -18,6 +18,7 @@ import com.evefarm.service.ForecastSettings;
 import com.evefarm.service.ForecastSettings.Horizon;
 import com.evefarm.service.ForecastSettings.View;
 import com.evefarm.service.IncomeSources;
+import com.evefarm.service.LpTargetSettings;
 import com.evefarm.service.TrackerCombinationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,10 +72,11 @@ class ForecastPageTest {
         WalletJournalDao journalDao = new WalletJournalDao(database);
         TrackerCombinationService combinations = new TrackerCombinationService(new SnapshotDao(database), journalDao,
                 new IncomeSources(journalDao, new WalletTransactionDao(database), null, null, null, null, null, null,
-                        new LpPurchaseDao(database), null, settingsDao, clock), settingsDao, corporations, clock);
+                        new LpPurchaseDao(database), null, settingsDao, new LpTargetSettings(settingsDao), clock),
+                settingsDao, corporations, clock);
         SwingUtilities.invokeAndWait(() -> {
             page = new ForecastPage(characterService, corporations, combinations, settings);
-            page.onOpenedAtStart();
+            page.onFirstShown();
         });
     }
 

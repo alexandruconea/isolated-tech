@@ -125,15 +125,14 @@ class AbyssalRunDaoTest {
 
     @Test
     void itemsCanBeIgnoredAsLootAndListedByName() {
-        runs.ignoreItem(47928, "Imperial Navy Xray S");
-        runs.ignoreItem(215, "Antimatter Charge S");
-        runs.ignoreItem(47928, "Imperial Navy Xray S");
+        runs.ignoreItems(Map.of(47928, "Imperial Navy Xray S", 215, "Antimatter Charge S"));
+        runs.ignoreItems(Map.of(47928, "Imperial Navy Xray S"));
 
         assertEquals(Map.of(215, "Antimatter Charge S", 47928, "Imperial Navy Xray S"), runs.listIgnoredItems());
         assertEquals(List.of("Antimatter Charge S", "Imperial Navy Xray S"),
                 List.copyOf(runs.listIgnoredItems().values()));
 
-        runs.unignoreItem(215);
+        runs.unignoreItems(List.of(215));
         assertEquals(Map.of(47928, "Imperial Navy Xray S"), runs.listIgnoredItems());
     }
 

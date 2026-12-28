@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.ItemIconService;
+import com.evefarm.ui.base.MainCharacterMarks;
+import com.evefarm.ui.base.TileList;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JCheckBox;

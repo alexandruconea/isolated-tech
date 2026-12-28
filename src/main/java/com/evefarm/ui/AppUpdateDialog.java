@@ -1,8 +1,10 @@
 package com.evefarm.ui;
 
-import com.evefarm.AppContext;
+import com.evefarm.ui.base.Dialogs;
+import com.evefarm.ui.base.Icons;
 import com.evefarm.update.ReleaseInfo;
 import com.evefarm.update.UpdateInstaller;
+import com.evefarm.update.UpdateService;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.Browser;
 import com.evefarm.util.Text;
@@ -43,7 +45,8 @@ final class AppUpdateDialog extends JDialog {
     private record Step(String text, long done, long total) {
     }
 
-    private final AppContext appContext;
+    private final UpdateInstaller updateInstaller;
+    private final UpdateService updateService;
     private final ReleaseInfo release;
     private final Runnable exitApp;
     private final Optional<Path> installDir = UpdateInstaller.installDirectory();
@@ -55,9 +58,11 @@ final class AppUpdateDialog extends JDialog {
     private final JProgressBar progressBar = new JProgressBar();
     private final JLabel statusLabel = new JLabel(" ");
 
-    AppUpdateDialog(Frame owner, AppContext appContext, ReleaseInfo release, Runnable exitApp) {
+    AppUpdateDialog(Frame owner, UpdateInstaller updateInstaller, UpdateService updateService, ReleaseInfo release,
+                    Runnable exitApp) {
         super(owner, "Update " + AppInfo.NAME, ModalityType.APPLICATION_MODAL);
-        this.appContext = appContext;
+        this.updateInstaller = updateInstaller;
+        this.updateService = updateService;
         this.release = release;
         this.exitApp = exitApp;
         buildUi();
@@ -70,7 +75,7 @@ final class AppUpdateDialog extends JDialog {
     }
 
     private boolean canInstallHere() {
-        return hasSignedDownload() && appContext.updateInstaller.canInstall(installDir.get());
+        return hasSignedDownload() && updateInstaller.canInstall(installDir.get());
     }
 
     private Optional<String> installNote() {
@@ -82,7 +87,7 @@ final class AppUpdateDialog extends JDialog {
             return Optional.of(AppInfo.NAME + " can't change " + dir + ", so it can't update itself. "
                     + "Download the new version and replace that folder with it.");
         }
-        if (appContext.updateInstaller.needsAdministrator(dir)) {
+        if (updateInstaller.needsAdministrator(dir)) {
             return Optional.of("Windows will ask you to allow the update, because only an administrator can change "
                     + dir + ".");
         }
@@ -128,7 +133,7 @@ final class AppUpdateDialog extends JDialog {
         updateButton.setToolTipText("Your data isn't touched by updating, and it's backed up first anyway");
         pageButton.addActionListener(e -> openReleasePage());
         skipButton.addActionListener(e -> {
-            appContext.updateService.skip(release);
+            updateService.skip(release);
             dispose();
         });
         laterButton.addActionListener(e -> closeOrCancel());
@@ -187,8 +192,7 @@ final class AppUpdateDialog extends JDialog {
         new SwingWorker<Boolean, Step>() {
             @Override
             protected Boolean doInBackground() throws Exception {
-                UpdateInstaller installer = appContext.updateInstaller;
-                UpdateInstaller.PreparedUpdate prepared = installer.prepare(release, installDir.get(),
+                UpdateInstaller.PreparedUpdate prepared = updateInstaller.prepare(release, installDir.get(),
                         (text, done, total) -> {
                             if (phase.get() == Phase.CANCELLED) {
                                 throw new CancellationException();
@@ -196,13 +200,13 @@ final class AppUpdateDialog extends JDialog {
                             publish(new Step(text, done, total));
                         });
                 if (!phase.compareAndSet(Phase.UPDATING, Phase.RESTARTING)) {
-                    installer.discard(prepared);
+                    updateInstaller.discard(prepared);
                     throw new CancellationException();
                 }
                 publish(new Step(prepared.needsAdministrator()
                         ? "Waiting for you to allow the update in Windows"
                         : "Restarting into " + release.version(), 0, 0));
-                return installer.launchSwap(prepared);
+                return updateInstaller.launchSwap(prepared);
             }
 
             @Override

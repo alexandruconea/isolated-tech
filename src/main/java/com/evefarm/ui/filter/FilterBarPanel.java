@@ -1,18 +1,18 @@
 package com.evefarm.ui.filter;
 
-import com.evefarm.db.dao.SavedFilterDao;
-import com.evefarm.ui.ComboSizing;
-import com.evefarm.ui.FoldButton;
-import com.evefarm.ui.Icons;
-import com.evefarm.ui.InlineCompletion;
-import com.evefarm.ui.Inputs;
-import com.evefarm.ui.Tile;
-import com.evefarm.ui.UiColors;
-import com.evefarm.ui.WrapFlowLayout;
+import com.evefarm.service.SavedFilterService;
+import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.base.BackgroundSaver;
+import com.evefarm.ui.base.ComboSizing;
+import com.evefarm.ui.base.FoldButton;
+import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.util.Json;
 import com.evefarm.util.Text;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -34,16 +34,17 @@ import javax.swing.table.TableModel;
 import java.awt.BorderLayout;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public final class FilterBarPanel extends JPanel {
 
     private static final String FILTERS = "Filters";
+    private static final String LOAD = "Load Filter";
     private static final int GAP = 4;
 
     private final String panelKey;
     private final List<String> columnNames;
-    private final SavedFilterDao savedFilterDao;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final SavedFilterService savedFilterService;
     private final List<FilterRow> rows = new ArrayList<>();
     private final JPanel rowsPanel = Tile.open(null);
     private final JTextField searchField = new JTextField(18);
@@ -59,12 +60,12 @@ public final class FilterBarPanel extends JPanel {
     }
 
     public FilterBarPanel(String panelKey, List<String> columnNames, JTable table,
-                          RowSorter<? extends TableModel> allRows, SavedFilterDao savedFilterDao) {
+                          RowSorter<? extends TableModel> allRows, SavedFilterService savedFilterService) {
         super(new BorderLayout(0, GAP));
         this.panelKey = panelKey;
         this.columnNames = columnNames;
         this.allRows = allRows;
-        this.savedFilterDao = savedFilterDao;
+        this.savedFilterService = savedFilterService;
 
         iconInSearchField = Inputs.search(searchField, "Search");
         ComboSizing.input(searchField);
@@ -260,48 +261,46 @@ public final class FilterBarPanel extends JPanel {
         if (name == null || name.isBlank()) {
             return;
         }
-        try {
-            savedFilterDao.save(panelKey, name.trim(), toJson());
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "Failed to save filter: " + e.getMessage(),
-                    "Save Filter", JOptionPane.ERROR_MESSAGE);
-        }
+        String filter = toJson();
+        BackgroundSaver.save(this, "Save Filter", "save the filter",
+                () -> savedFilterService.save(panelKey, name.trim(), filter), () -> {
+                });
     }
 
-    String toJson() throws JsonProcessingException {
-        return objectMapper.writeValueAsString(new Saved(searchField.getText().strip(),
+    String toJson() {
+        return Json.write(new Saved(searchField.getText().strip(),
                 rows.stream().map(FilterRow::toCondition).toList()));
     }
 
     private void loadSavedFilter() {
-        List<String> names = savedFilterDao.listNames(panelKey);
-        if (names.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No saved filters yet.", "Load Filter",
-                    JOptionPane.INFORMATION_MESSAGE);
+        BackgroundLoader.loadToOpen(this, LOAD, () -> savedFilterService.byName(panelKey), this::choose,
+                "the saved filters");
+    }
+
+    private void choose(Map<String, String> filters) {
+        if (filters.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No saved filters yet.", LOAD, JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        JComboBox<String> combo = new JComboBox<>(names.toArray(new String[0]));
+        JComboBox<String> combo = new JComboBox<>(filters.keySet().toArray(new String[0]));
         ComboSizing.options(combo);
-        int result = JOptionPane.showConfirmDialog(this, combo, "Load Filter",
+        int result = JOptionPane.showConfirmDialog(this, combo, LOAD,
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (result != JOptionPane.OK_OPTION) {
             return;
         }
-        String selected = (String) combo.getSelectedItem();
-        savedFilterDao.find(panelKey, selected).ifPresent(json -> {
-            try {
-                load(json);
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(this, "Failed to load filter: " + e.getMessage(),
-                        "Load Filter", JOptionPane.ERROR_MESSAGE);
-            }
-        });
+        try {
+            load(filters.get((String) combo.getSelectedItem()));
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Failed to load filter: " + e.getMessage(), LOAD,
+                    JOptionPane.ERROR_MESSAGE);
+        }
     }
 
-    void load(String json) throws JsonProcessingException {
-        JsonNode tree = objectMapper.readTree(json);
-        Saved saved = tree.isArray() ? new Saved("", List.of(objectMapper.treeToValue(tree, FilterCondition[].class)))
-                : objectMapper.treeToValue(tree, Saved.class);
+    void load(String json) {
+        Saved saved = Json.tree(json, "the filter").isArray()
+                ? new Saved("", List.of(Json.read(json, FilterCondition[].class, "the filter")))
+                : Json.read(json, Saved.class, "the filter");
         loading = true;
         try {
             searchField.setText(saved.search());
