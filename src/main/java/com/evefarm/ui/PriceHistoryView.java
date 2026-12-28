@@ -19,6 +19,8 @@ import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.FlatClientProperties;
 
+import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
@@ -27,7 +29,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JToggleButton;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -93,18 +94,18 @@ final class PriceHistoryView extends JPanel {
     }
 
     private void buildUi() {
-        JPanel periods = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        JPanel controls = new JPanel(new WrapFlowLayout(2, 2));
+        controls.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
         for (PricePeriod choice : PricePeriod.values()) {
             JToggleButton button = new JToggleButton(choice.toString());
             button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
             button.addActionListener(e -> choose(choice));
             periodButtons.put(choice, button);
             periodGroup.add(button);
-            periods.add(button);
+            controls.add(button);
         }
         periodButtons.get(period).setSelected(true);
-        JPanel controls = new JPanel(new WrapFlowLayout(8, 2));
-        controls.add(periods);
+        controls.add(Box.createHorizontalStrut(6));
         controls.add(outliersBox);
         JPanel top = new JPanel(new BorderLayout(0, 4));
         top.add(figures, BorderLayout.CENTER);
