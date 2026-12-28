@@ -63,7 +63,7 @@ public abstract class CardTable extends JTable {
 
     public void showAsCards() {
         setRowHeight(ROW_HEIGHT);
-        setShowVerticalLines(false);
+        setShowGrid(false);
         setIntercellSpacing(new Dimension());
     }
 

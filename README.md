@@ -108,6 +108,8 @@ The icons are from Font Awesome Free by Fonticons, Inc., under the Creative Comm
 
 The New Eden theme uses icons of the EVE Online client, which belong to CCP hf., and a changed copy of the font Saira Semi Condensed by the Saira Project Authors, under the SIL Open Font License 1.1. See the [notice about the icons](src/main/resources/icons/eve/NOTICE.txt) and the [license of the font](src/main/resources/fonts/OFL.txt).
 
+The Denk theme uses the font IBM Plex Sans by IBM Corp., under the SIL Open Font License 1.1. See the [license of the font](src/main/resources/fonts/IBMPlexSans-OFL.txt).
+
 ## Trademarks
 
 © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf.

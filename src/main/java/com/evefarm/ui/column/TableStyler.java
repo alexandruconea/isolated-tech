@@ -44,9 +44,10 @@ public final class TableStyler {
         table.setRowHeight(ItemIconService.RENDER_SIZE + 6);
         table.setCellSelectionEnabled(true);
         table.setFillsViewportHeight(true);
-        table.setShowHorizontalLines(false);
-        table.setShowVerticalLines(true);
-        table.setIntercellSpacing(new Dimension(1, 0));
+        boolean betweenRows = UIManager.getBoolean("Table.showHorizontalLines");
+        table.setShowHorizontalLines(betweenRows);
+        table.setShowVerticalLines(!betweenRows);
+        table.setIntercellSpacing(betweenRows ? new Dimension(0, 1) : new Dimension(1, 0));
         table.setGridColor(gridColor());
         JTableHeader header = table.getTableHeader();
         if (header.getDefaultRenderer() instanceof JLabel headerLabel) {
@@ -260,7 +261,8 @@ public final class TableStyler {
     }
 
     public static Color rowBackground(JTable table, int row) {
-        Color resting = row % 2 == 0 ? table.getBackground() : stripeColor(table);
+        Color chosen = table.isRowSelected(row) ? UIManager.getColor("Table.chosenRowBackground") : null;
+        Color resting = chosen != null ? chosen : row % 2 == 0 ? table.getBackground() : stripeColor(table);
         return row == PointedRow.of(table) ? UiColors.blend(table.getForeground(), resting, POINTED_SHARE) : resting;
     }
 

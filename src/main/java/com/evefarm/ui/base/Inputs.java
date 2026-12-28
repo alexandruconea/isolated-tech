@@ -24,6 +24,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.NumberFormatter;
 import java.awt.Component;
+import java.awt.FontMetrics;
 import java.awt.Point;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -43,6 +44,7 @@ public final class Inputs {
     private static final String WATCHED = "evefarm.inputWatched";
     private static final String BALLOON = "evefarm.inputBalloon";
     private static final int SEARCH_ICON_SIZE = 14;
+    private static final int SEARCH_ICON_GAP = 6;
     private static final int BALLOON_MILLIS = 6000;
 
     private record Balloon(Popup popup, Timer timer) {
@@ -57,7 +59,16 @@ public final class Inputs {
         field.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
         field.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON,
                 FontAwesome.icon("magnifying-glass", UiColors::muted, SEARCH_ICON_SIZE));
+        if (embedsIcons() && field.getColumns() > 0) {
+            field.setColumns(Math.max(field.getColumns(), columnsFor(field, placeholder)));
+        }
         return embedsIcons();
+    }
+
+    private static int columnsFor(JTextField field, String placeholder) {
+        FontMetrics letters = field.getFontMetrics(field.getFont());
+        return Math.ceilDiv(letters.stringWidth(placeholder) + SEARCH_ICON_SIZE + SEARCH_ICON_GAP,
+                letters.charWidth('m'));
     }
 
     public static void hint(JTextField field, String placeholder) {

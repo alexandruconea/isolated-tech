@@ -31,6 +31,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import static com.evefarm.ui.NewEdenLook.brightness;
+import static com.evefarm.ui.NewEdenLook.hardToRead;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -38,22 +40,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(NewEdenLook.class)
 class NewEdenLafTest {
-
-    private static double brightness(Color color) {
-        double sum = 0;
-        double[] weights = {0.2126, 0.7152, 0.0722};
-        float[] parts = color.getRGBColorComponents(null);
-        for (int i = 0; i < parts.length; i++) {
-            sum += weights[i] * (parts[i] <= 0.04045 ? parts[i] / 12.92 : Math.pow((parts[i] + 0.055) / 1.055, 2.4));
-        }
-        return sum;
-    }
-
-    private static double contrast(String text, String ground) {
-        double one = brightness(UIManager.getColor(text));
-        double other = brightness(UIManager.getColor(ground));
-        return (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
-    }
 
     @Test
     void theThemeHasALetterOfItsOwnWithDigitsOfOneWidth() {
@@ -165,9 +151,6 @@ class NewEdenLafTest {
                 Map.entry("Actions.Red", "Panel.background"),
                 Map.entry("Actions.Green", "Panel.background"),
                 Map.entry("Actions.Yellow", "Panel.background"));
-        List<String> hardToRead = texts.entrySet().stream()
-                .filter(text -> contrast(text.getKey(), text.getValue()) < 4.5)
-                .map(text -> text.getKey() + " on " + text.getValue()).sorted().collect(Collectors.toList());
-        assertEquals(List.of(), hardToRead);
+        assertEquals(List.of(), hardToRead(texts));
     }
 }

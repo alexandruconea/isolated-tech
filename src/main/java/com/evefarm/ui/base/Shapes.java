@@ -9,19 +9,26 @@ import java.awt.geom.RoundRectangle2D;
 public final class Shapes {
 
     static final String CUT_CORNERS = "Component.cutCorners";
+    static final String LARGEST_ARC = "Component.largestArc";
 
     public static boolean cutCorners() {
         return UIManager.getBoolean(CUT_CORNERS);
     }
 
-    public static Shape box(double x, double y, double width, double height, double arc) {
-        return cutCorners() ? cutBox(x, y, width, height, arc)
-                : new RoundRectangle2D.Double(x, y, width, height, arc, arc);
+    public static int arc(int wanted) {
+        return UIManager.get(LARGEST_ARC) instanceof Integer largest ? Math.min(wanted, largest) : wanted;
     }
 
-    public static Shape cell(double x, double y, double width, double height, double arc) {
-        return cutCorners() ? new Rectangle2D.Double(x, y, width, height)
-                : new RoundRectangle2D.Double(x, y, width, height, arc, arc);
+    public static Shape box(double x, double y, double width, double height, int arc) {
+        return cutCorners() ? cutBox(x, y, width, height, arc) : round(x, y, width, height, arc);
+    }
+
+    public static Shape cell(double x, double y, double width, double height, int arc) {
+        return cutCorners() ? new Rectangle2D.Double(x, y, width, height) : round(x, y, width, height, arc);
+    }
+
+    private static Shape round(double x, double y, double width, double height, int arc) {
+        return new RoundRectangle2D.Double(x, y, width, height, arc(arc), arc(arc));
     }
 
     public static Path2D cutBox(double x, double y, double width, double height, double corner) {

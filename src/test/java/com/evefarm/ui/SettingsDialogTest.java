@@ -54,7 +54,7 @@ class SettingsDialogTest {
 
     @Test
     void windowsAlsoOffersTheClassicLookAndTheLightThemeComesFirst() {
-        assertEquals(List.of("Light", "Dark", "EVE", "New Eden", "Adwaita", "Windows Classic"),
+        assertEquals(List.of("Light", "Dark", "EVE", "New Eden", "Adwaita", "Denk", "Windows Classic"),
                 List.of(SettingsDialog.themeNames(true)));
         assertEquals(SettingsDialog.themeNames(true).length, SettingsDialog.themeKeys(true).size());
         assertEquals(SettingsDao.DEFAULT_LAF_THEME, SettingsDialog.themeKeys(true).getFirst());

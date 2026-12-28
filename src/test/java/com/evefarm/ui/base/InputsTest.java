@@ -1,12 +1,15 @@
 package com.evefarm.ui.base;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.FlatDarkLaf;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JFormattedTextField;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
+import javax.swing.LookAndFeel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.UIManager;
 import java.text.ParseException;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InputsTest {
+
+    private static final String HINT = "Find a system, constellation or region";
 
     @Test
     void amountsHaveNoArrowsAndUseThousandsSeparators() {
@@ -47,6 +52,27 @@ class InputsTest {
             assertEquals(2_500.0, typed(spinner, "2,500"), tag);
             assertNull(typed(spinner, "2.5"), tag);
         });
+    }
+
+    @Test
+    void aSearchFieldIsWideEnoughForItsHint() throws Exception {
+        LookAndFeel before = UIManager.getLookAndFeel();
+        UIManager.setLookAndFeel(new FlatDarkLaf());
+        try {
+            JTextField narrow = new JTextField(4);
+            JTextField wide = new JTextField(60);
+            JTextField stretched = new JTextField();
+            for (JTextField field : List.of(narrow, wide, stretched)) {
+                assertTrue(Inputs.search(field, HINT));
+            }
+
+            int hint = narrow.getFontMetrics(narrow.getFont()).stringWidth(HINT);
+            assertTrue(narrow.getColumns() > 4 && narrow.getPreferredSize().width > hint);
+            assertEquals(60, wide.getColumns());
+            assertEquals(0, stretched.getColumns(), "its page gives it its width");
+        } finally {
+            UIManager.setLookAndFeel(before);
+        }
     }
 
     private static JFormattedTextField field(JSpinner spinner) {
