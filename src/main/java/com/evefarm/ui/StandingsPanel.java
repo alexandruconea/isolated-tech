@@ -39,6 +39,7 @@ public final class StandingsPanel extends TabPanel {
     private static final String AGENTS_KEY = "standingsAgents";
     private static final double DEFAULT_DIVIDER = 0.45;
     private static final int INDENT = 16;
+    private static final int TITLE_INDENT = 8;
     private static final String NO_AGENTS = "No standings with agents yet.";
 
     private final TableServices tableServices;
@@ -251,11 +252,12 @@ public final class StandingsPanel extends TabPanel {
         showAllAgentsButton.putClientProperty("JButton.buttonType", "toolBarButton");
         int titleHeight = Math.max(agentTitle.getPreferredSize().height,
                 showAllAgentsButton.getPreferredSize().height);
-        JPanel factionHeader = titleRow(titleHeight, factionTitle);
-        JPanel agentHeader = titleRow(titleHeight, agentTitle, showAllAgentsButton);
+        SameHeightPanel factionHeader = header(titleRow(titleHeight, factionTitle), factionFilters);
+        SameHeightPanel agentHeader = header(titleRow(titleHeight, agentTitle, showAllAgentsButton), agentFilters);
+        SameHeightPanel.join(factionHeader, agentHeader);
 
-        split.setLeftComponent(side(factionHeader, factionFilters, factionTable, factionCount));
-        split.setRightComponent(side(agentHeader, agentFilters, agentTable, agentCount));
+        split.setLeftComponent(side(factionHeader, factionTable, factionCount));
+        split.setRightComponent(side(agentHeader, agentTable, agentCount));
         split.setResizeWeight(DEFAULT_DIVIDER);
         split.setBorder(BorderFactory.createEmptyBorder());
 
@@ -264,6 +266,7 @@ public final class StandingsPanel extends TabPanel {
 
     private static JPanel titleRow(int height, JComponent... parts) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        row.setBorder(BorderFactory.createEmptyBorder(0, TITLE_INDENT, 0, 0));
         row.add(Box.createVerticalStrut(height));
         for (JComponent part : parts) {
             row.add(part);
@@ -271,10 +274,14 @@ public final class StandingsPanel extends TabPanel {
         return row;
     }
 
-    private static JPanel side(JComponent title, JPanel filters, JTable table, JLabel count) {
+    private static SameHeightPanel header(JComponent title, JPanel filters) {
         JPanel header = new JPanel(new BorderLayout(0, 6));
         header.add(title, BorderLayout.NORTH);
         header.add(filters, BorderLayout.CENTER);
+        return new SameHeightPanel(header);
+    }
+
+    private static JPanel side(JPanel header, JTable table, JLabel count) {
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         panel.add(header, BorderLayout.NORTH);

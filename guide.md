@@ -839,7 +839,7 @@ Most pages show a table, and all of them work the same way.
 
 **Amounts**
 
-- Amounts in ISK stand on the right, so their digits line up, and the header says **(ISK)** instead of every cell. Other numbers stand on the right too.
+- Amounts in ISK stand on the right, so their digits line up, and the header says **(ISK)** instead of every cell. Other numbers stand on the right too, and so does the title above them.
 - Amounts that can be a gain or a loss are green when you got ISK and red when you paid it: the amounts in **Journal**, the totals in **Transactions** (what you bought is negative) and the profits in **Abyss**, **Industry**, **LP Store** and **Market Orders**.
 
 **Columns**

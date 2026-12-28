@@ -37,8 +37,8 @@ public final class TableStyler {
     private static final int PACK_MAX_WIDTH_PX = 320;
     private static final int PACK_SAMPLE_ROWS = 300;
     private static final String ICON_COLUMNS_FIXED = "TableStyler.iconColumnsFixed";
-    private static final Pattern NUMBER_TEXT = Pattern.compile("(?!\\d+(?:[dhms]| jumps?)$)"
-            + "[-+]?[\\d,]*\\.?\\d+(?: ?[%a-zA-Z/][a-zA-Z0-9/]{0,5})?");
+    private static final Pattern NUMBER_TEXT =
+            Pattern.compile("[-+]?[\\d,]*\\.?\\d+(?:%| (?:ISK(?:/LP)?|LP|m3|days?|runs?))?");
 
     public static void style(JTable table) {
         table.setRowHeight(ItemIconService.RENDER_SIZE + 6);
@@ -50,11 +50,8 @@ public final class TableStyler {
         table.setIntercellSpacing(betweenRows ? new Dimension(0, 1) : new Dimension(1, 0));
         table.setGridColor(gridColor());
         JTableHeader header = table.getTableHeader();
-        if (header.getDefaultRenderer() instanceof JLabel headerLabel) {
-            headerLabel.setHorizontalAlignment(SwingConstants.LEADING);
-        }
         if (!(header.getDefaultRenderer() instanceof DescribedHeaderRenderer)) {
-            header.setDefaultRenderer(new DescribedHeaderRenderer(header.getDefaultRenderer()));
+            header.setDefaultRenderer(new DescribedHeaderRenderer(header.getDefaultRenderer(), new ColumnTitles()));
         }
 
         DefaultTableCellRenderer stripedRenderer = new DefaultTableCellRenderer() {
@@ -187,7 +184,7 @@ public final class TableStyler {
         return description == null || description.isBlank() ? null : description;
     }
 
-    private record DescribedHeaderRenderer(TableCellRenderer base) implements TableCellRenderer {
+    private record DescribedHeaderRenderer(TableCellRenderer base, ColumnTitles titles) implements TableCellRenderer {
 
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
@@ -196,6 +193,9 @@ public final class TableStyler {
             Component component = base.getTableCellRendererComponent(table, shown, isSelected, hasFocus, row, column);
             if (component instanceof JComponent described) {
                 described.setToolTipText(columnDescription(table, column));
+            }
+            if (component instanceof JLabel title) {
+                titles.place(title, table, column);
             }
             return component;
         }
@@ -308,12 +308,12 @@ public final class TableStyler {
     public static void sizeColumnsFromSamples(JTable table, Function<Object, String> sampleForKey) {
         TableColumnModel columns = table.getColumnModel();
         for (int col = 0; col < columns.getColumnCount(); col++) {
-            sizeFromSample(table, columns.getColumn(col), sampleForKey);
+            sizeFromSample(table, col, sampleForKey);
         }
         columns.addColumnModelListener(new TableColumnModelListener() {
             @Override
             public void columnAdded(TableColumnModelEvent e) {
-                sizeFromSample(table, columns.getColumn(e.getToIndex()), sampleForKey);
+                sizeFromSample(table, e.getToIndex(), sampleForKey);
             }
 
             @Override
@@ -334,14 +334,15 @@ public final class TableStyler {
         });
     }
 
-    private static void sizeFromSample(JTable table, TableColumn column, Function<Object, String> sampleForKey) {
+    private static void sizeFromSample(JTable table, int col, Function<Object, String> sampleForKey) {
+        TableColumn column = table.getColumnModel().getColumn(col);
         int saved = ColumnWidthMemory.savedWidth(table, column);
         if (saved > 0) {
             column.setPreferredWidth(saved);
             return;
         }
         Component header = table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(
-                table, column.getHeaderValue(), false, false, -1, 0);
+                table, column.getHeaderValue(), false, false, -1, col);
         Component sample = table.getDefaultRenderer(Object.class).getTableCellRendererComponent(
                 table, sampleForKey.apply(column.getIdentifier()), false, false, 0, 0);
         int width = Math.max(header.getPreferredSize().width, sample.getPreferredSize().width);

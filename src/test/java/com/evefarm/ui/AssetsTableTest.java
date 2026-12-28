@@ -9,13 +9,17 @@ import com.evefarm.ui.column.CardTable;
 import com.evefarm.ui.column.TableStyler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
+import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -160,6 +164,43 @@ class AssetsTableTest {
             table.doLayout();
 
             assertEquals(JITA.name(), hintAt(0));
+        });
+    }
+
+    @Test
+    void theTitlesStandAboveTheCellsAlsoWhereTheArrowIs() throws Exception {
+        onScreen(() -> {
+            Mouse.click(table, cell(0), 1);
+            for (String last : List.of("totalValue", "item")) {
+                table.moveColumn(column(last), table.getColumnCount() - 1);
+                for (int column = 0; column < table.getColumnCount(); column++) {
+                    JLabel asset = (JLabel) table.prepareRenderer(table.getCellRenderer(1, column), 1, column);
+                    Insets around = asset.getInsets();
+                    JLabel title = title(column);
+
+                    assertEquals(around.right, title.getInsets().right, table.getColumnName(column));
+                    assertEquals(around.left - (column == 0 ? CardTable.INDENT : 0), title.getInsets().left,
+                            table.getColumnName(column));
+                }
+            }
+            assertEquals(SwingConstants.RIGHT, title(column("totalValue")).getHorizontalAlignment());
+        });
+    }
+
+    private JLabel title(int column) {
+        return (JLabel) table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(table,
+                table.getColumnName(column), false, false, -1, column);
+    }
+
+    @Test
+    @ExtendWith(DenkLook.class)
+    void aTitleComesToTheAmountsUnderItAndTakesNoRoomFromThem() throws Exception {
+        onScreen(() -> {
+            int unitPrice = column("unitPrice");
+            JLabel amount = (JLabel) table.prepareRenderer(table.getCellRenderer(1, unitPrice), 1, unitPrice);
+
+            assertEquals(4, amount.getInsets().right);
+            assertEquals(4, title(unitPrice).getInsets().right);
         });
     }
 

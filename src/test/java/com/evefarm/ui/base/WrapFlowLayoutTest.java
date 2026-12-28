@@ -5,8 +5,11 @@ import org.junit.jupiter.api.Test;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Point;
+import java.awt.Rectangle;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -65,6 +68,35 @@ class WrapFlowLayoutTest {
             }
             assertEquals(row.getPreferredSize().height, around.getHeight(), width + " wide");
         }
+    }
+
+    @Test
+    void theSearchFieldGetsNarrowerBeforeTheLastPartGoesToASecondLine() {
+        JPanel search = new JPanel();
+        search.setPreferredSize(new Dimension(200, 30));
+        JPanel row = new JPanel(new WrapFlowLayout(6, 6, search));
+        row.add(search);
+        for (int i = 0; i < 2; i++) {
+            JPanel part = new JPanel();
+            part.setPreferredSize(new Dimension(100, 20));
+            row.add(part);
+        }
+
+        assertEquals(List.of(new Rectangle(6, 6, 200, 30), new Rectangle(212, 11, 100, 20),
+                new Rectangle(318, 11, 100, 20)), placesAt(row, 424), "there is room for all of it");
+        assertEquals(List.of(new Rectangle(6, 6, 150, 30), new Rectangle(162, 11, 100, 20),
+                new Rectangle(268, 11, 100, 20)), placesAt(row, 374));
+        assertEquals(42, row.getPreferredSize().height);
+        assertEquals(new Rectangle(6, 6, 120, 30), placesAt(row, 344).getFirst(), "no narrower than this");
+        assertEquals(List.of(new Rectangle(6, 6, 200, 30), new Rectangle(212, 11, 100, 20),
+                new Rectangle(6, 42, 100, 20)), placesAt(row, 343));
+        assertEquals(68, row.getPreferredSize().height);
+    }
+
+    private static List<Rectangle> placesAt(JPanel row, int width) {
+        row.setSize(width, 100);
+        row.doLayout();
+        return Arrays.stream(row.getComponents()).map(Component::getBounds).toList();
     }
 
     private static JPanel threeParts(AtomicInteger asked) {

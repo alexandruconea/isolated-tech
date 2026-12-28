@@ -2,12 +2,13 @@ package com.evefarm.ui;
 
 import com.evefarm.service.MarketComparison.Cell;
 import com.evefarm.ui.column.Change;
+import com.evefarm.ui.column.Numeric;
 import com.evefarm.util.IskFormatter;
 
 import java.util.Comparator;
 
 record ComparedPrice(Double price, Change difference, boolean reference, String toolTip, boolean trusted)
-        implements Comparable<ComparedPrice> {
+        implements Comparable<ComparedPrice>, Numeric {
 
     private static final Comparator<ComparedPrice> ORDER = Comparator
             .comparing((ComparedPrice shown) -> shown.price != null && shown.trusted)

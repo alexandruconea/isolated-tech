@@ -7,16 +7,17 @@ import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.JComponent;
 import javax.swing.JTable;
+import javax.swing.UIManager;
 import javax.swing.table.TableCellRenderer;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 
 final class ComparedPriceCells extends JComponent implements TableCellRenderer {
 
-    private static final int EDGE = 5;
     private static final int GAP = 10;
     private static final String WIDEST = "+999.9%";
 
@@ -32,6 +33,7 @@ final class ComparedPriceCells extends JComponent implements TableCellRenderer {
                                                    int row, int column) {
         shown = value instanceof ComparedPrice price ? price : null;
         selected = isSelected;
+        setBorder(UIManager.getBorder("Table.cellNoFocusBorder"));
         setFont(table.getFont());
         setForeground(isSelected ? table.getSelectionForeground() : table.getForeground());
         setBackground(isSelected ? table.getSelectionBackground() : TableStyler.rowBackground(table, row));
@@ -41,10 +43,11 @@ final class ComparedPriceCells extends JComponent implements TableCellRenderer {
 
     @Override
     public Dimension getPreferredSize() {
+        Insets around = getInsets();
         FontMetrics metrics = getFontMetrics(getFont());
         int price = shown == null ? 0 : metrics.stringWidth(shown.toString());
-        return new Dimension(2 * EDGE + price + (shown == null || shown.reference() ? 0
-                : GAP + metrics.stringWidth(WIDEST)), metrics.getHeight() + 2);
+        return new Dimension(around.left + price + (shown == null || shown.reference() ? 0
+                : GAP + metrics.stringWidth(WIDEST)) + around.right, metrics.getHeight() + 2);
     }
 
     @Override
@@ -57,7 +60,7 @@ final class ComparedPriceCells extends JComponent implements TableCellRenderer {
             g.setFont(getFont());
             FontMetrics metrics = g.getFontMetrics();
             int baseline = (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent();
-            int right = getWidth() - EDGE;
+            int right = getWidth() - getInsets().right;
             if (!shown.reference()) {
                 Change difference = shown.difference();
                 String percent = difference.toString();
