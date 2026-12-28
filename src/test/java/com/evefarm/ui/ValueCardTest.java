@@ -18,7 +18,10 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 class ValueCardTest {
@@ -90,6 +93,17 @@ class ValueCardTest {
         verify(icons).liveImage(EveImage.item(28844), ItemIconService.RENDER_SIZE);
         assertTrue(labels().stream().filter(label -> STRANGE.equals(label.getText()))
                 .allMatch(label -> Boolean.TRUE.equals(label.getClientProperty("html.disable"))));
+    }
+
+    @Test
+    void aSkinAmongTheBestItemsHasAnIcon() {
+        Item skin = new Item(44219, "Astero Blood Raiders SKIN", 6_000);
+        card.show(new ValueCard.Owner(null, "Alpha", null), new ValueSummary(Map.of(), null, skin, null, null),
+                List.of());
+
+        verify(icons, never()).liveImage(eq(EveImage.item(44219)), anyInt());
+        assertEquals(2, labels().stream().map(JLabel::getIcon).filter(icon -> icon != null
+                && icon.getIconWidth() == ItemIconService.RENDER_SIZE).count(), "the wallet and the SKIN");
     }
 
     @Test

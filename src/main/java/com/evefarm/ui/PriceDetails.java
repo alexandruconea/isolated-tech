@@ -2,7 +2,6 @@ package com.evefarm.ui;
 
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
-import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.MarketPriceService;
 import com.evefarm.service.PriceHistoryService;
 import com.evefarm.service.PriceListService.Item;
@@ -69,7 +68,7 @@ final class PriceDetails extends JPanel {
 
     void show(Item newItem, MarketPlace region, boolean yours, boolean again) {
         item = newItem;
-        title.setIcon(tableServices.icons().liveImage(EveImage.item(newItem.typeId()), ICON));
+        title.setIcon(EveEntity.item(newItem.name(), newItem.typeId()).icon(tableServices.icons(), ICON));
         title.setText(newItem.name());
         showYours(yours);
         view.show(newItem.typeId(), newItem.name(), region, again);

@@ -24,8 +24,7 @@ final class EveEntityCells {
             public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
-                setIcon(value instanceof EveEntity entity
-                        ? icons.liveImage(entity.image(), ItemIconService.RENDER_SIZE) : null);
+                setIcon(value instanceof EveEntity entity ? entity.icon(icons, ItemIconService.RENDER_SIZE) : null);
                 setIconTextGap(ICON_TEXT_GAP);
                 if (!isSelected) {
                     setBackground(TableStyler.rowBackground(t, row));

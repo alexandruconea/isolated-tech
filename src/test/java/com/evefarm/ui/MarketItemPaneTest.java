@@ -5,6 +5,7 @@ import com.evefarm.db.dao.TableColumnStateDao;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.MarketTree.Item;
+import com.evefarm.model.MarketTreeFixture;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.OrderBookService;
@@ -19,6 +20,7 @@ import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JLabel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import java.time.Instant;
@@ -29,10 +31,9 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.IntStream;
 
-import static com.evefarm.model.MarketTreeFixture.FRIGATES;
+import static com.evefarm.model.MarketTreeFixture.ASTERO_SKIN_ITEM;
 import static com.evefarm.model.MarketTreeFixture.RIFTER;
 import static com.evefarm.model.MarketTreeFixture.RIFTER_ITEM;
-import static com.evefarm.model.MarketTreeFixture.SHIPS;
 import static com.evefarm.model.MarketTreeFixture.SLASHER_ITEM;
 import static com.evefarm.ui.OrderBookPaneTest.book;
 import static com.evefarm.ui.OrderBookPaneTest.order;
@@ -79,7 +80,7 @@ class MarketItemPaneTest {
     }
 
     private void show(Item item, MarketPlace place, boolean again) {
-        runInTheWindow(() -> pane.show(item, List.of(SHIPS, FRIGATES), place, false, again));
+        runInTheWindow(() -> pane.show(item, MarketTreeFixture.treeWithSkins(), place, false, again));
     }
 
     private String texts() {
@@ -104,7 +105,7 @@ class MarketItemPaneTest {
 
         String texts = texts();
         assertTrue(texts.contains("Rifter|"), texts);
-        assertTrue(texts.contains("Ships > Frigates"), texts);
+        assertTrue(texts.contains("Ships > Frigates > Minmatar"), texts);
         assertTrue(texts.contains("Lowest sell order|200.00 ISK|in Jita"), texts);
         assertTrue(texts.contains("Highest buy order|150.00 ISK|in Jita"), texts);
         assertTrue(texts.contains("Spread|25.0%|50 ISK"), texts);
@@ -112,6 +113,16 @@ class MarketItemPaneTest {
         assertTrue(texts.contains("Wanted|40|2 orders"), texts);
         verify(actions).say("Reading the orders of Rifter in Jita...");
         verify(actions).say(MarketItemPane.status("Rifter", SOLD_AND_WANTED));
+    }
+
+    @Test
+    void aSkinHasAnIconInTheTitle() {
+        show(ASTERO_SKIN_ITEM, MarketPlace.JITA, false);
+
+        JLabel title = Parts.all(pane, JLabel.class).stream()
+                .filter(label -> ASTERO_SKIN_ITEM.name().equals(label.getText())).findFirst().orElseThrow();
+        assertEquals(32, title.getIcon().getIconWidth());
+        assertTrue(texts().contains("Ship SKINs > Small Ships > Pirate Faction"), texts());
     }
 
     @Test

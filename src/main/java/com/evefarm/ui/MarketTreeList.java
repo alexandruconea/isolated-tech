@@ -5,7 +5,6 @@ import com.evefarm.model.MarketTree.Entry;
 import com.evefarm.model.MarketTree.Group;
 import com.evefarm.model.MarketTree.Item;
 import com.evefarm.service.ItemIconService;
-import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.PointedRow;
@@ -327,7 +326,7 @@ final class MarketTreeList extends JList<MarketTreeList.Line> {
             tile = selected ? Tile.chosen(list) : index == PointedRow.of(list) ? Tile.pointed(list) : null;
             arrow.setIcon(!(line.entry() instanceof Group group) ? null
                     : isOpen(group) ? Icons.DROPDOWN : Icons.EXPAND);
-            name.setIcon(icons.liveImage(EveImage.item(tree.pictureOf(line.entry())), ItemIconService.RENDER_SIZE));
+            name.setIcon(EveEntity.sold(line.entry(), tree).icon(icons, ItemIconService.RENDER_SIZE));
             name.setText(line.toString());
             name.setForeground(list.getForeground());
             detail.setText(line.detail());

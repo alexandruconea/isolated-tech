@@ -30,6 +30,7 @@ public final class MarketTree {
     private record Content(Group group, List<Group> groups, List<Item> items, int size, int oldest) {
     }
 
+    private static final int SHIP_SKINS = 1954;
     private static final Comparator<Entry> BY_NAME =
             Comparator.comparing(Entry::name, String.CASE_INSENSITIVE_ORDER);
     public static final MarketTree EMPTY = new MarketTree(List.of(), List.of());
@@ -131,6 +132,11 @@ public final class MarketTree {
             case Group group -> group.parentId();
             case Item item -> item.groupId();
         };
+    }
+
+    public boolean isSkin(Entry entry) {
+        return Stream.concat(Stream.of(entry), above(entry).stream())
+                .anyMatch(at -> at instanceof Group group && group.id() == SHIP_SKINS);
     }
 
     public List<Group> findGroups(String text, int most) {

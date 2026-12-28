@@ -1,5 +1,6 @@
 package com.evefarm.model;
 
+import com.evefarm.model.MarketTree.Entry;
 import com.evefarm.model.MarketTree.Group;
 import com.evefarm.model.MarketTree.Item;
 import org.junit.jupiter.api.Test;
@@ -7,16 +8,20 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static com.evefarm.model.MarketTreeFixture.ASTERO_SKIN_ITEM;
 import static com.evefarm.model.MarketTreeFixture.FRIGATES;
+import static com.evefarm.model.MarketTreeFixture.FRIGATE_SKINS;
 import static com.evefarm.model.MarketTreeFixture.MARAUDERS;
 import static com.evefarm.model.MarketTreeFixture.MATERIALS;
 import static com.evefarm.model.MarketTreeFixture.MINERALS;
 import static com.evefarm.model.MarketTreeFixture.MINMATAR_FRIGATES;
 import static com.evefarm.model.MarketTreeFixture.NOTHING_SOLD;
+import static com.evefarm.model.MarketTreeFixture.PIRATE_SKINS;
 import static com.evefarm.model.MarketTreeFixture.PYERITE_ITEM;
 import static com.evefarm.model.MarketTreeFixture.RIFTER;
 import static com.evefarm.model.MarketTreeFixture.RIFTER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.SHIPS;
+import static com.evefarm.model.MarketTreeFixture.SHIP_SKINS;
 import static com.evefarm.model.MarketTreeFixture.SLASHER;
 import static com.evefarm.model.MarketTreeFixture.SLASHER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.TRITANIUM_ITEM;
@@ -54,6 +59,18 @@ class MarketTreeTest {
         assertEquals(SLASHER, tree.pictureOf(SHIPS));
         assertEquals(VARGUR, tree.pictureOf(MARAUDERS));
         assertEquals(RIFTER, tree.pictureOf(RIFTER_ITEM));
+    }
+
+    @Test
+    void theSkinsAreKnownByTheirGroupWhateverTheirNameIs() {
+        MarketTree withSkins = MarketTreeFixture.treeWithSkins();
+        for (Entry skin : List.of(SHIP_SKINS, FRIGATE_SKINS, PIRATE_SKINS, ASTERO_SKIN_ITEM)) {
+            assertTrue(withSkins.isSkin(skin), skin.name());
+        }
+        for (Entry other : List.of(SHIPS, FRIGATES, RIFTER_ITEM, new Group(1955, null, "Made After the SKINs"),
+                new Item(1, 12345, "Stray SKIN", 1))) {
+            assertFalse(withSkins.isSkin(other), other.name());
+        }
     }
 
     @Test

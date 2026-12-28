@@ -2,10 +2,10 @@ package com.evefarm.ui;
 
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.MarketQuote;
+import com.evefarm.model.MarketTree;
 import com.evefarm.model.MarketTree.Group;
 import com.evefarm.model.MarketTree.Item;
 import com.evefarm.service.ItemIconService;
-import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.MarketHistoryService;
 import com.evefarm.service.MarketPriceService;
 import com.evefarm.service.MarketPriceService.Prices;
@@ -33,7 +33,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
 
 final class MarketGroupPane extends JPanel {
 
@@ -44,13 +43,12 @@ final class MarketGroupPane extends JPanel {
     private static final String QUESTION = "question";
     private static final int ICON = 32;
 
-    record Listing(String name, List<Group> above, Integer picture, List<Item> items) {
+    record Listing(String name, Group group, List<Item> items) {
     }
 
     private final transient ItemIconService icons;
     private final transient MarketPriceService prices;
     private final transient MarketHistoryService sales;
-    private final transient Function<Item, String> groupOf;
     private final transient MarketActions actions;
     private final JLabel title = Titles.headline(new JLabel(" "));
     private final GroupPath within;
@@ -62,17 +60,17 @@ final class MarketGroupPane extends JPanel {
     private final JPanel body = new JPanel(cards);
     private final AtomicInteger generation = new AtomicInteger();
     private transient Listing listing;
+    private transient MarketTree tree;
     private transient MarketPlace place;
     private transient Map<Integer, Double> soldPerDay = Map.of();
     private boolean allOfThem;
 
     MarketGroupPane(TableServices tableServices, MarketPriceService prices, MarketHistoryService sales,
-                    Function<Item, String> groupOf, MarketActions actions) {
+                    MarketActions actions) {
         super(new BorderLayout(0, 4));
         this.icons = tableServices.icons();
         this.prices = prices;
         this.sales = sales;
-        this.groupOf = groupOf;
         this.actions = actions;
         within = new GroupPath(actions::show);
         JTable lines = new WideTable();
@@ -111,15 +109,16 @@ final class MarketGroupPane extends JPanel {
         add(body, BorderLayout.CENTER);
     }
 
-    void show(Listing newListing, MarketPlace newPlace, boolean again) {
+    void show(Listing newListing, MarketTree newTree, MarketPlace newPlace, boolean again) {
         boolean another = !newListing.equals(listing);
         boolean elsewhere = !newPlace.equals(place);
         listing = newListing;
+        tree = newTree;
         place = newPlace;
+        Group group = newListing.group();
         title.setText(newListing.name());
-        title.setIcon(newListing.picture() == null ? null
-                : icons.liveImage(EveImage.item(newListing.picture()), ICON));
-        within.show(newListing.above());
+        title.setIcon(group == null ? null : EveEntity.sold(group, tree).icon(icons, ICON));
+        within.show(group == null ? List.of() : tree.above(group));
         if (another) {
             allOfThem = false;
         }
@@ -131,7 +130,8 @@ final class MarketGroupPane extends JPanel {
     }
 
     private List<Line> lines(Map<Integer, MarketQuote> quotes) {
-        return listing.items().stream().map(item -> new Line(item, groupOf.apply(item), quotes.get(item.typeId()),
+        return listing.items().stream().map(item -> new Line(item, EveEntity.sold(item, tree),
+                tree.group(item.groupId()).map(Group::name).orElse(""), quotes.get(item.typeId()),
                 soldPerDay.get(item.typeId()))).toList();
     }
 

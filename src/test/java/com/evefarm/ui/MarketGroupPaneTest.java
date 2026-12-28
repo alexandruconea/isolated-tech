@@ -4,6 +4,7 @@ import com.evefarm.db.dao.TableColumnStateDao;
 import com.evefarm.model.MarketPlace;
 import com.evefarm.model.MarketQuote;
 import com.evefarm.model.MarketTree.Item;
+import com.evefarm.model.MarketTreeFixture;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.MarketHistoryService;
@@ -17,6 +18,7 @@ import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,10 +29,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static com.evefarm.model.MarketTreeFixture.FRIGATES;
+import static com.evefarm.model.MarketTreeFixture.ASTERO_SKIN_ITEM;
+import static com.evefarm.model.MarketTreeFixture.MARAUDERS;
+import static com.evefarm.model.MarketTreeFixture.MINMATAR_FRIGATES;
+import static com.evefarm.model.MarketTreeFixture.PIRATE_SKINS;
 import static com.evefarm.model.MarketTreeFixture.RIFTER;
 import static com.evefarm.model.MarketTreeFixture.RIFTER_ITEM;
-import static com.evefarm.model.MarketTreeFixture.SHIPS;
 import static com.evefarm.model.MarketTreeFixture.SLASHER;
 import static com.evefarm.model.MarketTreeFixture.SLASHER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.VARGUR;
@@ -58,8 +62,8 @@ class MarketGroupPaneTest {
 
     private static final MarketPlace AMARR = MarketPlace.of(TradeHub.AMARR);
     private static final Listing SMALL_SHIPS =
-            new Listing("Small Ships", List.of(SHIPS, FRIGATES), RIFTER, List.of(RIFTER_ITEM, SLASHER_ITEM));
-    private static final Listing LARGE_SHIPS = new Listing("Large Ships", List.of(SHIPS), VARGUR, List.of(VARGUR_ITEM));
+            new Listing("Small Ships", MINMATAR_FRIGATES, List.of(RIFTER_ITEM, SLASHER_ITEM));
+    private static final Listing LARGE_SHIPS = new Listing("Large Ships", MARAUDERS, List.of(VARGUR_ITEM));
 
     private final MarketPriceService prices = mock(MarketPriceService.class);
     private final MarketHistoryService sales = mock(MarketHistoryService.class);
@@ -69,8 +73,7 @@ class MarketGroupPaneTest {
     @BeforeEach
     void setUp() {
         pane = inTheWindow(() -> new MarketGroupPane(new TableServices(mock(TableColumnStateDao.class),
-                mock(SavedFilterService.class), mock(ItemIconService.class)), prices, sales,
-                item -> "Group " + item.groupId(), actions));
+                mock(SavedFilterService.class), mock(ItemIconService.class)), prices, sales, actions));
     }
 
     private static Prices cost(MarketPlace place, boolean outdated, MarketQuote... quotes) {
@@ -84,7 +87,7 @@ class MarketGroupPaneTest {
     }
 
     private static Listing listingOf(int items) {
-        return new Listing("Many Things", List.of(), null, IntStream.rangeClosed(1, items)
+        return new Listing("Many Things", null, IntStream.rangeClosed(1, items)
                 .mapToObj(typeId -> new Item(typeId, 1, "Thing " + typeId, 1)).toList());
     }
 
@@ -93,7 +96,7 @@ class MarketGroupPaneTest {
     }
 
     private void show(Listing listing, MarketPlace place, boolean again) {
-        runInTheWindow(() -> pane.show(listing, place, again));
+        runInTheWindow(() -> pane.show(listing, MarketTreeFixture.tree(), place, again));
     }
 
     private JTable table() {
@@ -127,13 +130,33 @@ class MarketGroupPaneTest {
         assertEquals(List.of("1,500", "1,500"), column("For Sale"));
         assertEquals(List.of("30", "0"), column("Wanted"));
         assertEquals(List.of("2,500.00 m3", "2,500.00 m3"), column("Volume"));
-        assertEquals(List.of("Group 64", "Group 64"), column("Group"));
+        assertEquals(List.of("Minmatar", "Minmatar"), column("Group"));
         String texts = String.join("|", Parts.texts(pane));
         assertTrue(texts.contains("Ships > Frigates"), texts);
         assertTrue(texts.contains("Small Ships"), texts);
         verify(actions).say("Reading the prices of 2 items in Jita...");
         verify(prices).prices(MarketPlace.JITA, List.of(RIFTER, SLASHER), Duration.ofMinutes(30));
         saysInTheEnd(MarketGroupPane.status(cost(MarketPlace.JITA, false)));
+    }
+
+    @Test
+    void theSkinsHaveAnIconInTheTitleAndInTheTable() {
+        whereverAsked(cost(MarketPlace.JITA, false));
+        Listing skins = new Listing("Pirate SKINs", PIRATE_SKINS, List.of(ASTERO_SKIN_ITEM));
+
+        show(SMALL_SHIPS, MarketPlace.JITA, false);
+
+        runInTheWindow(() -> {
+            pane.show(skins, MarketTreeFixture.treeWithSkins(), MarketPlace.JITA, false);
+
+            JLabel title = Parts.all(pane, JLabel.class).stream()
+                    .filter(label -> skins.name().equals(label.getText())).findFirst().orElseThrow();
+            assertEquals(32, title.getIcon().getIconWidth());
+            JLabel item = (JLabel) table().prepareRenderer(table().getCellRenderer(0, 0), 0, 0);
+            assertEquals(ASTERO_SKIN_ITEM.name(), item.getText());
+            assertEquals(ItemIconService.RENDER_SIZE, item.getIcon().getIconWidth());
+        });
+        assertEquals(List.of("Pirate Faction"), column("Group"));
     }
 
     @Test
@@ -245,7 +268,7 @@ class MarketGroupPaneTest {
 
     @Test
     void anEmptyListingSaysSo() {
-        show(new Listing("Quickbar", List.of(), null, List.of()), MarketPlace.JITA, false);
+        show(new Listing("Quickbar", null, List.of()), MarketPlace.JITA, false);
 
         String texts = String.join("|", Parts.texts(pane));
         assertTrue(texts.contains("Quickbar"), texts);

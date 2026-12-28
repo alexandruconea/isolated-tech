@@ -5,14 +5,17 @@ import com.evefarm.model.MarketTree.Entry;
 import com.evefarm.model.MarketTree.Item;
 import com.evefarm.model.MarketTreeFixture;
 import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.ui.base.Mouse;
 import com.evefarm.ui.base.Parts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
+import java.awt.Color;
 import java.awt.Container;
 import java.awt.Point;
 import java.awt.event.ActionEvent;
@@ -22,6 +25,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
+import static com.evefarm.model.MarketTreeFixture.ASTERO_SKIN_ITEM;
 import static com.evefarm.model.MarketTreeFixture.FRIGATES;
 import static com.evefarm.model.MarketTreeFixture.MARAUDERS;
 import static com.evefarm.model.MarketTreeFixture.MATERIALS;
@@ -29,6 +33,7 @@ import static com.evefarm.model.MarketTreeFixture.MINERALS;
 import static com.evefarm.model.MarketTreeFixture.MINMATAR_FRIGATES;
 import static com.evefarm.model.MarketTreeFixture.NOTHING_SOLD;
 import static com.evefarm.model.MarketTreeFixture.PYERITE_ITEM;
+import static com.evefarm.model.MarketTreeFixture.RIFTER;
 import static com.evefarm.model.MarketTreeFixture.RIFTER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.SHIPS;
 import static com.evefarm.model.MarketTreeFixture.SLASHER_ITEM;
@@ -39,17 +44,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class MarketTreeListTest {
 
+    private final ItemIconService icons = mock(ItemIconService.class);
     private final List<Entry> chosen = new ArrayList<>();
     private MarketTreeList list;
 
     @BeforeEach
     void setUp() {
         runInTheWindow(() -> {
-            list = new MarketTreeList(mock(ItemIconService.class), chosen::add);
+            list = new MarketTreeList(icons, chosen::add);
             list.use(MarketTreeFixture.tree());
             list.setSize(300, 400);
         });
@@ -75,12 +86,20 @@ class MarketTreeListTest {
         list.getActionMap().get(action).actionPerformed(new ActionEvent(list, ActionEvent.ACTION_PERFORMED, ""));
     }
 
-    private List<String> texts(String name) {
+    private List<JLabel> labels(String name) {
         int row = rowOf(name);
         Container shown = (Container) list.getCellRenderer().getListCellRendererComponent(list,
                 list.getModel().getElementAt(row), row, false, false);
-        return Arrays.stream(shown.getComponents()).map(label -> ((JLabel) label).getText())
-                .filter(text -> !text.isEmpty()).toList();
+        return Arrays.stream(shown.getComponents()).map(JLabel.class::cast).toList();
+    }
+
+    private List<String> texts(String name) {
+        return labels(name).stream().map(JLabel::getText).filter(text -> !text.isEmpty()).toList();
+    }
+
+    private Icon picture(String name) {
+        return labels(name).stream().filter(label -> name.equals(label.getText())).findFirst().orElseThrow()
+                .getIcon();
     }
 
     @Test
@@ -106,6 +125,24 @@ class MarketTreeListTest {
             list.mark(RIFTER_ITEM);
             assertEquals(List.of("Minmatar", "2"), texts("Minmatar"));
             assertEquals(List.of("Rifter"), texts("Rifter"));
+        });
+    }
+
+    @Test
+    void theSkinsHaveAnIconBecauseEveHasNoPicturesOfThem() {
+        Icon ofEve = Swatch.dot(Color.RED);
+        when(icons.liveImage(any(), anyInt())).thenReturn(ofEve);
+        runInTheWindow(() -> {
+            list.use(MarketTreeFixture.treeWithSkins());
+            list.mark(ASTERO_SKIN_ITEM);
+            for (String name : List.of("Ship SKINs", "Small Ships", "Pirate Faction", "Astero SOE Fire Cell")) {
+                assertEquals(ItemIconService.RENDER_SIZE, picture(name).getIconHeight(), name);
+                assertNotEquals(ofEve, picture(name), name);
+            }
+            verifyNoInteractions(icons);
+
+            assertEquals(ofEve, picture("Ships"));
+            verify(icons).liveImage(EveImage.item(RIFTER), ItemIconService.RENDER_SIZE);
         });
     }
 

@@ -4,7 +4,6 @@ import com.evefarm.model.MarketTree;
 import com.evefarm.model.MarketTree.Entry;
 import com.evefarm.model.MarketTree.Item;
 import com.evefarm.service.ItemIconService;
-import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.PriceListService;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.InlineCompletion;
@@ -60,7 +59,7 @@ final class MarketBrowser extends JPanel {
         treeList = new MarketTreeList(icons, actions::show);
         treeHint = EmptyHint.in(treeList);
         quickbarList = TileList.of(quickbar, item -> new TileList.Look(
-                icons.liveImage(EveImage.item(item.typeId()), ItemIconService.RENDER_SIZE), item.name()));
+                EveEntity.sold(item, tree).icon(icons, ItemIconService.RENDER_SIZE), item.name()));
         buildUi();
     }
 

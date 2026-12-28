@@ -13,7 +13,7 @@ import java.util.function.Function;
 
 final class MarketGroupTableModel extends ColumnTableModel<MarketGroupTableModel.Line> {
 
-    record Line(Item item, String group, MarketQuote quote, Double soldPerDay) {
+    record Line(Item item, EveEntity shown, String group, MarketQuote quote, Double soldPerDay) {
 
         private <T> T of(Function<MarketQuote, T> value) {
             return quote == null ? null : value.apply(quote);
@@ -21,8 +21,7 @@ final class MarketGroupTableModel extends ColumnTableModel<MarketGroupTableModel
     }
 
     private static final List<ColumnDef<Line>> COLUMNS = List.of(
-            new ColumnDef<>("item", "Item", EveEntity.class,
-                    line -> EveEntity.item(line.item().name(), line.item().typeId()),
+            new ColumnDef<>("item", "Item", EveEntity.class, Line::shown,
                     "The item. Double-click it to see its orders"),
             new ColumnDef<>("lowestSell", "Lowest Sell", Isk.class, line -> Isk.of(line.of(MarketQuote::sellMin)),
                     "The lowest sell order"),

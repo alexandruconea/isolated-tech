@@ -67,7 +67,7 @@ final class MarketPanel extends TabPanel implements MarketActions {
         itemPane = new MarketItemPane(appContext.tableServices, settings, appContext.orderBookService,
                 appContext.priceHistoryService, appContext.tradeHubService, this);
         groupPane = new MarketGroupPane(appContext.tableServices, appContext.marketPriceService,
-                appContext.marketHistoryService, item -> tree.group(item.groupId()).map(Group::name).orElse(""), this);
+                appContext.marketHistoryService, this);
         chosen = settings.getOrDefault(SettingsDao.MARKET_SHOWN, "");
         pause.setRepeats(false);
         buildUi();
@@ -213,17 +213,16 @@ final class MarketPanel extends TabPanel implements MarketActions {
         switch (chosenEntry().orElse(null)) {
             case Item item -> {
                 cards.show(shownPart, ITEM);
-                itemPane.show(item, tree.above(item), place, isKept(item), again);
+                itemPane.show(item, tree, place, isKept(item), again);
             }
             case Group group -> {
                 cards.show(shownPart, GROUP);
-                groupPane.show(new Listing(group.name(), tree.above(group), tree.pictureOf(group),
-                        tree.everythingIn(group)), place, again);
+                groupPane.show(new Listing(group.name(), group, tree.everythingIn(group)), tree, place, again);
             }
             case null -> {
                 if (chosen.equals(QUICKBAR)) {
                     cards.show(shownPart, GROUP);
-                    groupPane.show(new Listing("Quickbar", List.of(), null, kept()), place, again);
+                    groupPane.show(new Listing("Quickbar", null, kept()), tree, place, again);
                 } else {
                     cards.show(shownPart, NOTHING);
                 }

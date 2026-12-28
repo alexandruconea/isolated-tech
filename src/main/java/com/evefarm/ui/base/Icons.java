@@ -80,6 +80,10 @@ public final class Icons {
     private Icons() {
     }
 
+    public static Icon skin(int size) {
+        return FontAwesome.icon("paint-roller", Tone.NEUTRAL::color, size * 4 / 5, size, size);
+    }
+
     public static Icon disabled(Icon icon) {
         return FontAwesome.disabled(icon);
     }

@@ -5,7 +5,6 @@ import com.evefarm.model.ValueSummary;
 import com.evefarm.model.ValueSummary.Item;
 import com.evefarm.model.ValueSummary.Today;
 import com.evefarm.service.ItemIconService;
-import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
@@ -150,8 +149,9 @@ final class ValueCard {
 
     private JComponent best(String kind, Item item) {
         boolean known = item != null && item.value() > 0;
-        return tile(icons.liveImage(known ? EveImage.item(item.typeId()) : null, ItemIconService.RENDER_SIZE),
-                known ? item.name() : NOTHING, kind, known ? item.value() : 0);
+        EveEntity shown = known ? EveEntity.item(item.name(), item.typeId()) : EveEntity.NONE;
+        return tile(shown.icon(icons, ItemIconService.RENDER_SIZE), known ? item.name() : NOTHING, kind,
+                known ? item.value() : 0);
     }
 
     private JComponent tile(Icon picture, String title, String note, double value) {

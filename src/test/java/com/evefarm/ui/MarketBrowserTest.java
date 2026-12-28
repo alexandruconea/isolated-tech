@@ -10,14 +10,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
+import java.awt.Component;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.stream.IntStream;
 
+import static com.evefarm.model.MarketTreeFixture.ASTERO_SKIN;
 import static com.evefarm.model.MarketTreeFixture.MARAUDERS;
 import static com.evefarm.model.MarketTreeFixture.PYERITE;
 import static com.evefarm.model.MarketTreeFixture.PYERITE_ITEM;
@@ -122,6 +127,25 @@ class MarketBrowserTest {
         Parts.press(browser, "Show All Prices");
         verify(actions).showQuickbar();
         verifyNoMoreInteractions(actions);
+    }
+
+    @Test
+    void aSkinInTheQuickbarHasAnIcon() {
+        when(lists.own()).thenReturn(List.of(ASTERO_SKIN));
+
+        JPanel row = inTheWindow(() -> {
+            browser.use(MarketTreeFixture.treeWithSkins());
+            return (JPanel) shown(quickbar(), 0);
+        });
+
+        JLabel name = Parts.all(row, JLabel.class).getFirst();
+        assertEquals("Astero SOE Fire Cell", name.getText());
+        assertEquals(ItemIconService.RENDER_SIZE, name.getIcon().getIconWidth());
+    }
+
+    private static <T> Component shown(JList<T> list, int index) {
+        return list.getCellRenderer().getListCellRendererComponent(list, list.getModel().getElementAt(index), index,
+                false, false);
     }
 
     @Test

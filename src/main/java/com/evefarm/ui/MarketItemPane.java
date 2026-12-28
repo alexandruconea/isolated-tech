@@ -2,11 +2,10 @@ package com.evefarm.ui;
 
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MarketPlace;
-import com.evefarm.model.MarketTree.Group;
+import com.evefarm.model.MarketTree;
 import com.evefarm.model.MarketTree.Item;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.ItemIconService;
-import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.MarketPlaces;
 import com.evefarm.service.OrderBookService;
 import com.evefarm.service.OrderBookService.Book;
@@ -102,13 +101,13 @@ final class MarketItemPane extends JPanel {
         });
     }
 
-    void show(Item newItem, List<Group> above, MarketPlace newPlace, boolean kept, boolean again) {
+    void show(Item newItem, MarketTree tree, MarketPlace newPlace, boolean kept, boolean again) {
         boolean another = !newItem.equals(item) || !newPlace.equals(place);
         item = newItem;
         place = newPlace;
-        title.setIcon(icons.liveImage(EveImage.item(newItem.typeId()), ICON));
+        title.setIcon(EveEntity.sold(newItem, tree).icon(icons, ICON));
         title.setText(newItem.name());
-        within.show(above);
+        within.show(tree.above(newItem));
         showKept(kept);
         if (another) {
             book = null;
