@@ -15,6 +15,7 @@ public final class TradeHubService {
 
     private static final Logger LOG = Logger.getLogger(TradeHubService.class.getName());
     static final double NEAR_THE_TOP = 0.9;
+    private static final SellingFees NO_FEES = new SellingFees(null, 0, 0);
 
     public record Market(TradeHub hub, List<MarketOrderDto> orders, Map<Long, Integer> jumpsToHub,
                          Double soldPerDay, Integer jumps, String failure) {
@@ -71,6 +72,10 @@ public final class TradeHubService {
     private Integer jumps(Long buildSystemId, TradeHub hub) {
         return buildSystemId == null ? null
                 : jumpCounter.toSystem(List.of(buildSystemId), hub.systemId()).get(buildSystemId);
+    }
+
+    public static List<Row> rows(List<Market> markets) {
+        return markets.stream().map(market -> row(market, 0, 0, NO_FEES)).toList();
     }
 
     public static List<Row> rows(List<Market> markets, long units, double totalCost,

@@ -14,6 +14,7 @@ This guide walks through every part of the app. Menu and button names are writte
 4. [The tabs](#the-tabs)
    - [Values](#values): [Values](#values-1), [Tracker](#tracker), [Forecast](#forecast), [Assets](#assets)
    - [Wallet](#wallet): [Journal](#journal), [Transactions](#transactions), [Market Orders](#market-orders), [Contracts](#contracts)
+   - [Market](#market)
    - [LP Store](#lp-store)
    - [NPC Kills](#npc-kills)
    - [Abyss](#abyss)
@@ -117,7 +118,7 @@ During EVE's daily downtime the servers don't answer. The update says so; try ag
 
 ## The tabs
 
-The tabs sit in the top bar, between **File** and the **Update**, **Options** and **Help** menus: **Values**, **Wallet**, **LP Store**, **NPC Kills**, **Abyss**, **Map**, **Industry**, **Planets**, **Mining**, **Standings** and **Skills**. When the window is too narrow for their names, they show only their icons; hover one to see its name. A tab with an arrow next to its name holds several pages: click it to open the page you used last there and a list of its pages, with the one you are on in bold, then pick another page from the list or click anywhere else to stay.
+The tabs sit in the top bar, between **File** and the **Update**, **Options** and **Help** menus: **Values**, **Wallet**, **Market**, **LP Store**, **NPC Kills**, **Abyss**, **Map**, **Industry**, **Planets**, **Mining**, **Standings** and **Skills**. When the window is too narrow for their names, they show only their icons; hover one to see its name. A tab with an arrow next to its name holds several pages: click it to open the page you used last there and a list of its pages, with the one you are on in bold, then pick another page from the list or click anywhere else to stay.
 
 You can hide tabs you don't use and change their order in **Options > Show Tabs...**: tick a tab to show it, also the pages of **Values**, **Wallet**, **Industry**, **Planets**, **Mining**, **Standings** and **Skills** (ticking or clearing one of these shows or hides all its pages), and use **Move Up** and **Move Down** to reorder. To hide a tab quickly, right-click it and choose **Close Tab**; it comes back when you tick it again in **Show Tabs...**.
 
@@ -246,6 +247,30 @@ Your contracts: type, status, title, issuer, assignee, acceptor, price, reward, 
 Your corporations' contracts are listed too, when a character was added with **Also read the corporation**, with the corporation in **Owner**. EVE shows the corporation's contracts of the last 30 days and those still in progress. A contract you made for the corporation is listed once, as the corporation's.
 
 Click the **Info** icon at the start of a row to see what's in the contract. The window lists the items included and, for item exchanges, the items asked for in return, each with its price and an **Estimated value** of the whole contract. Contracts that expired long ago may no longer show their items in EVE.
+
+### Market
+
+Everything sold on EVE's market, with its prices and its orders, arranged as in the market window of the game. Choose something on the left to see it on the right:
+
+- **Browse** has the same groups as the game. Click a group to open it and to see the prices of everything in it, or click an item to see its orders. The arrow keys walk through the list too.
+- **Search the market** finds items and groups as you type. Enter opens the first one found, and the down arrow goes into the list.
+- **Quickbar** has the items you want at hand. To keep an item there, right-click it in the list or click **Add to Quickbar** next to its name. It is the same list as **Your list** in **Mining > Price History**. **Show All Prices** puts the prices of all of them in one table.
+- **Prices in**, at the top, picks the market: the station of a trade hub or a whole region.
+- **Refresh Prices** reads the prices and the orders again. EVE renews them every 5 minutes.
+
+An item has three pages:
+
+- **Market Data** shows the lowest sell order, the highest buy order, how far apart they are and how many are for sale and wanted, then every order: **Sellers** above, **Buyers** below. In a trade hub, the sellers are the ones in its station, and the buyers all those you can sell to from there. In a region, you see everyone. **Jumps** are counted by the shortest route from the trade hub of the region, or from Jita where the region has none.
+- **Price History** shows what was paid for the item each day in the region, on the same chart as **Mining > Price History**.
+- **Trade Hubs** compares the five trade hubs, with the cheapest sell order and the best buy order in bold. Double-click a hub to see its orders.
+
+Your own orders stand out: they are in bold, on a colored background, and hovering one shows which of your characters or corporations placed it. Isolated Tech knows them from **Update > Market Orders**; EVE doesn't tell who placed the others. The names of player structures are read with your main character, and EVE only tells the names of those it can dock at.
+
+A group, or the Quickbar, shows a table with the prices of its items. Double-click one to see its orders. **Sold per Day** is filled for groups of up to 100 items, and a group with more than 1,000 items, such as **Ship Equipment**, asks before it reads all their prices.
+
+PLEX has one market for all of New Eden, so its orders and prices are the same whatever you pick under **Prices in**.
+
+The first time you open the page, Isolated Tech downloads the list of everything sold, and once a month it looks for a newer one.
 
 ### LP Store
 

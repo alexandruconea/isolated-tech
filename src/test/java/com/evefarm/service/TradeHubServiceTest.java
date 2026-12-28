@@ -150,6 +150,21 @@ class TradeHubServiceTest {
         assertNull(read.get(0).soldPerDay());
     }
 
+    @Test
+    void withoutSomethingToSellTheHubsStillHaveTheirPrices() {
+        Market jita = market(TradeHub.JITA, List.of(buy(1, 900_000, 5, TradeHub.JITA.stationId(), "station")));
+        Market amarr = market(TradeHub.AMARR, List.of(sell(2, 1_000_000, 10, TradeHub.AMARR.stationId())));
+
+        List<Row> rows = TradeHubService.rows(List.of(jita, amarr));
+
+        assertEquals(List.of(TradeHub.JITA, TradeHub.AMARR), rows.stream().map(Row::hub).toList());
+        assertNull(rows.getFirst().lowestSell());
+        assertEquals(900_000, rows.getFirst().highestBuy(), 1e-9);
+        assertEquals(5, rows.getFirst().sellableNow());
+        assertEquals(1_000_000, rows.getLast().lowestSell(), 1e-9);
+        assertEquals(10, rows.getLast().listed());
+    }
+
     static Row row(TradeHub hub, Double sellOrderProfit, Double buyOrderProfit) {
         return new Row(hub, null, null, 0, null, 0, null, sellOrderProfit, buyOrderProfit, null);
     }

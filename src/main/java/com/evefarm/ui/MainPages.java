@@ -77,6 +77,7 @@ final class MainPages {
 
         addValues();
         addWallet();
+        tab("market", "Market", "cart-shopping", new LazyPage<>(() -> new MarketPanel(appContext)));
         tab("lpStore", "LP Store", FontAwesome.bar("star", "lp-store"),
                 new LpStoreTabs(appContext, this::showStandings));
         tab("kills", "NPC Kills", "crosshairs", new NpcKillsPanel(appContext));

@@ -14,11 +14,13 @@ import static com.evefarm.model.MarketTreeFixture.MINERALS;
 import static com.evefarm.model.MarketTreeFixture.MINMATAR_FRIGATES;
 import static com.evefarm.model.MarketTreeFixture.NOTHING_SOLD;
 import static com.evefarm.model.MarketTreeFixture.PYERITE_ITEM;
+import static com.evefarm.model.MarketTreeFixture.RIFTER;
 import static com.evefarm.model.MarketTreeFixture.RIFTER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.SHIPS;
 import static com.evefarm.model.MarketTreeFixture.SLASHER;
 import static com.evefarm.model.MarketTreeFixture.SLASHER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.TRITANIUM_ITEM;
+import static com.evefarm.model.MarketTreeFixture.VARGUR;
 import static com.evefarm.model.MarketTreeFixture.VARGUR_ITEM;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,15 +46,22 @@ class MarketTreeTest {
         assertEquals(List.of(RIFTER_ITEM, SLASHER_ITEM, VARGUR_ITEM), tree.everythingIn(SHIPS));
         assertEquals(List.of(), tree.itemsIn(SHIPS));
         assertEquals(3, tree.size(SHIPS));
-        assertEquals(SLASHER, tree.oldestIn(SHIPS));
         assertEquals(1, tree.size(MARAUDERS));
     }
 
     @Test
-    void thePathToAGroupBeginsAtTheTop() {
-        assertEquals(List.of(SHIPS, FRIGATES, MINMATAR_FRIGATES), tree.pathTo(MINMATAR_FRIGATES.id()));
-        assertEquals(List.of(SHIPS), tree.pathTo(SHIPS.id()));
-        assertEquals(List.of(), tree.pathTo(12345));
+    void theOldestItemInAGroupStandsForIt() {
+        assertEquals(SLASHER, tree.pictureOf(SHIPS));
+        assertEquals(VARGUR, tree.pictureOf(MARAUDERS));
+        assertEquals(RIFTER, tree.pictureOf(RIFTER_ITEM));
+    }
+
+    @Test
+    void theGroupsAboveBeginAtTheTop() {
+        assertEquals(List.of(SHIPS, FRIGATES, MINMATAR_FRIGATES), tree.above(RIFTER_ITEM));
+        assertEquals(List.of(SHIPS, FRIGATES), tree.above(MINMATAR_FRIGATES));
+        assertEquals(List.of(), tree.above(SHIPS));
+        assertEquals(List.of(), tree.above(new Item(1, 12345, "Stray", 1)));
     }
 
     @Test
@@ -65,7 +74,8 @@ class MarketTreeTest {
                 List.of(compass, new Item(11, 3, "Yolk", 1), new Item(12, 777, "Stray", 1)));
 
         assertEquals(List.of(lost), odd.topGroups());
-        assertEquals(List.of(lost), odd.pathTo(1));
+        assertEquals(List.of(lost), odd.above(compass));
+        assertEquals(List.of(), odd.above(lost));
         assertEquals(List.of(compass), List.copyOf(odd.items()));
         assertTrue(odd.item(12).isEmpty());
     }
@@ -97,6 +107,6 @@ class MarketTreeTest {
     }
 
     private static List<String> names(List<Item> items) {
-        return items.stream().map(Item::toString).toList();
+        return items.stream().map(Item::name).toList();
     }
 }

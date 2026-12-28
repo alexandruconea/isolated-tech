@@ -16,27 +16,23 @@ import java.util.stream.Stream;
 
 public final class MarketTree {
 
-    public record Group(int id, Integer parentId, String name) {
+    public sealed interface Entry permits Group, Item {
 
-        @Override
-        public String toString() {
-            return name;
-        }
+        String name();
     }
 
-    public record Item(int typeId, int groupId, String name, double volume) {
+    public record Group(int id, Integer parentId, String name) implements Entry {
+    }
 
-        @Override
-        public String toString() {
-            return name;
-        }
+    public record Item(int typeId, int groupId, String name, double volume) implements Entry {
     }
 
     private record Content(Group group, List<Group> groups, List<Item> items, int size, int oldest) {
     }
 
-    private static final Comparator<Object> BY_NAME =
-            Comparator.comparing(Object::toString, String.CASE_INSENSITIVE_ORDER);
+    private static final Comparator<Entry> BY_NAME =
+            Comparator.comparing(Entry::name, String.CASE_INSENSITIVE_ORDER);
+    public static final MarketTree EMPTY = new MarketTree(List.of(), List.of());
 
     private final List<Group> top;
     private final Map<Integer, Content> contents = new LinkedHashMap<>();
@@ -103,7 +99,14 @@ public final class MarketTree {
         return contents.get(group.id()).size();
     }
 
-    public int oldestIn(Group group) {
+    public int pictureOf(Entry entry) {
+        return switch (entry) {
+            case Group group -> oldestIn(group);
+            case Item item -> item.typeId();
+        };
+    }
+
+    private int oldestIn(Group group) {
         return contents.get(group.id()).oldest();
     }
 
@@ -115,12 +118,19 @@ public final class MarketTree {
         return Optional.ofNullable(items.get(typeId));
     }
 
-    public List<Group> pathTo(int groupId) {
+    public List<Group> above(Entry entry) {
         List<Group> path = new ArrayList<>();
-        for (Content at = contents.get(groupId); at != null; at = contents.get(at.group().parentId())) {
+        for (Content at = contents.get(holderOf(entry)); at != null; at = contents.get(holderOf(at.group()))) {
             path.addFirst(at.group());
         }
         return path;
+    }
+
+    private static Integer holderOf(Entry entry) {
+        return switch (entry) {
+            case Group group -> group.parentId();
+            case Item item -> item.groupId();
+        };
     }
 
     public List<Group> findGroups(String text, int most) {
@@ -131,7 +141,7 @@ public final class MarketTree {
         return matching(items.values().stream(), text, most);
     }
 
-    private static <T> List<T> matching(Stream<T> things, String text, int most) {
+    private static <T extends Entry> List<T> matching(Stream<T> things, String text, int most) {
         String typed = text.strip().toLowerCase(Locale.ROOT);
         if (typed.isEmpty()) {
             return List.of();
@@ -139,13 +149,13 @@ public final class MarketTree {
         List<String> words = List.of(typed.split("\\s+"));
         return things.filter(thing -> words.stream().allMatch(lowerCase(thing)::contains))
                 .sorted(Comparator.comparing((T thing) -> !lowerCase(thing).startsWith(typed))
-                        .thenComparing(thing -> thing.toString().length())
+                        .thenComparing(thing -> thing.name().length())
                         .thenComparing(BY_NAME))
                 .limit(most)
                 .toList();
     }
 
-    private static String lowerCase(Object thing) {
-        return thing.toString().toLowerCase(Locale.ROOT);
+    private static String lowerCase(Entry thing) {
+        return thing.name().toLowerCase(Locale.ROOT);
     }
 }

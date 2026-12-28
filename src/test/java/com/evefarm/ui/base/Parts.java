@@ -46,11 +46,15 @@ public final class Parts {
     }
 
     public static List<String> column(JTable table, String header) {
-        int column = IntStream.range(0, table.getColumnCount())
-                .filter(i -> header.equals(table.getColumnName(i))).findFirst()
-                .orElseThrow(() -> new AssertionError("No column is called " + header));
+        int column = columnIndex(table, header);
         return IntStream.range(0, table.getRowCount())
                 .mapToObj(row -> String.valueOf(table.getValueAt(row, column))).toList();
+    }
+
+    public static int columnIndex(JTable table, String header) {
+        return IntStream.range(0, table.getColumnCount())
+                .filter(i -> header.equals(table.getColumnName(i))).findFirst()
+                .orElseThrow(() -> new AssertionError("No column is called " + header));
     }
 
     public static void layOut(Container parent) {
