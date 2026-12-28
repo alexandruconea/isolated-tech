@@ -19,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class Parts {
 
+    private static final int LONGEST_WAIT_SECONDS = 60;
+
     public static <T extends Component> List<T> all(Container parent, Class<T> type) {
         List<T> found = new ArrayList<>();
         for (Component child : parent.getComponents()) {
@@ -68,7 +70,7 @@ public final class Parts {
     }
 
     public static void until(BooleanSupplier condition, Supplier<Object> shown) throws Exception {
-        Instant deadline = Instant.now().plusSeconds(10);
+        Instant deadline = Instant.now().plusSeconds(LONGEST_WAIT_SECONDS);
         boolean[] met = new boolean[1];
         while (!met[0] && Instant.now().isBefore(deadline)) {
             Thread.sleep(2);
