@@ -59,12 +59,9 @@ final class MainTray {
             LOG.info(caption + ": " + text);
             return;
         }
-        SystemTray tray = SystemTray.getSystemTray();
-        boolean addedHere = !List.of(tray.getTrayIcons()).contains(icon);
+        boolean addedHere;
         try {
-            if (addedHere) {
-                tray.add(icon);
-            }
+            addedHere = addIcon();
             icon.displayMessage(caption, text, TrayIcon.MessageType.INFO);
         } catch (AWTException e) {
             LOG.log(Level.WARNING, "Could not show the notification: " + text, e);
@@ -73,7 +70,7 @@ final class MainTray {
         if (addedHere) {
             Timer removal = new Timer(NOTIFICATION_MILLIS, e -> {
                 if (frame.isVisible()) {
-                    tray.remove(icon);
+                    SystemTray.getSystemTray().remove(icon);
                 }
             });
             removal.setRepeats(false);
@@ -114,6 +111,15 @@ final class MainTray {
         return created;
     }
 
+    private boolean addIcon() throws AWTException {
+        SystemTray tray = SystemTray.getSystemTray();
+        if (List.of(tray.getTrayIcons()).contains(icon)) {
+            return false;
+        }
+        tray.add(icon);
+        return true;
+    }
+
     private boolean hasOpenDialog() {
         return Arrays.stream(frame.getOwnedWindows())
                 .anyMatch(window -> window instanceof Dialog && window.isVisible());
@@ -127,7 +133,7 @@ final class MainTray {
             return;
         }
         try {
-            SystemTray.getSystemTray().add(icon);
+            addIcon();
             frame.setVisible(false);
         } catch (AWTException e) {
             LOG.log(Level.WARNING, "Failed to add tray icon - minimizing normally instead", e);
