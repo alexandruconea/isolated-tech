@@ -641,7 +641,7 @@ Everything about Planetary Interaction: the **Colonies** you have, a **Planner**
 
 #### Colonies
 
-Your planetary colonies, of all characters at once, one card each. Run **Update > Planetary Colonies** to fill it. A character added before Isolated Tech read planets must be added again (**File > Characters... > Add Character...**); the page names the ones that need it.
+Your planetary colonies, of all characters at once, one card each. Run **Update > Planetary Colonies** to fill it. A character added before version 1.4.0 must be added again (**File > Characters... > Add Character...**) so Isolated Tech may read its planets; the page names the ones that need it.
 
 EVE works out what happens on a planet only when you view the colony in the game, so what it tells other apps is as old as that view; each card says how long ago it was. Isolated Tech calculates what has happened since, from the extractor programs, the factories, the routes and the room in your storage. It is a calculation, not a reading: view the colony in the game and update to start again from what is really there.
 
