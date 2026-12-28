@@ -72,6 +72,7 @@ public final class SettingsDao {
     public static final String REFINING_NEEDS = "refining_needs";
     public static final String REFINING_BUY_MATERIALS = "refining_buy_materials";
     public static final String REFINING_DIVIDER = "refining_divider";
+    public static final String MARKET_GROUPS_IMPORTED_AT = "market_groups_imported_at";
     public static final String PRICE_LIST = "price_list";
     public static final String PRICE_HISTORY_REGION = "price_history_region";
     public static final String PRICE_HISTORY_GROUP = "price_history_group";

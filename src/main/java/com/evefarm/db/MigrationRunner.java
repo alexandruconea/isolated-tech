@@ -92,7 +92,8 @@ public final class MigrationRunner {
             "db/migrations/V67__jump_clones.sql",
             "db/migrations/V68__ore_catalog_details.sql",
             "db/migrations/V69__market_prices_by_place.sql",
-            "db/migrations/V70__indexes.sql"
+            "db/migrations/V70__indexes.sql",
+            "db/migrations/V71__market_groups.sql"
     );
 
     public static void run(Database database) {

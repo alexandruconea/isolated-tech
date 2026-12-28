@@ -28,6 +28,7 @@ import com.evefarm.db.dao.LoyaltyPointDao;
 import com.evefarm.db.dao.LpPurchaseDao;
 import com.evefarm.db.dao.MarketOrderDao;
 import com.evefarm.db.dao.MarketQuoteDao;
+import com.evefarm.db.dao.MarketTreeDao;
 import com.evefarm.db.dao.MiningLedgerDao;
 import com.evefarm.db.dao.NotificationDao;
 import com.evefarm.db.dao.NpcTypeDao;
@@ -84,6 +85,7 @@ final class Daos {
     final LpPurchaseDao lpPurchase;
     final MarketOrderDao marketOrder;
     final MarketQuoteDao marketQuote;
+    final MarketTreeDao marketTree;
     final MiningLedgerDao miningLedger;
     final NotificationDao notification;
     final NpcTypeDao npcType;
@@ -137,6 +139,7 @@ final class Daos {
         lpPurchase = new LpPurchaseDao(database);
         marketOrder = new MarketOrderDao(database);
         marketQuote = new MarketQuoteDao(database);
+        marketTree = new MarketTreeDao(database);
         miningLedger = new MiningLedgerDao(database);
         notification = new NotificationDao(database);
         npcType = new NpcTypeDao(database);

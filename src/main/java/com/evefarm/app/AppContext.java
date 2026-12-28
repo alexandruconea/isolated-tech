@@ -49,6 +49,7 @@ import com.evefarm.service.MarketHistoryService;
 import com.evefarm.service.MarketOrderService;
 import com.evefarm.service.MarketPriceService;
 import com.evefarm.service.MarketQuoteService;
+import com.evefarm.service.MarketTreeService;
 import com.evefarm.service.MarketWatchService;
 import com.evefarm.service.MiningService;
 import com.evefarm.service.NotificationService;
@@ -109,6 +110,7 @@ public final class AppContext {
     public final NpcCatalogService npcCatalogService;
     public final IndustryCatalogService industryCatalogService;
     public final OreCatalogService oreCatalogService;
+    public final MarketTreeService marketTreeService;
     public final SkillCatalogService skillCatalogService;
     public final StarMapService starMapService;
 
@@ -210,6 +212,7 @@ public final class AppContext {
         this.industryCatalogService = new IndustryCatalogService(apis.staticData, apis.skillCatalog,
                 daos.industryCatalog, settingsDao);
         this.oreCatalogService = new OreCatalogService(apis.staticData, daos.ore, settingsDao);
+        this.marketTreeService = new MarketTreeService(apis.staticData, daos.marketTree, settingsDao);
         this.skillCatalogService = new SkillCatalogService(apis.skillCatalog, daos.skillCatalog, daos.implantBonus,
                 daos.accelerator, settingsDao);
         PlanetCatalogService planetCatalogService = new PlanetCatalogService(apis.staticData, daos.planetCatalog,
