@@ -91,6 +91,10 @@ final class StarMapFollower {
         }
     }
 
+    void followNobody() {
+        combo.setSelectedItem(NOBODY);
+    }
+
     private void chosen() {
         EveCharacter now = combo.selectedCharacter();
         if (filling || Objects.equals(now, followed)) {

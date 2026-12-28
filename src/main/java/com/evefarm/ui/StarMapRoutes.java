@@ -142,6 +142,13 @@ final class StarMapRoutes {
         }
     }
 
+    void clear() {
+        route.clear();
+        route.stopAvoidingAll();
+        goals.planned(null);
+        avoidedChanged();
+    }
+
     void toggleAvoided(int system) {
         long id = data.map().system(system).id();
         if (avoids(id)) {

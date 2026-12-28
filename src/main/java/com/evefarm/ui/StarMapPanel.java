@@ -34,8 +34,6 @@ import com.evefarm.util.DateUtil;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -75,9 +73,6 @@ public final class StarMapPanel extends TabPanel {
     private final SettingsDao settingsDao;
 
     private final JTextField searchField = new JTextField(20);
-    private final JComboBox<StarMapLayer> layerCombo = new JComboBox<>(StarMapLayer.values());
-    private final JCheckBox charactersCheck = new JCheckBox("My characters");
-    private final JCheckBox wormholesCheck = new JCheckBox("Thera and Turnur");
     private final JButton rangeButton = new JButton(FontAwesome.icon("xmark", FontAwesome::neutral, 12));
     private final JLabel statusLabel = UiColors.mutedLabel(" ");
     private final StarMapView view = new StarMapView(this::factsUnderPointer, this::cardOf, new ViewActions());
@@ -86,6 +81,7 @@ public final class StarMapPanel extends TabPanel {
     private final StarMapList ranking = new StarMapList(this::choose);
     private final StarMapColors colors = StarMapColors.ofTheme();
 
+    private final StarMapChoices choices;
     private final StarMapData data;
     private final StarMapMoves moves;
     private final StarMapPilots pilots;
@@ -124,6 +120,7 @@ public final class StarMapPanel extends TabPanel {
         this.agentService = agentService;
         this.agentImportService = agentImportService;
         this.settingsDao = settingsDao;
+        choices = new StarMapChoices(settingsDao, new ChoicesPage());
         data = new StarMapData(mapService, liveService, wormholeService, view::showMessage, new DataListener());
         moves = new StarMapMoves(data, view, tabs, () -> selected, this::reselect);
         pilots = new StarMapPilots(locationService, icons);
@@ -140,21 +137,14 @@ public final class StarMapPanel extends TabPanel {
         stations = new StarMapStations(icons, this::agentsAt, showInAgents, autopilot);
         systemPane = new StarMapSystemPane(systemActions, stations);
         buildUi();
-        restoreChoices();
         listen();
-        layerLabel.setText(layer().rankingTitle());
-        layerCombo.setToolTipText(layer().description());
+        layerLabel.setText(choices.layer().rankingTitle());
         showRoute();
         new Timer(REFRESH_MILLIS, e -> refreshWhileOpen()).start();
     }
 
     private void buildUi() {
         Inputs.search(searchField, "Find a system, constellation or region");
-        layerCombo.setMaximumRowCount(StarMapLayer.values().length);
-        charactersCheck.setToolTipText("Show where your characters are. Isolated Tech asks EVE once a minute, only "
-                + "while the map or its overlay is open.");
-        wormholesCheck.setToolTipText("Show the wormholes of Thera and Turnur on the map. While the map or "
-                + "its overlay is open, they are read from eve-scout.com every 5 minutes.");
         rangeButton.putClientProperty("JButton.buttonType", "roundRect");
         rangeButton.setHorizontalTextPosition(SwingConstants.LEADING);
         rangeButton.setFocusable(false);
@@ -162,12 +152,11 @@ public final class StarMapPanel extends TabPanel {
         JPanel toolbar = new JPanel(new WrapFlowLayout(8, 6));
         toolbar.add(moves.buttons());
         toolbar.add(searchField);
-        toolbar.add(WrapFlowLayout.group(new JLabel("Show:"), layerCombo));
-        toolbar.add(charactersCheck);
-        toolbar.add(wormholesCheck);
+        choices.parts().forEach(toolbar::add);
         toolbar.add(follower.chooser());
         toolbar.add(overlay.control());
         toolbar.add(routes.avoidButton());
+        toolbar.add(StarMapClearAll.button(this::clearAll));
         toolbar.add(rangeButton);
 
         Titles.bold(layerLabel);
@@ -201,32 +190,10 @@ public final class StarMapPanel extends TabPanel {
         add(statusLabel, BorderLayout.SOUTH);
     }
 
-    private void restoreChoices() {
-        settingsDao.getEnum(SettingsDao.STAR_MAP_LAYER, StarMapLayer.class).ifPresent(layerCombo::setSelectedItem);
-        charactersCheck.setSelected("true".equals(settingsDao.getOrDefault(SettingsDao.STAR_MAP_CHARACTERS, "false")));
-        wormholesCheck.setSelected("true".equals(settingsDao.getOrDefault(SettingsDao.STAR_MAP_WORMHOLES, "false")));
-    }
-
     private void listen() {
         SuggestionPopup.install(searchField, InlineCompletion.Use.SEARCH,
                 text -> data.map().suggest(text, StarMapData.SUGGESTIONS), StarMap.Place::name, StarMap.Place::detail);
         searchField.addActionListener(e -> search());
-        layerCombo.addActionListener(e -> {
-            settingsDao.set(SettingsDao.STAR_MAP_LAYER, layer().name());
-            showLayer();
-            tabs.setSelectedIndex(0);
-        });
-        charactersCheck.addActionListener(e -> {
-            settingsDao.set(SettingsDao.STAR_MAP_CHARACTERS, String.valueOf(charactersCheck.isSelected()));
-            loadPilots();
-        });
-        wormholesCheck.addActionListener(e -> {
-            settingsDao.set(SettingsDao.STAR_MAP_WORMHOLES, String.valueOf(wormholesCheck.isSelected()));
-            showRoute();
-            showSystem();
-            loadWormholes(() -> {
-            });
-        });
         rangeButton.addActionListener(e -> systemPane.turnJumpRangeOff());
         tabs.addChangeListener(e -> tabOpened());
         agentImportService.addImportListener(() -> SwingUtilities.invokeLater(stations::readAgents));
@@ -261,8 +228,26 @@ public final class StarMapPanel extends TabPanel {
         }
     }
 
-    private StarMapLayer layer() {
-        return (StarMapLayer) layerCombo.getSelectedItem();
+    private void clearAll() {
+        StarMapClearAll.Answer answer = StarMapClearAll.ask(this, pins.count(), routes.avoided().size());
+        if (answer == StarMapClearAll.Answer.NOTHING) {
+            return;
+        }
+        moves.go(() -> {
+            searchField.setText("");
+            choices.backToNormal();
+            if (!overlay.isOn()) {
+                follower.followNobody();
+            }
+            jumpPane.clear();
+            routes.clear();
+            systemPane.turnJumpRangeOff();
+            if (answer == StarMapClearAll.Answer.EVERYTHING) {
+                pins.clear();
+            }
+            reselect(-1);
+            view.flyTo(StarMapCamera.Spot.WHOLE_MAP);
+        });
     }
 
     @Override
@@ -394,15 +379,15 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private void loadWormholes(Runnable next) {
-        data.readWormholes(wormholesCheck.isSelected() || routes.usesWormholes(), next);
+        data.readWormholes(choices.showsWormholes() || routes.usesWormholes(), next);
     }
 
     private Shortcuts knownShortcuts() {
-        return wormholesCheck.isSelected() ? data.shortcuts() : routes.shortcuts();
+        return choices.showsWormholes() ? data.shortcuts() : routes.shortcuts();
     }
 
     private void loadPilots() {
-        pilots.locate(charactersCheck.isSelected() || overlay.showsOthers(), this::showPilots);
+        pilots.locate(choices.showsCharacters() || overlay.showsOthers(), this::showPilots);
     }
 
     private void followAnew() {
@@ -433,7 +418,7 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private void showPilots() {
-        pilots.place(data.map(), charactersCheck.isSelected());
+        pilots.place(data.map(), choices.showsCharacters());
         view.showPilots(pilots.bySystem());
         showSystem();
         showStatus();
@@ -464,9 +449,8 @@ public final class StarMapPanel extends TabPanel {
         if (data.map().isEmpty()) {
             return;
         }
-        StarMapLook look = StarMapLook.of(layer(), data.map(), data.live(), data.mine(), colors);
+        StarMapLook look = StarMapLook.of(choices.layer(), data.map(), data.live(), data.mine(), colors);
         view.show(look, data.map());
-        layerCombo.setToolTipText(layer().description());
         layerLabel.setText(look.rankingTitle());
         ranking.show(look.ranking());
         showSystem();
@@ -569,7 +553,7 @@ public final class StarMapPanel extends TabPanel {
         Way way = jumpsShown ? jumps.way() : Way.NONE;
         view.showRoute(jumpsShown ? way.gates() : routes.systems(), way.stops(),
                 jumpsShown ? jumps.places() : List.of(), Set.copyOf(routes.avoided()));
-        view.showShortcuts(wormholesCheck.isSelected() ? data.shortcuts() : Shortcuts.NONE);
+        view.showShortcuts(choices.showsWormholes() ? data.shortcuts() : Shortcuts.NONE);
         view.offer(isJumpTabOpen() ? jumps.others() : List.of());
         routes.show();
         jumpPane.show(data.live(), colors);
@@ -611,6 +595,28 @@ public final class StarMapPanel extends TabPanel {
 
     JPopupMenu menu(int system) {
         return systemActions.menu(system);
+    }
+
+    private final class ChoicesPage implements StarMapChoices.Page {
+
+        @Override
+        public void layerChosen() {
+            showLayer();
+            tabs.setSelectedIndex(0);
+        }
+
+        @Override
+        public void charactersChosen() {
+            loadPilots();
+        }
+
+        @Override
+        public void wormholesChosen() {
+            showRoute();
+            showSystem();
+            loadWormholes(() -> {
+            });
+        }
     }
 
     private final class DataListener implements StarMapData.Listener {
@@ -685,7 +691,7 @@ public final class StarMapPanel extends TabPanel {
 
         @Override
         public StarMapLayer layer() {
-            return StarMapPanel.this.layer();
+            return choices.layer();
         }
 
         @Override

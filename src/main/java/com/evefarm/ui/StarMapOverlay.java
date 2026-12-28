@@ -165,6 +165,10 @@ final class StarMapOverlay {
         return control;
     }
 
+    boolean isOn() {
+        return settings.isOn();
+    }
+
     boolean isShown() {
         return window.isShown();
     }

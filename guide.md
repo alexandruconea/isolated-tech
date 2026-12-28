@@ -432,6 +432,8 @@ Wormhole systems aren't on the map, because no stargate leads to them. **Thera a
 - To change the color or the note, right-click the system and choose **Change Pin...**. **Remove Pin** takes it off the map.
 - Your pins are remembered for the next time. They are only in Isolated Tech; EVE doesn't know about them.
 
+**Clear All** brings the map back to its normal settings: the whole map in the colors of **Security**, without a route, jumps, a jump range, avoided systems or pins, with **My characters** and **Thera and Turnur** off and nobody under **Follow:**. If you have pins or avoid systems, it asks first, and you can keep your pins. The overlay stays as it is and keeps its character. The arrow back opens again what you were looking at.
+
 **Show:** chooses what the colors mean:
 
 - **Security**: the security status of each system;

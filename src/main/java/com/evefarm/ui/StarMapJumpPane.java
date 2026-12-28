@@ -131,10 +131,7 @@ final class StarMapJumpPane extends JPanel {
         swapButton.setToolTipText("Swap the start and the destination");
         swapButton.addActionListener(e -> actions.change(jumps::swap));
         JButton clearButton = new JButton("Clear", Icons.CLEAR);
-        clearButton.addActionListener(e -> {
-            List.of(fromField, toField, throughField).forEach(field -> field.setText(""));
-            actions.change(jumps::clear);
-        });
+        clearButton.addActionListener(e -> actions.change(this::clear));
         copyButton.setToolTipText("Copy the stops of this way");
 
         JPanel form = new JPanel(new GridBagLayout());
@@ -181,6 +178,11 @@ final class StarMapJumpPane extends JPanel {
 
     StarMapJumps jumps() {
         return jumps;
+    }
+
+    void clear() {
+        List.of(fromField, toField, throughField).forEach(field -> field.setText(""));
+        jumps.clear();
     }
 
     void load() {
