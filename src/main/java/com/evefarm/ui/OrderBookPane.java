@@ -16,7 +16,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
-import javax.swing.SwingConstants;
 import javax.swing.table.TableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -100,9 +99,6 @@ final class OrderBookPane extends JPanel {
         @Override
         public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
             Component cell = super.prepareRenderer(renderer, row, column);
-            if (cell instanceof JLabel label && getColumnClass(column) == String.class) {
-                label.setHorizontalAlignment(SwingConstants.LEADING);
-            }
             if (model.shownAt(this, row).isYours()) {
                 cell.setFont(getFont().deriveFont(Font.BOLD));
                 if (!isCellSelected(row, column)) {

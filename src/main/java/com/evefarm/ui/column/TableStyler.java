@@ -37,8 +37,8 @@ public final class TableStyler {
     private static final int PACK_MAX_WIDTH_PX = 320;
     private static final int PACK_SAMPLE_ROWS = 300;
     private static final String ICON_COLUMNS_FIXED = "TableStyler.iconColumnsFixed";
-    private static final Pattern NUMBER_TEXT =
-            Pattern.compile("[-+]?[\\d,]*\\.?\\d+(?: ?[%a-zA-Z/][a-zA-Z0-9/]{0,5})?");
+    private static final Pattern NUMBER_TEXT = Pattern.compile("(?!\\d+(?:[dhms]| jumps?)$)"
+            + "[-+]?[\\d,]*\\.?\\d+(?: ?[%a-zA-Z/][a-zA-Z0-9/]{0,5})?");
 
     public static void style(JTable table) {
         table.setRowHeight(ItemIconService.RENDER_SIZE + 6);

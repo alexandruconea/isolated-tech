@@ -83,6 +83,16 @@ class TableStylerTest {
     }
 
     @Test
+    void aTimeOrARangeStandsWhereTheRestOfItsColumnStands() {
+        for (String text : List.of("0s", "45m", "13h", "2d", "2d 7h", "1 jump", "10 jumps", "Station")) {
+            assertFalse(TableStyler.looksLikeNumber(text), text);
+        }
+        for (String number : List.of("5 m3", "3 days", "10 runs", "1.5h")) {
+            assertTrue(TableStyler.looksLikeNumber(number), number);
+        }
+    }
+
+    @Test
     void columnsAreSeparatedByLinesAndRowsByStripes() {
         JTable table = new JTable(new DefaultTableModel(new Object[][]{{"a", "b"}}, new Object[]{"One", "Two"}));
         TableStyler.style(table);
