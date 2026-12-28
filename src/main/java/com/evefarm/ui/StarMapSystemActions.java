@@ -26,15 +26,17 @@ final class StarMapSystemActions implements StarMapSystemPane.Actions {
     private final StarMapAutopilot autopilot;
     private final StarMapRoutes routes;
     private final StarMapJumps jumps;
+    private final StarMapPins pins;
     private final Page page;
 
     StarMapSystemActions(Component near, StarMapData data, StarMapAutopilot autopilot, StarMapRoutes routes,
-                         StarMapJumps jumps, Page page) {
+                         StarMapJumps jumps, StarMapPins pins, Page page) {
         this.near = near;
         this.data = data;
         this.autopilot = autopilot;
         this.routes = routes;
         this.jumps = jumps;
+        this.pins = pins;
         this.page = page;
     }
 
@@ -50,12 +52,17 @@ final class StarMapSystemActions implements StarMapSystemPane.Actions {
         menu.addSeparator();
         item(menu, "Route From Here", () -> routes.leaveFrom(clicked));
         item(menu, "Route To Here", () -> routes.goTo(clicked));
-        item(menu, routes.avoids(clicked.id()) ? "Stop Avoiding on Routes" : "Avoid on Routes", () -> avoid(system));
+        item(menu, avoids(system) ? "Stop Avoiding on Routes" : "Avoid on Routes", () -> avoid(system));
         menu.addSeparator();
         item(menu, "Jump From Here", () -> page.newJumps(() -> jumps.travel(clicked, jumps.to())));
         item(menu, "Jump To Here", () -> page.newJumps(() -> jumps.travel(jumps.from(), clicked)));
         item(menu, "Jump Through Here", () -> page.newJumps(() -> jumps.goThrough(clicked)))
                 .setEnabled(jumps.canGoThrough(clicked));
+        menu.addSeparator();
+        item(menu, isPinned(system) ? "Change Pin..." : "Pin Here...", () -> pin(system));
+        if (isPinned(system)) {
+            item(menu, "Remove Pin", () -> pins.remove(clicked.id()));
+        }
         menu.addSeparator();
         item(menu, "Copy Name", () -> ClipboardText.copy(near, clicked.name()));
         item(menu, "Open on zKillboard", () -> zkillboard(system));
@@ -104,6 +111,21 @@ final class StarMapSystemActions implements StarMapSystemPane.Actions {
     @Override
     public void avoid(int system) {
         routes.toggleAvoided(system);
+    }
+
+    @Override
+    public boolean avoids(int system) {
+        return routes.avoids(data.map().system(system).id());
+    }
+
+    @Override
+    public void pin(int system) {
+        pins.ask(data.map().system(system));
+    }
+
+    @Override
+    public boolean isPinned(int system) {
+        return pins.isPinned(data.map().system(system).id());
     }
 
     @Override

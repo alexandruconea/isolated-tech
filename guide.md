@@ -422,9 +422,15 @@ All of New Eden on one map: who holds each system, where ships are being lost, w
 - Type a system, a constellation or a region in the search field and press Enter, or pick it from the list. The map flies there.
 - The two arrows before the search field take you back to where you were on the map, and forward again, with the system, the region, the route or the jumps you had open there. **Alt+Left** and **Alt+Right**, or the side buttons of the mouse, do the same. If you closed a system by mistake, going back opens it again.
 - Point at a system to see what Isolated Tech knows about it and where its stargates lead. Click it, and the map zooms in on it and opens it in the **System** tab on the right. A click on an empty place closes it.
-- Right-click a system to make it your destination in the game, to plan a route or jumps from it or to it, to avoid it on routes, to copy its name, or to open it on zKillboard or Dotlan.
+- Right-click a system to make it your destination in the game, to plan a route or jumps from it or to it, to avoid it on routes, to put a pin on it, to copy its name, or to open it on zKillboard or Dotlan.
 
 Wormhole systems aren't on the map, because no stargate leads to them. **Thera and Turnur**, below, shows the shortcuts through two well-known ones.
+
+**Pins** mark the systems you want to find again, such as the one where you trade or where your ships wait. Right-click a system and choose **Pin Here...**, or open it and use the button with the same name in the **System** tab. Then choose a color and, if you want, write a short note.
+
+- A pin and the name of its system stay on the map however far you zoom out. The note stands beside the pin; when there is no room for it, zoom in to see it. Click the pin to open its system.
+- To change the color or the note, right-click the system and choose **Change Pin...**. **Remove Pin** takes it off the map.
+- Your pins are remembered for the next time. They are only in Isolated Tech; EVE doesn't know about them.
 
 **Show:** chooses what the colors mean:
 

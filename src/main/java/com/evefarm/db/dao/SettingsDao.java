@@ -116,6 +116,7 @@ public final class SettingsDao {
     public static final String STAR_MAP_ROUTE = "star_map_route";
     public static final String STAR_MAP_ROUTE_HUBS = "star_map_route_hubs";
     public static final String STAR_MAP_AVOIDED = "star_map_avoided";
+    public static final String STAR_MAP_PINS = "star_map_pins";
     public static final String STAR_MAP_CHARACTERS = "star_map_characters";
     public static final String STAR_MAP_WORMHOLES = "star_map_wormholes";
     public static final String STAR_MAP_SIDE_WIDTH = "star_map_side_width";

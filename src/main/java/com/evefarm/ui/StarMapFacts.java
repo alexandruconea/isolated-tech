@@ -55,6 +55,10 @@ final class StarMapFacts {
         return facts;
     }
 
+    static List<Fact> pin(String note) {
+        return note.isEmpty() ? List.of() : List.of(new Fact("Your pin", note));
+    }
+
     static List<Fact> intel(IntelService.Report report, Instant now) {
         if (report == null) {
             return List.of();

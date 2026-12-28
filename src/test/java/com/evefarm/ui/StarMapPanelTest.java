@@ -31,6 +31,8 @@ import com.evefarm.service.StarMapService;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.service.WormholeService;
 import com.evefarm.ui.StarMapCamera.Spot;
+import com.evefarm.ui.StarMapPins.Pin;
+import com.evefarm.ui.StarMapPins.Tone;
 import com.evefarm.ui.base.Mouse;
 import com.evefarm.util.Browser;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +43,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
+import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -84,6 +87,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -1679,5 +1683,106 @@ class StarMapPanelTest {
         SwingUtilities.invokeAndWait(page::onShown);
 
         until(() -> shows(page, "Couldn't read the kills, the jumps - trying again in a minute"));
+    }
+
+    private static void savePin(Runnable asking, Tone tone, String note) {
+        try (MockedStatic<StarMapPinDialog> dialogs = mockStatic(StarMapPinDialog.class)) {
+            StarMapPinDialog dialog = mock(StarMapPinDialog.class);
+            dialogs.when(() -> StarMapPinDialog.forNew(any(), any(), any(), any())).thenAnswer(call -> {
+                call.<Consumer<Pin>>getArgument(3).accept(new Pin(call.<Pin>getArgument(2).system(), tone, note));
+                return dialog;
+            });
+            asking.run();
+            verify(dialog).setVisible(true);
+        }
+    }
+
+    private static boolean offers(Container parent, String text) {
+        return Arrays.stream(parent.getComponents()).anyMatch(child -> child instanceof AbstractButton button
+                && text.equals(button.getText()) || child instanceof Container inside && offers(inside, text));
+    }
+
+    private static int whereThePinWouldBe(StarMapPanel page, StarMap map) {
+        StarMapView view = all(page, StarMapView.class).getFirst();
+        view.flyTo(Spot.WHOLE_MAP);
+        view.camera().finish();
+        Point amarr = at(page, map, AMARR);
+        return view.systemAt(new Point(amarr.x, amarr.y - 18));
+    }
+
+    @Test
+    void thePinYouPutOnASystemStaysUntilYouRemoveIt() throws Exception {
+        int amarr = MAP.indexOf(AMARR);
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(-1, whereThePinWouldBe(page, MAP));
+            find(page, "Amarr");
+            assertFalse(shows(page, "Your pin"));
+            assertFalse(offers(page.menu(amarr), "Remove Pin"));
+
+            savePin(() -> click(page, "Pin Here..."), Tone.GREEN, "Second market");
+
+            assertTrue(shows(page, "Your pin") && shows(page, "Second market"));
+            assertTrue(offers(page, "Change Pin...") && !offers(page, "Pin Here..."));
+            assertTrue(offers(page, "Avoid on Routes"));
+            assertEquals(amarr, whereThePinWouldBe(page, MAP));
+        });
+
+        StarMapPanel later = openPage();
+        resize(later, 1_400);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(amarr, whereThePinWouldBe(later, MAP));
+            find(later, "Amarr");
+            assertTrue(shows(later, "Second market"));
+            assertTrue(offers(later.menu(amarr), "Change Pin..."));
+
+            try (MockedStatic<StarMapPinDialog> dialogs = mockStatic(StarMapPinDialog.class)) {
+                entry(later.menu(amarr), "Remove Pin").doClick();
+                dialogs.verifyNoInteractions();
+            }
+
+            assertFalse(shows(later, "Your pin") || shows(later, "Second market"));
+            assertTrue(offers(later, "Pin Here...") && offers(later.menu(amarr), "Pin Here..."));
+            assertEquals(-1, whereThePinWouldBe(later, MAP));
+        });
+        assertEquals("[]", settings.getOrDefault(SettingsDao.STAR_MAP_PINS, "?"));
+    }
+
+    @Test
+    void aSystemIsPinnedFromItsMenuWithoutOpeningIt() throws Exception {
+        StarMapPanel page = openPage();
+        SwingUtilities.invokeAndWait(() -> {
+            savePin(() -> entry(page.menu(MAP.indexOf(JITA)), "Pin Here...").doClick(), Tone.RED, "");
+
+            assertEquals("Ranking", openTab(page));
+            assertTrue(offers(page.menu(MAP.indexOf(JITA)), "Remove Pin"));
+            assertFalse(offers(page.menu(MAP.indexOf(AMARR)), "Remove Pin"));
+            find(page, "Jita");
+            assertFalse(shows(page, "Your pin"));
+        });
+    }
+
+    @Test
+    void onANewMapThePinsStandWhereTheirSystemsAre() throws Exception {
+        settings.set(SettingsDao.STAR_MAP_PINS, "[{\"system\":" + AMARR + ",\"note\":\"Second market\"}]");
+        StarMap changed = new StarMap(MAP.systems().reversed(), List.of(), List.of());
+        Runnable download = downloading(changed);
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(MAP.indexOf(AMARR), whereThePinWouldBe(page, MAP));
+            find(page, "Jita");
+        });
+
+        download.run();
+        until(() -> !way(page, "Back").isEnabled());
+
+        SwingUtilities.invokeAndWait(() -> {
+            find(page, "Amarr");
+            assertTrue(shows(page, "Second market"));
+            assertNotEquals(MAP.indexOf(AMARR), changed.indexOf(AMARR));
+            assertEquals(changed.indexOf(AMARR), whereThePinWouldBe(page, changed));
+        });
     }
 }

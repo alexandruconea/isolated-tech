@@ -96,6 +96,7 @@ public final class StarMapPanel extends TabPanel {
     private final StarMapOverlay overlay;
     private final StarMapJumpPane jumpPane;
     private final StarMapJumps jumps;
+    private final StarMapPins pins;
     private final StarMapSystemActions systemActions;
     private final StarMapStations stations;
     private final StarMapSystemPane systemPane;
@@ -134,7 +135,8 @@ public final class StarMapPanel extends TabPanel {
         jumpPane = new StarMapJumpPane(jumpService, icons, settingsDao, this::facts, pilots::namesIn,
                 new JumpActions());
         jumps = jumpPane.jumps();
-        systemActions = new StarMapSystemActions(this, data, autopilot, routes, jumps, new SystemPage());
+        pins = new StarMapPins(this, settingsDao, this::showPins);
+        systemActions = new StarMapSystemActions(this, data, autopilot, routes, jumps, pins, new SystemPage());
         stations = new StarMapStations(icons, this::agentsAt, showInAgents, autopilot);
         systemPane = new StarMapSystemPane(systemActions, stations);
         buildUi();
@@ -478,7 +480,8 @@ public final class StarMapPanel extends TabPanel {
     private List<Fact> facts(int system) {
         StarMap map = data.map();
         Instant now = Instant.now();
-        return Stream.of(StarMapFacts.intel(intel.hostileIn(map.system(system).id()), now),
+        long id = map.system(system).id();
+        return Stream.of(StarMapFacts.pin(pins.noteOn(id)), StarMapFacts.intel(intel.hostileIn(id), now),
                         StarMapFacts.of(map, system, data.live(), data.mine(), pilots.namesIn(system)),
                         StarMapFacts.wormholes(map, system, knownShortcuts(), now))
                 .flatMap(List::stream).toList();
@@ -534,7 +537,6 @@ public final class StarMapPanel extends TabPanel {
                     + ". Click to turn it off.");
         }
         systemPane.show(map, selected, colors, selected < 0 ? List.of() : facts(selected),
-                selected >= 0 && routes.avoids(map.system(selected).id()),
                 inRange == null ? 0 : inRange.cardinality(), knownShortcuts());
         if (selected < 0) {
             stations.show("", List.of(), Map.of());
@@ -542,6 +544,11 @@ public final class StarMapPanel extends TabPanel {
             StarSystem shown = map.system(selected);
             stations.show(shown.name(), map.stationsIn(shown.id()), data.mine().stationAssets());
         }
+    }
+
+    private void showPins() {
+        view.showPins(pins.on(data.map()));
+        showSystem();
     }
 
     private void plan() {
@@ -614,6 +621,7 @@ public final class StarMapPanel extends TabPanel {
             pilots.leaveMap();
             plan();
             showLayer();
+            showPins();
             showRoute();
             moves.startAnew();
             data.readMine();

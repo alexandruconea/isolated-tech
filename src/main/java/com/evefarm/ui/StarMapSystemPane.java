@@ -46,6 +46,12 @@ final class StarMapSystemPane extends JPanel {
 
         void avoid(int system);
 
+        boolean avoids(int system);
+
+        void pin(int system);
+
+        boolean isPinned(int system);
+
         void zkillboard(int system);
 
         void dotlan(int system);
@@ -63,7 +69,9 @@ final class StarMapSystemPane extends JPanel {
     private final JLabel nameLabel = new JLabel(" ");
     private final JLabel securityLabel = new JLabel(" ");
     private final JLabel placeLabel = UiColors.mutedLabel(" ");
+    private final Actions actions;
     private final JButton avoidButton;
+    private final JButton pinButton;
     private final JComboBox<JumpRange> rangeCombo = new JComboBox<>(JumpRange.values());
     private final JLabel rangeLabel = UiColors.mutedLabel(" ");
     private final FactRows factRows = new FactRows();
@@ -75,6 +83,7 @@ final class StarMapSystemPane extends JPanel {
     private int system = -1;
 
     StarMapSystemPane(Actions actions, StarMapStations stations) {
+        this.actions = actions;
         setLayout(cards);
         gates = new StarMapList(actions::choose);
         wormholes = new StarMapList(actions::choose);
@@ -88,10 +97,12 @@ final class StarMapSystemPane extends JPanel {
         JButton killboard = button("zKillboard", null, () -> actions.zkillboard(system));
         JButton dotlan = button("Dotlan", null, () -> actions.dotlan(system));
         avoidButton = button("Avoid on Routes", null, () -> actions.avoid(system));
+        pinButton = button("Pin Here...", null, () -> actions.pin(system));
         destination.setToolTipText("Make this system the destination in EVE of the character you choose");
         waypoint.setToolTipText("Add this system after the waypoints the character you choose already has in EVE");
         killboard.setToolTipText("Open the latest fights in this system on zkillboard.com");
         dotlan.setToolTipText("Open this system on evemaps.dotlan.net");
+        pinButton.setToolTipText("Mark this system on the map with a pin of your own, in any color and with a note");
         Titles.headline(nameLabel);
         securityLabel.setFont(nameLabel.getFont());
         for (JLabel label : List.of(nameLabel, placeLabel)) {
@@ -113,7 +124,7 @@ final class StarMapSystemPane extends JPanel {
         add(content, ButtonSizing.row(6, from, to), 6);
         add(content, ButtonSizing.row(6, jumpFrom, jumpTo), 6);
         add(content, ButtonSizing.row(6, killboard, dotlan), 6);
-        add(content, ButtonSizing.row(0, avoidButton), 6);
+        add(content, ButtonSizing.row(6, avoidButton, pinButton), 6);
         add(content, factRows, GAP);
         add(content, Titles.section("Jump range"), GAP);
         add(content, rangeCombo, 4);
@@ -170,7 +181,7 @@ final class StarMapSystemPane extends JPanel {
         rangeCombo.setSelectedItem(JumpRange.OFF);
     }
 
-    void show(StarMap map, int newSystem, StarMapColors colors, List<Fact> facts, boolean avoided, int inRange,
+    void show(StarMap map, int newSystem, StarMapColors colors, List<Fact> facts, int inRange,
               Shortcuts shortcuts) {
         if (newSystem < 0) {
             system = -1;
@@ -182,7 +193,8 @@ final class StarMapSystemPane extends JPanel {
         securityLabel.setText(shown.securityText());
         securityLabel.setForeground(colors.security(shown.security()));
         placeLabel.setText(shown.constellation() + "  ·  " + shown.region());
-        avoidButton.setText(avoided ? "Stop Avoiding" : "Avoid on Routes");
+        avoidButton.setText(actions.avoids(newSystem) ? "Stop Avoiding" : "Avoid on Routes");
+        pinButton.setText(actions.isPinned(newSystem) ? "Change Pin..." : "Pin Here...");
         rangeLabel.setText(jumpRange() == JumpRange.OFF ? "See where capital ships can jump from here"
                 : StarMapLook.systems(inRange) + " in range");
         factRows.show(facts);

@@ -5,6 +5,7 @@ import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.ui.StarMapFacts.Fact;
+import com.evefarm.ui.StarMapPins.Pin;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.util.Platform;
@@ -99,6 +100,7 @@ final class StarMapView extends JComponent {
     private BitSet inRange;
     private Map<Integer, List<Pilot>> pilots = Map.of();
     private Map<Integer, Double> hostiles = Map.of();
+    private Map<Integer, Pin> pins = Map.of();
     private int selected = -1;
     private int hovered = -1;
     private boolean emptyClicked;
@@ -198,6 +200,7 @@ final class StarMapView extends JComponent {
             inRange = null;
             pilots = Map.of();
             hostiles = Map.of();
+            pins = Map.of();
             camera.world(map.width(), map.height());
         }
         look = newLook;
@@ -244,6 +247,11 @@ final class StarMapView extends JComponent {
 
     void showPilots(Map<Integer, List<Pilot>> newPilots) {
         pilots = newPilots;
+        refresh();
+    }
+
+    void showPins(Map<Integer, Pin> newPins) {
+        pins = newPins;
         refresh();
     }
 
@@ -356,8 +364,8 @@ final class StarMapView extends JComponent {
             return Way.NONE;
         }
         int near = systemAt(point);
-        boolean onDot = near >= 0 && point.distance(x(near), y(near)) <= radius(near) + 1;
-        return onDot || touches(new Way(jumps, route), point) ? Way.NONE
+        boolean onIt = near >= 0 && (point.distance(x(near), y(near)) <= radius(near) + 1 || near == pinAt(point));
+        return onIt || touches(new Way(jumps, route), point) ? Way.NONE
                 : others.stream().filter(way -> touches(way, point)).findFirst().orElse(Way.NONE);
     }
 
@@ -367,8 +375,17 @@ final class StarMapView extends JComponent {
     }
 
     int systemAt(Point point) {
-        return point == null || message != null ? -1 : StarMapPainter.nearest(map, camera, point.x, point.y,
+        if (point == null || message != null) {
+            return -1;
+        }
+        int pinned = pinAt(point);
+        return pinned >= 0 ? pinned : StarMapPainter.nearest(map, camera, point.x, point.y,
                 Math.max(REACH, camera.scale() * 0.45));
+    }
+
+    private int pinAt(Point point) {
+        return pins.keySet().stream().filter(system -> PinMark.area(x(system), y(system) - radius(system)
+                - StarMapPainter.PIN_GAP).contains(point)).reduce(-1, (below, above) -> above);
     }
 
     StarMapCamera camera() {
@@ -444,7 +461,7 @@ final class StarMapView extends JComponent {
         if (stale) {
             camera.resize(getWidth(), getHeight());
             StarMapPainter.Scene scene = new StarMapPainter.Scene(map, look, route, jumps, stops, others, pointed,
-                    avoided, shortcuts, inRange, selected, hovered, pilots.keySet(),
+                    avoided, shortcuts, inRange, selected, hovered, pilots.keySet(), pins,
                     List.of(legendArea(), ringsArea(), zoomButtons.getBounds()));
             new StarMapPainter(scene, camera, this).paint(picture, pixels);
             stale = false;
@@ -491,7 +508,7 @@ final class StarMapView extends JComponent {
     private void paintPilots(Graphics2D g, int system, List<Pilot> here) {
         double step = PORTRAIT * 0.7;
         double left = x(system) - (PORTRAIT + step * (here.size() - 1)) / 2;
-        double top = y(system) - radius(system) - PORTRAIT - StarMapPainter.PORTRAIT_GAP;
+        double top = y(system) - radius(system) - StarMapPainter.portraitHeight(pins.containsKey(system));
         for (Pilot pilot : here) {
             Ellipse2D circle = new Ellipse2D.Double(left, top, PORTRAIT, PORTRAIT);
             g.setColor(look.colors().card());

@@ -10,6 +10,8 @@ import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.ui.StarMapPainter.Scene;
 import com.evefarm.ui.StarMapPainter.Text;
+import com.evefarm.ui.StarMapPins.Pin;
+import com.evefarm.ui.StarMapPins.Tone;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -23,6 +25,7 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -41,6 +44,7 @@ class StarMapPainterTest {
     private static final int WIDTH = 800;
     private static final int HEIGHT = 500;
     private static final int SIDE = 24;
+    private static final int MIDDLE = SIDE * SIDE / 2 + SIDE / 2;
     private static final Rectangle LEGEND = new Rectangle(10, 460, 180, 30);
 
     private final StarMap map = crowded();
@@ -78,7 +82,7 @@ class StarMapPainterTest {
         camera.flyTo(0, 0, scale);
         camera.finish();
         return new StarMapPainter(new Scene(map, look, List.of(), jumps, jumps, List.of(), Way.NONE, Set.of(),
-                Shortcuts.NONE, inRange, selected, -1, Set.of(), List.of(LEGEND)), camera, component);
+                Shortcuts.NONE, inRange, selected, -1, Set.of(), Map.of(), List.of(LEGEND)), camera, component);
     }
 
     @ParameterizedTest
@@ -188,7 +192,7 @@ class StarMapPainterTest {
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
 
         new StarMapPainter(new Scene(two, security, List.of(), stops, stops, List.of(), Way.NONE, Set.of(),
-                Shortcuts.NONE, null, -1, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
+                Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, component).paint(picture, 1);
 
         double from = camera.screenX(two.x(0));
         double to = camera.screenX(two.x(1));
@@ -239,7 +243,8 @@ class StarMapPainterTest {
     private BufferedImage paint(StarMap painted, StarMapLook security, Way other, Way pointed) {
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         new StarMapPainter(new Scene(painted, security, List.of(), List.of(), List.of(), List.of(other), pointed,
-                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
+                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, component)
+                .paint(picture, 1);
         return picture;
     }
 
@@ -252,7 +257,7 @@ class StarMapPainterTest {
 
         List<List<String>> names = Stream.of(Way.NONE, other).map(pointed -> new StarMapPainter(new Scene(map, look,
                 List.of(), List.of(), List.of(), List.of(other), pointed, Set.of(), Shortcuts.NONE, null, -1,
-                -1, Set.of(), List.of()), camera, component).texts().stream().map(Text::text)
+                -1, Set.of(), Map.of(), List.of()), camera, component).texts().stream().map(Text::text)
                 .filter(name -> name.startsWith("Long")).sorted().toList()).toList();
 
         assertEquals(List.of(List.of(), other.stops().stream().map(stop -> map.system(stop).name()).sorted()
@@ -290,7 +295,7 @@ class StarMapPainterTest {
 
     private Rectangle2D nameOf(int system, List<Integer> stops, List<Rectangle> reserved) {
         return new StarMapPainter(new Scene(map, look, List.of(), List.of(), stops, List.of(), Way.NONE, Set.of(),
-                Shortcuts.NONE, null, -1, -1, Set.of(), reserved), camera, component).texts().stream()
+                Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), reserved), camera, component).texts().stream()
                 .filter(text -> text.text().equals(map.system(system).name())).map(Text::area).findFirst()
                 .orElse(null);
     }
@@ -307,8 +312,8 @@ class StarMapPainterTest {
         List<int[]> pictures = IntStream.of(-1, jita).mapToObj(hovered -> {
             BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
             new StarMapPainter(new Scene(newEden, security, List.of(), List.of(), List.of(), List.of(), Way.NONE,
-                    Set.of(), Shortcuts.NONE, null, -1, hovered, Set.of(), List.of()), camera, component)
-                    .paint(picture, 1);
+                    Set.of(), Shortcuts.NONE, null, -1, hovered, Set.of(), Map.of(), List.of()), camera,
+                    component).paint(picture, 1);
             return picture.getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH);
         }).toList();
 
@@ -343,7 +348,8 @@ class StarMapPainterTest {
                 StarMapColors.ofTheme());
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         new StarMapPainter(new Scene(newEden, security, route, List.of(), List.of(), List.of(), Way.NONE, Set.of(),
-                shortcuts, null, selected, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
+                shortcuts, null, selected, -1, Set.of(), Map.of(), List.of()), camera, component)
+                .paint(picture, 1);
         return picture;
     }
 
@@ -412,8 +418,8 @@ class StarMapPainterTest {
         camera.finish();
 
         Set<String> names = new StarMapPainter(new Scene(map, look, route, List.of(), List.of(), List.of(), Way.NONE,
-                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), List.of()), camera, component).texts().stream()
-                .map(Text::text).collect(Collectors.toSet());
+                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, component).texts()
+                .stream().map(Text::text).collect(Collectors.toSet());
 
         assertTrue(names.containsAll(Stream.of(start + 1, start + 7).map(i -> map.system(i).name()).toList()),
                 names.toString());
@@ -443,5 +449,99 @@ class StarMapPainterTest {
                         .map(hue -> hasColor(picture, camera.screenX(newEden.x(i)), camera.screenY(newEden.y(i)),
                                 colors.hue(hue))).toList()).toList();
         assertEquals(List.of(List.of(true, false), List.of(false, true), List.of(true, true)), found);
+    }
+
+    private StarMapPainter withPins(double scale, Map<Integer, Pin> pins) {
+        camera.flyTo(0, 0, scale);
+        camera.finish();
+        return new StarMapPainter(new Scene(map, look, List.of(), List.of(), List.of(), List.of(), Way.NONE,
+                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), pins, List.of(LEGEND)), camera, component);
+    }
+
+    private Rectangle2D headOfThePin(int system) {
+        return PinMark.head(camera.screenX(map.x(system)), tipOfThePin(system));
+    }
+
+    private double tipOfThePin(int system) {
+        return camera.screenY(map.y(system)) - StarMapPainter.radius(look, camera.scale(), system)
+                - StarMapPainter.PIN_GAP;
+    }
+
+    private static Pin pin(String note) {
+        return new Pin(1, Tone.PINK, note);
+    }
+
+    private static Text written(StarMapPainter painter, String start) {
+        return painter.texts().stream().filter(text -> text.text().startsWith(start)).findFirst().orElseThrow();
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {16, 60})
+    void aPinStandsAboveItsSystemWhichKeepsItsColor(double scale) {
+        BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
+
+        StarMapPainter painter = withPins(scale, Map.of(MIDDLE, pin("")));
+        painter.paint(picture, 1);
+
+        assertTrue(painter.texts().stream().noneMatch(text -> text.text().isEmpty()));
+        StarMapColors colors = StarMapColors.ofTheme();
+        double x = camera.screenX(map.x(MIDDLE));
+        double middle = headOfThePin(MIDDLE).getCenterY();
+        assertTrue(isColor(picture, x - 0.5, middle - 0.5, colors.background()));
+        for (double away : new double[] {-5, 5}) {
+            assertTrue(isColor(picture, x + away, middle, colors.hue(StarMapColors.PINK)));
+            assertTrue(isColor(picture, x, middle + away, colors.hue(StarMapColors.PINK)));
+        }
+        assertEquals(look.fill(MIDDLE), new Color(picture.getRGB((int) x, (int) camera.screenY(map.y(MIDDLE)))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {16, 24, 31, 60, 90})
+    void theNoteOfAPinIsWrittenBesideItAndNothingCoversEither(double scale) {
+        StarMapPainter painter = withPins(scale, Map.of(MIDDLE, pin("Staging")));
+
+        Rectangle2D head = headOfThePin(MIDDLE);
+        Text note = written(painter, "Staging");
+        assertTrue(note.boxed());
+        assertEquals(head.getMaxX() + 3, note.room().getMinX(), 1);
+        assertTrue(note.room().getMinY() < head.getCenterY() && note.room().getMaxY() > head.getCenterY());
+        for (Text other : painter.texts()) {
+            assertFalse(other.room().intersects(head), other.text());
+            assertTrue(other == note || !other.room().intersects(note.room()), other.text());
+        }
+    }
+
+    @Test
+    void theNoteIsOnTheOtherSideOfItsPinAtTheEdgeOfTheMap() {
+        withPins(60, Map.of());
+        int last = IntStream.range(MIDDLE, MIDDLE + SIDE / 2)
+                .filter(i -> camera.screenX(map.x(i)) < WIDTH - 10).max().orElseThrow();
+
+        Text note = written(withPins(60, Map.of(last, pin("Where the freighter waits"))), "Where");
+
+        assertEquals(headOfThePin(last).getMinX() - 3, note.room().getMaxX(), 1);
+        assertTrue(note.room().getMinX() > 0);
+    }
+
+    @Test
+    void theNoteIsOnTheOtherSideOfItsPinWhenAnotherPinIsInTheWay() {
+        StarMapPainter painter = withPins(60, Map.of(MIDDLE, pin("Where the freighter waits"), MIDDLE + 1, pin("")));
+
+        Text note = written(painter, "Where");
+        assertEquals(headOfThePin(MIDDLE).getMinX() - 3, note.room().getMaxX(), 1);
+    }
+
+    @Test
+    void aLongNoteIsShortenedOnTheMap() {
+        Text note = written(withPins(60, Map.of(MIDDLE, pin("Fuel ".repeat(12)))), "Fuel");
+
+        assertTrue(note.text().startsWith("Fuel Fuel Fuel") && note.text().length() < 50, note.text());
+        assertTrue(note.area().getWidth() <= 220, "wide " + note.area().getWidth());
+    }
+
+    @Test
+    void aPinnedSystemIsNamedEvenWhenTheOthersAreTooSmallForNames() {
+        assertEquals(List.of(map.system(MIDDLE).name()), withPins(16, Map.of(MIDDLE, pin(""))).texts().stream()
+                .map(Text::text).filter(name -> name.startsWith("Long")).toList());
     }
 }
