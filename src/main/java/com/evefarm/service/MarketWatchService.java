@@ -7,6 +7,7 @@ import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.model.MarketPlace;
 import com.evefarm.model.OrderCompetition;
 
 import java.time.Clock;
@@ -140,7 +141,8 @@ public final class MarketWatchService {
 
     static OptionalDouble bestCompetitor(MarketOrderDto mine, List<MarketOrderDto> market, Set<Long> ownOrderIds) {
         DoubleStream prices = market.stream()
-                .filter(other -> other.isBuyOrder() == mine.isBuyOrder() && other.locationId() == mine.locationId())
+                .filter(other -> other.isBuyOrder() == mine.isBuyOrder() && (other.locationId() == mine.locationId()
+                        || MarketPlace.isSoldEverywhere(mine.typeId())))
                 .filter(other -> !ownOrderIds.contains(other.orderId()))
                 .mapToDouble(MarketOrderDto::price);
         return mine.isBuyOrder() ? prices.max() : prices.min();

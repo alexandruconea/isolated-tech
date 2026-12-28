@@ -12,6 +12,7 @@ import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.MarketOrderEntry;
 import com.evefarm.model.MarketOrderRow;
+import com.evefarm.model.MarketPlace;
 import com.evefarm.model.OrderCompetition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -98,6 +99,14 @@ class MarketWatchServiceTest {
                 .isEmpty());
         assertEquals(OptionalDouble.of(5.01), MarketWatchService.bestCompetitor(buy,
                 List.of(order(3, true, 5.01, JITA), order(4, true, 4.00, JITA)), Set.of()));
+    }
+
+    @Test
+    void plexCompetesWithEveryStationOfNewEden() {
+        MarketOrderDto mine = order(1, MarketPlace.PLEX, false, 5_600_000, JITA);
+
+        assertEquals(OptionalDouble.of(5_500_000), MarketWatchService.bestCompetitor(mine,
+                List.of(order(2, MarketPlace.PLEX, false, 5_500_000, AMARR)), Set.of()));
     }
 
     @Test

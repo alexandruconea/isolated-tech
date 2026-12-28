@@ -347,6 +347,10 @@ class EsiAnswersTest {
                           "volume_total": 2000000}]""", esi -> new MarketsApi(esi).listRegionOrders(10000002, 34),
                         List.of(new MarketOrderDto(4623824223L, 34, 1296000, 2000000, 9.9, false, null, null, 60005599,
                                 "2016-09-03T05:12:25Z", 90, "region", 1L, null, 30000053L, false, null))),
+                new Asked("GET /markets/19000001/history/?type_id=44992", "[]",
+                        esi -> new MarketsApi(esi).listRegionHistory(10000002, 44992), List.of()),
+                new Asked("GET /markets/19000001/orders/?order_type=sell&page=1&type_id=44992", "[]",
+                        esi -> new MarketsApi(esi).listRegionOrders(10000002, 44992, "sell"), List.of()),
                 new Asked("GET /industry/systems/", """
                         [{"cost_indices": [{"activity": "invention", "cost_index": 0.0048},
                                            {"activity": "manufacturing", "cost_index": 0.05}],
