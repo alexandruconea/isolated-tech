@@ -7,6 +7,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.awt.Shape;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,7 +27,23 @@ class ShapesTest {
             assertTrue(holds(shape, 5, 5));
             assertTrue(holds(shape, 95, 45));
         }
+        assertEquals(12, Shapes.arc(12));
         assertFalse(WindowGround.isShown());
+    }
+
+    @Nested
+    @ExtendWith(DenkLook.class)
+    class InDenk {
+
+        @Test
+        void noCornerIsRounderThanTheThemeAllows() {
+            assertEquals(4, Shapes.arc(12));
+            assertEquals(2, Shapes.arc(2));
+            for (Shape shape : new Shape[]{Shapes.box(0, 0, 100, 50, 10), Shapes.cell(0, 0, 100, 50, 10)}) {
+                assertTrue(holds(shape, 1, 1));
+                assertFalse(holds(shape, 0.1, 0.1));
+            }
+        }
     }
 
     @Nested

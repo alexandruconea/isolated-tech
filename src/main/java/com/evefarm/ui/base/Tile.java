@@ -42,7 +42,7 @@ public class Tile extends JPanel {
     }
 
     public static Color chosen(Component on) {
-        return UiColors.blend(Icons.accent(), on.getBackground(), 0.22);
+        return UiColors.themed("Tile.chosenBackground", UiColors.blend(Icons.accent(), on.getBackground(), 0.22));
     }
 
     private static Color tint(Component on, double share) {

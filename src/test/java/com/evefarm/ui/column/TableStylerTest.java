@@ -15,7 +15,9 @@ import javax.swing.table.TableCellRenderer;
 import java.awt.Component;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -83,13 +85,93 @@ class TableStylerTest {
     }
 
     @Test
+    void whatAPlayerCallsSomethingIsNoNumberBecauseItStartsWithOne() {
+        for (String title : List.of("3 Ishtar", "2112 Inc", "10x Rifter", "5 LPs", "1 of 2")) {
+            assertFalse(TableStyler.looksLikeNumber(title), title);
+        }
+    }
+
+    @Test
     void aTimeOrARangeStandsWhereTheRestOfItsColumnStands() {
         for (String text : List.of("0s", "45m", "13h", "2d", "2d 7h", "1 jump", "10 jumps", "Station")) {
             assertFalse(TableStyler.looksLikeNumber(text), text);
         }
-        for (String number : List.of("5 m3", "3 days", "10 runs", "1.5h")) {
+        for (String number : List.of("5 m3", "3 days", "1 day", "10 runs")) {
             assertTrue(TableStyler.looksLikeNumber(number), number);
         }
+    }
+
+    @Test
+    void aTitleStandsAboveTheNumbersOfItsColumn() {
+        ColumnTableModel<Double> model = new ColumnTableModel<>(List.of(
+                new ColumnDef<>("name", "Name", String.class, value -> "Caldari Navy", "Who it is with"),
+                new ColumnDef<>("standing", "Standing", String.class, value -> value == null ? "" : "" + value,
+                        "The standing"),
+                new ColumnDef<>("level", "Level", Integer.class, value -> 4, "The level"),
+                new ColumnDef<>("note", "Note", String.class, value -> null, "Nothing yet")));
+        JTable table = new JTable(model);
+        TableStyler.style(table);
+        model.setRows(Arrays.asList(null, -1.35));
+
+        assertEquals(List.of(SwingConstants.LEADING, SwingConstants.RIGHT, SwingConstants.RIGHT,
+                SwingConstants.LEADING), sidesOfTitles(table));
+        table.moveColumn(2, 0);
+        assertEquals(List.of(SwingConstants.RIGHT, SwingConstants.LEADING, SwingConstants.RIGHT,
+                SwingConstants.LEADING), sidesOfTitles(table));
+    }
+
+    @Test
+    void everyKindOfNumberHasItsTitleAboveIt() {
+        for (Class<?> kind : List.of(Long.class, Integer.class, Double.class, Count.class, Isk.class, Change.class,
+                Numeric.class)) {
+            assertEquals(List.of(SwingConstants.RIGHT), sidesOfTitles(tableOf(kind)), kind::getSimpleName);
+        }
+        for (Class<?> kind : List.of(String.class, Object.class, Boolean.class, Icon.class)) {
+            assertEquals(List.of(SwingConstants.LEADING), sidesOfTitles(tableOf(kind)), kind::getSimpleName);
+        }
+    }
+
+    private static JTable tableOf(Class<?> kind) {
+        JTable table = new JTable(new ColumnTableModel<>(List.<ColumnDef<String>>of(
+                new ColumnDef<>("only", "Only", kind, value -> value, "The only column"))));
+        TableStyler.style(table);
+        return table;
+    }
+
+    @Test
+    void theTitleStaysWhereItIsWhileNoRowIsShown() {
+        ColumnTableModel<String> model = new ColumnTableModel<>(List.of(
+                new ColumnDef<>("volume", "Volume", String.class, value -> value, "How much room it takes")));
+        JTable table = new JTable(model);
+        TableStyler.style(table);
+        model.setRows(List.of("1,250.00 m3"));
+        assertEquals(List.of(SwingConstants.RIGHT), sidesOfTitles(table));
+
+        model.setRows(List.of());
+        assertEquals(List.of(SwingConstants.RIGHT), sidesOfTitles(table));
+
+        model.setRows(List.of("Nothing to carry"));
+        assertEquals(List.of(SwingConstants.LEADING), sidesOfTitles(table));
+    }
+
+    @Test
+    void oneNumberAmongNamesDoesNotMoveTheTitle() {
+        ColumnTableModel<String> model = new ColumnTableModel<>(List.of(
+                new ColumnDef<>("title", "Title", String.class, value -> value, "What the player called it")));
+        JTable table = new JTable(model);
+        TableStyler.style(table);
+
+        model.setRows(List.of("1000", "", "Doctrine Ishtar", "Fuel"));
+        assertEquals(List.of(SwingConstants.LEADING), sidesOfTitles(table));
+
+        model.setRows(List.of("1000", "", "200", "Fuel"));
+        assertEquals(List.of(SwingConstants.RIGHT), sidesOfTitles(table));
+    }
+
+    private static List<Integer> sidesOfTitles(JTable table) {
+        return IntStream.range(0, table.getColumnCount()).mapToObj(column -> ((JLabel) table.getTableHeader()
+                .getDefaultRenderer().getTableCellRendererComponent(table, table.getColumnName(column), false, false,
+                        -1, column)).getHorizontalAlignment()).toList();
     }
 
     @Test

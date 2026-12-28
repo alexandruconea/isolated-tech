@@ -1,87 +1,46 @@
 # Isolated Tech
 
-Isolated Tech is a desktop app for Windows and Linux that keeps all your EVE Online characters in one place: assets and net worth over time, wallet journal and transactions, market orders, contracts, industry jobs, blueprints, mining ledger, what every ore, ice and gas is worth raw, compressed or refined with your own skills, the market of the game with the prices and the orders of everything sold on it, price histories, a comparison of markets, planetary colonies with what stops or fills up next, a planner that says what your characters can make on the planets of any constellation, a chart of everything planets make, loyalty points and LP store value, standings with factions, corporations and agents, a skill planner, your jump clones and implants, an industry calculator with invention, build or buy and reactions, NPC kills from your game logs, officer spawns and drops, agents, Abyssal Deadspace runs with a timer that starts and stops by itself, alerts when a player attacks, one of your characters is decloaked or your intel channels report a hostile nearby, and a map of New Eden with routes, a jump planner that uses your characters' skills, sovereignty, live kills and jumps, NPC stations with their services and agents, your own assets and characters, a button that sets your destination in the game, the hostiles your intel channels report, and an overlay that keeps the map above the game while you play. It has light and dark themes, and one that looks like the windows of the game, with its icons.
+A desktop app for Windows and Linux that keeps all your EVE Online characters in one place: what they own, what they earn and what to do next.
 
-The app was called EVE Farm until version 1.0.51. If you have that version, see [Coming from EVE Farm](#coming-from-eve-farm).
+![The pages of Isolated Tech, one after another: net worth, market, loyalty points, Abyss runs, map, industry, planets, mining and skills](docs/images/isolated-tech.gif)
+
+<sub>The characters and the numbers in the pictures are made up.</sub>
+
+**[Download](https://github.com/legatemalpais/isolated-tech/releases/latest)** · **[Guide, with pictures of every page](guide.md)**
+
+## What it does
+
+- **Values:** what your characters and corporations own, how it changed and where it is heading.
+- **Wallet:** journal, transactions, market orders and contracts, kept even after EVE stops showing them.
+- **Market:** the market of the game, with every order, the price history and the trade hubs side by side.
+- **LP Store:** what your loyalty points are worth in every offer, and what your missions bring in.
+- **NPC Kills:** your kills, officers and their drops, read from your game logs.
+- **Abyss:** a timer that starts and stops by itself, with the loot and the ISK per hour of every run.
+- **Map:** routes, jump drive plans, kills, sovereignty, your assets, the hostiles your intel channels report, and an overlay above the game.
+- **Industry:** what is worth building and what it costs, with invention, components and reactions.
+- **Planets:** when your colonies need you, and what your characters could make in any constellation.
+- **Mining:** what every ore, ice and gas is worth raw, compressed or refined, and everything you mined.
+- **Standings and Skills:** standings, agents, skill plans, implants and jump clones.
+- **Alerts:** a notification or a voice when a player attacks you, you are decloaked or a hostile is close.
+- **Themes:** light, dark, and one with the look and the icons of the game.
 
 ## Download
 
-**Windows**
+**Windows:** download `IsolatedTech-<version>-win64.zip` from the [latest release](https://github.com/legatemalpais/isolated-tech/releases/latest), unzip it anywhere and run `IsolatedTech.exe`.
 
-1. Download `IsolatedTech-<version>-win64.zip` from the [latest release](https://github.com/alexandruconea/isolated-tech/releases/latest).
-2. Unzip it anywhere, for example `C:\Games\IsolatedTech`, and run `IsolatedTech.exe`. Java is included, so there is nothing else to install.
+**Linux** (64-bit): download `IsolatedTech-<version>-linux-x64.tar.gz` from the [latest release](https://github.com/legatemalpais/isolated-tech/releases/latest), extract it anywhere and run `IsolatedTech/bin/IsolatedTech`. It needs `libsecret` and a keyring, which most desktops already have. On Ubuntu, Debian or Mint, `sudo apt install libsecret-1-0 gnome-keyring` adds them.
 
-**Linux** (64-bit)
-
-1. Download `IsolatedTech-<version>-linux-x64.tar.gz` from the [latest release](https://github.com/alexandruconea/isolated-tech/releases/latest).
-2. Extract it anywhere, for example with `tar -xzf IsolatedTech-<version>-linux-x64.tar.gz -C ~/Applications`, and run `IsolatedTech/bin/IsolatedTech`. Java is included. `IsolatedTech/add-to-menu.sh` adds Isolated Tech to your applications menu.
-3. Isolated Tech keeps the key to your EVE logins in your desktop keyring (GNOME Keyring, KWallet or another Secret Service keyring), so it needs `libsecret`. Most desktops already have it; on Ubuntu, Debian or Mint, `sudo apt install libsecret-1-0 gnome-keyring` adds it.
-4. Optional: `speech-dispatcher` or `espeak-ng` for the aggro voice in the **Abyss** tab, and `notify-send` (package `libnotify-bin` on Ubuntu) for notifications.
-
-EVE run through Steam (Proton), Lutris, Bottles, Heroic or Wine is found by itself. If the Gamelogs folder isn't found, set it in **Options → Settings...**.
-
-Then open **File → Characters... → Add Character...** and log in with your EVE account in the browser window that opens.
+Java is included, so there is nothing else to install. Open **File > Characters... > Add Character...** and log in with your EVE account in the browser window that opens. After that, Isolated Tech tells you when there is a new version and installs it when you say so.
 
 ## Coming from EVE Farm
 
-EVE Farm (version 1.0.51 and older) can't install Isolated Tech by itself, so download it once:
+Isolated Tech was called EVE Farm until version 1.0.51. EVE Farm can't install it by itself, so make a backup in EVE Farm with **Options > Backup Data...**, close it, then download Isolated Tech and run it. Your characters, logins and history are already there, and EVE Farm can't open them anymore afterwards.
 
-1. In EVE Farm, make a backup with **Options → Backup Data...**, then close it. If it is in the tray, right-click its icon and choose **Exit**.
-2. Download Isolated Tech and unpack it, as described above.
-3. Run it. Your characters, logins and history are already there, because both use the same data. EVE Farm can't open that data anymore afterwards.
-4. Shortcuts to `EVEFarm.exe` still start the old app, so make new ones. On Linux, run `IsolatedTech/add-to-menu.sh` to replace the entry in your applications menu.
-5. You can now delete the old `EVEFarm` folder. **Don't delete the `.evefarm` folder in your user folder: that is your data**, and it keeps its old name.
-
-## Updates
-
-Isolated Tech checks for a new version when it starts and once a day. **Help → Check for Updates...** checks right away. An update is only downloaded from this repository's releases, and only installed when its signature matches the release key built into the app. Your data is backed up before the new version is installed.
-
-Every release after 1.3.0 also has a public record of the code and the build that made it. With the [GitHub CLI](https://cli.github.com), `gh attestation verify <file> --repo alexandruconea/isolated-tech` checks a zip or `.tar.gz` you downloaded against it.
+**Don't delete the `.evefarm` folder in your user folder: that is your data.** The guide has [all the steps](guide.md#coming-from-eve-farm).
 
 ## Your data
 
-Everything stays on your computer, in `%USERPROFILE%\.evefarm` on Windows and `~/.evefarm` on Linux (readable only by your user), a folder that still has the old name of the app:
-
-- `evefarm.db` holds your characters, history and settings;
-- `backups` holds automatic daily backups (the last 7 days and one per month for a year). Each backup also keeps your EVE Gamelogs, and restoring it puts them back in the Gamelogs folder;
-- `logs` holds the log files.
-
-EVE only shows the last 30 to 90 days of most history, so Isolated Tech saves it as it updates and keeps it for as long as you keep the app: wallet journal and transactions, closed market orders (**Show closed orders** in **Wallet > Market Orders**), finished contracts with their items, finished industry jobs, everything you mined (**Mining > Ledger**), every change in your loyalty points (**LP History...** in the LP Store tab), and your whole asset list as it was at the end of each month (**Show** at the bottom of **Values > Assets**).
-
-**Options → Settings...** can copy every automatic backup to a second folder, such as a cloud-synced one. **Options → Backup Data...** and **Restore Data...** create or restore a backup by hand.
-
-Isolated Tech logs in through the official EVE SSO (OAuth 2.0 with PKCE), so it never sees your password. Login tokens are encrypted: on Windows with DPAPI, so only your Windows account can read them; on Linux with a key kept in your desktop keyring.
-
-## Privacy
-
-Isolated Tech has no telemetry and sends nothing to its developer. It only connects to:
-
-- EVE's official login and API (`login.eveonline.com`, `esi.evetech.net`), for the characters you add and for what EVE shows to everyone, such as prices and who holds each system;
-- Fuzzwork (`www.fuzzwork.co.uk`, `market.fuzzwork.co.uk`), for market prices and EVE's static data;
-- Adam4EVE (`static.adam4eve.eu`), only when EVE doesn't say where one of your places is, for its public list of player structures. The whole list is downloaded, so Adam4EVE doesn't learn which places are yours;
-- EvE-Scout (`api.eve-scout.com`), only while **Thera and Turnur** is ticked in the **Map** tab, or **Thera** or **Turnur** for its routes, for the list of their wormholes. EvE-Scout doesn't learn where you are or where you are going;
-- Janice (`janice.e-351.com`), only if you choose it as your price provider;
-- `images.evetech.net`, for the pictures of the items, stations, characters, agents, corporations, alliances and factions you see in the app;
-- GitHub (`api.github.com`, `github.com`), to check for and download updates. You can turn the automatic check off in **Options → Settings...**.
-
-A character's location and ship are read every 10 seconds while you track Abyss runs for it in the **Abyss** tab. If you tick **My characters** in the **Map** tab, or leave **Your other characters** on in the settings of its overlay, where your characters are is also read once a minute while the map or its overlay is open, and the character you choose under **Follow:** there is read every 5 seconds. At any other time Isolated Tech doesn't ask. It saves the runs it detects (start, length and ship), not where the character has been. While tracking runs, it also checks the clipboard every second, so that a cargo list you copy in EVE counts as the cargo before or after a run. Anything that isn't a list of EVE items is ignored and never saved.
-
-While the overlay of the map is on, Isolated Tech hears its shortcuts (**Alt+M** and **Alt+Shift+M**, or the ones you choose) even when another program is in front, and no other keys. If you show the overlay only while EVE is in front, it also looks at the title of the window in front twice a second, without saving it.
-
-The only thing Isolated Tech changes in the game is the route of your autopilot, and only when you set it from the **Map** tab.
-
-Your corporation's wallets, journal, transactions, assets, market orders, contracts, industry jobs and blueprints are only read for the characters you add with **Also read the corporation** in **File → Characters...**, and only as far as their corporation roles allow (Director for the assets and blueprints, Accountant or Junior Accountant for the wallets, Accountant or Trader for the market orders, Factory Manager for the industry jobs; the contracts need no role).
-
-The aggro voice in the **Abyss** tab reads your characters' Gamelogs on this computer and speaks with your system's voice (Windows' own voice, or speech-dispatcher or espeak-ng on Linux) when NPCs start shooting at one of your characters. It only plays a sound; it never sends anything or acts in the game for you. The alerts of **Options → Alerts...** read the same files the same way, while Isolated Tech runs, and tell you with a desktop notification or that voice.
-
-The **Intel** tab of the **Map** reads the chat logs EVE writes on this computer: only the channels you choose there, and the Local of your characters to know which system each is in. Nothing from them is sent anywhere or saved.
-
-## Uninstalling
-
-1. Close Isolated Tech.
-2. Delete the folder you unzipped it into. Isolated Tech doesn't install anything else and doesn't change system settings.
-3. To remove your data too, delete `%USERPROFILE%\.evefarm` (`~/.evefarm` on Linux). This also deletes the automatic backups, so copy any you want to keep first. On Linux, also delete **Isolated Tech login key** from your keyring (for example in Passwords and Keys or KWallet Manager); it is called **EVE Farm login key** if you added your first character before version 1.1.0.
-4. If you used **Copy EVE Settings...**, the EVE files it replaced are kept in a `.evefarm-backups` folder inside EVE's settings folder (`%LOCALAPPDATA%\CCP\EVE\..._tranquility` on Windows, `drive_c/users/<user>/AppData/Local/CCP/EVE/..._tranquility` in EVE's Proton or Wine folder on Linux, where it is a hidden folder). Delete it when you no longer need them.
+Everything stays on your computer. You log in on EVE's own page, so Isolated Tech never sees your password, and it keeps your logins encrypted. It has no telemetry and sends nothing to its developer. The guide says [what it connects to](guide.md#your-data-and-privacy), how it makes [backups](guide.md#backups-and-restoring) and how to [uninstall it](guide.md#uninstalling).
 
 ## Building from source
 
@@ -90,15 +49,7 @@ You need JDK 25, on 64-bit (x64) Windows or Linux. The app you build only runs o
 - `mvnw.cmd verify` (Windows) or `./mvnw verify` (Linux) builds the app and runs the tests.
 - `packaging\build-exe.cmd` creates `IsolatedTech.exe` and the release zip in `packaging\dist`.
 - `sh packaging/linux/package.sh <version>`, on Linux after `./mvnw verify`, creates the Linux app and its `.tar.gz` in `dist`.
-
-## Examples:
-<img width="1491" height="986" alt="Values" src="https://github.com/user-attachments/assets/c77adace-76bc-46c6-96aa-fb21ad5d79fb" />
-<img width="1491" height="986" alt="LP Store" src="https://github.com/user-attachments/assets/a7412728-e5b3-42ec-b572-ee0cb52dfdb2" />
-<img width="1568" height="1198" alt="image" src="https://github.com/user-attachments/assets/7eee625d-a803-4b81-87de-bc8f7ae26272" />
-<img width="1568" height="1198" alt="image" src="https://github.com/user-attachments/assets/75989c67-d7fb-458d-a7b0-e4cb6e771455" />
-<img width="1488" height="981" alt="NPC Hunt" src="https://github.com/user-attachments/assets/2bdd4d0f-3410-4b67-b39a-7e0005c89267" />
-<img width="1780" height="884" alt="image" src="https://github.com/user-attachments/assets/3b492a16-e08c-44ac-a07c-7388e85da428" />
-
+- `mvnw.cmd test -Dtest=MakePictures` makes the pictures of this page and of the guide again. [How it works](docs/README.md).
 
 ## License
 
@@ -107,6 +58,8 @@ Isolated Tech's own code is released under the [MIT License](LICENSE). The licen
 The icons are from Font Awesome Free by Fonticons, Inc., under the Creative Commons Attribution 4.0 License. See [fontawesome.com/license/free](https://fontawesome.com/license/free) ([copy](src/main/resources/icons/fontawesome/LICENSE.txt)).
 
 The New Eden theme uses icons of the EVE Online client, which belong to CCP hf., and a changed copy of the font Saira Semi Condensed by the Saira Project Authors, under the SIL Open Font License 1.1. See the [notice about the icons](src/main/resources/icons/eve/NOTICE.txt) and the [license of the font](src/main/resources/fonts/OFL.txt).
+
+The Denk theme uses the font IBM Plex Sans by IBM Corp., under the SIL Open Font License 1.1. See the [license of the font](src/main/resources/fonts/IBMPlexSans-OFL.txt).
 
 ## Trademarks
 

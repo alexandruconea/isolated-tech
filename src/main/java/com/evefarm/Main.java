@@ -10,6 +10,7 @@ import com.evefarm.ui.AdwaitaLaf;
 import com.evefarm.ui.ComboBoxFocus;
 import com.evefarm.ui.CompactMenuItemUI;
 import com.evefarm.ui.CompactToolTips;
+import com.evefarm.ui.DenkLaf;
 import com.evefarm.ui.EveLaf;
 import com.evefarm.ui.LightLaf;
 import com.evefarm.ui.MainFrame;
@@ -197,6 +198,8 @@ public final class Main {
                 UIManager.setLookAndFeel(new NewEdenLaf());
             } else if ("adwaita".equals(theme)) {
                 UIManager.setLookAndFeel(new AdwaitaLaf());
+            } else if ("denk".equals(theme)) {
+                UIManager.setLookAndFeel(new DenkLaf());
             } else if (SettingsDao.WINDOWS_CLASSIC_THEME.equals(theme) && Platform.isWindows()) {
                 UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
                 CompactMenuItemUI.install();

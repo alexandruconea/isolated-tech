@@ -55,23 +55,26 @@ public final class UpdateService {
         }
         String assetName = layout == null ? null : layout.assetName(version);
         JsonNode download = null;
-        JsonNode signature = null;
+        boolean signed = false;
         for (JsonNode asset : release.path("assets")) {
             String name = asset.path("name").asText("");
             if (name.equals(assetName)) {
                 download = asset;
             } else if (name.equals(assetName + ".sig")) {
-                signature = asset;
+                signed = true;
             }
         }
+        // GitHub answers with the newest name of the account, but our own address goes on working after a rename.
+        String releases = AppInfo.HOME_PAGE + "/releases/";
+        String file = releases + "download/" + tag + "/" + assetName;
         return Optional.of(new ReleaseInfo(
                 version,
                 release.path("body").asText(""),
-                release.path("html_url").asText(AppInfo.HOME_PAGE + "/releases"),
+                releases + "tag/" + tag,
                 assetName,
-                download == null ? null : download.path("browser_download_url").asText(null),
+                download == null ? null : file,
                 download == null ? 0 : download.path("size").asLong(0),
-                signature == null ? null : signature.path("browser_download_url").asText(null)));
+                signed ? file + ".sig" : null));
     }
 
     public boolean isAutoCheckEnabled() {

@@ -107,7 +107,7 @@ public final class FilterBarPanel extends JPanel {
         countLabel.setForeground(UiColors.muted());
         countLabel.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
 
-        JPanel toolbar = new JPanel(new WrapFlowLayout(2, 2));
+        JPanel toolbar = new JPanel(new WrapFlowLayout(2, 2, searchField));
         if (!iconInSearchField) {
             JLabel searchLabel = new JLabel("Search:", Icons.SEARCH, SwingConstants.LEADING);
             searchLabel.setLabelFor(searchField);

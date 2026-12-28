@@ -11,11 +11,19 @@ import java.awt.Insets;
 
 public final class WrapFlowLayout extends FlowLayout {
 
+    private static final double NARROWEST = 0.6;
+
+    private final Component givingWay;
     private int requested = -1;
     private int plannedWidth;
 
     public WrapFlowLayout(int hgap, int vgap) {
+        this(hgap, vgap, null);
+    }
+
+    public WrapFlowLayout(int hgap, int vgap, Component givingWay) {
         super(LEFT, hgap, vgap);
+        this.givingWay = givingWay;
     }
 
     @Override
@@ -26,7 +34,7 @@ public final class WrapFlowLayout extends FlowLayout {
     private Dimension sizeAt(Container target, int width) {
         synchronized (target.getTreeLock()) {
             Dimension single = super.preferredLayoutSize(target);
-            if (width <= 0 || single.width <= width) {
+            if (width <= 0 || single.width - roomToGive() <= width) {
                 return single;
             }
             Insets insets = target.getInsets();
@@ -55,6 +63,26 @@ public final class WrapFlowLayout extends FlowLayout {
         }
     }
 
+    private int roomToGive() {
+        return givingWay == null || !givingWay.isVisible() ? 0
+                : (int) (givingWay.getPreferredSize().width * (1 - NARROWEST));
+    }
+
+    private void layOutOnOneLine(Container target, Dimension single) {
+        Insets insets = target.getInsets();
+        int top = insets.top + getVgap();
+        int height = single.height - insets.top - insets.bottom - getVgap() * 2;
+        int x = insets.left + getHgap();
+        for (Component component : target.getComponents()) {
+            if (component.isVisible()) {
+                Dimension size = component.getPreferredSize();
+                int width = component == givingWay ? size.width - (single.width - target.getWidth()) : size.width;
+                component.setBounds(x, top + (height - size.height) / 2, width, size.height);
+                x += width + getHgap();
+            }
+        }
+    }
+
     public static JPanel group(Component... components) {
         JPanel group = new JPanel(new FlowLayout(LEFT, 6, 0));
         for (Component component : components) {
@@ -80,7 +108,15 @@ public final class WrapFlowLayout extends FlowLayout {
 
     @Override
     public void layoutContainer(Container target) {
-        super.layoutContainer(target);
+        synchronized (target.getTreeLock()) {
+            Dimension single = super.preferredLayoutSize(target);
+            int missing = single.width - target.getWidth();
+            if (missing > 0 && missing <= roomToGive()) {
+                layOutOnOneLine(target, single);
+            } else {
+                super.layoutContainer(target);
+            }
+        }
         int needed = preferredLayoutSize(target).height;
         boolean planned = needed == sizeAt(target, plannedWidth).height;
         plannedWidth = target.getWidth();

@@ -99,6 +99,7 @@ final class PlanetPlannerPanel extends TabPanel implements Planning {
         bar.add(second, BorderLayout.CENTER);
         bar.add(status, BorderLayout.SOUTH);
         add(bar, BorderLayout.NORTH);
+        TabBox.ofPage(tabs);
         add(tabs, BorderLayout.CENTER);
     }
 

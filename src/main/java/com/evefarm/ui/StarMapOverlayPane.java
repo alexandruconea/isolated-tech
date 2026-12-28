@@ -295,8 +295,7 @@ final class StarMapOverlayPane extends ScrolledPanel {
     private JComponent slider(int least, int most, IntSupplier value, IntConsumer change, IntFunction<String> text) {
         JSlider slider = new JSlider(least, most);
         slider.setPreferredSize(new Dimension(SLIDER_WIDTH, slider.getPreferredSize().height));
-        JLabel label = new JLabel(WIDEST_VALUE);
-        label.setPreferredSize(label.getPreferredSize());
+        JLabel label = new SteadyLabel(WIDEST_VALUE);
         label.setHorizontalAlignment(JLabel.TRAILING);
         slider.addChangeListener(e -> changed(() -> change.accept(slider.getValue())));
         shown.add(() -> {

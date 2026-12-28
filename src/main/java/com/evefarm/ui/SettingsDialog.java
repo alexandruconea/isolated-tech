@@ -68,13 +68,13 @@ public final class SettingsDialog extends JDialog {
 
     static List<String> themeKeys(boolean windows) {
         return windows ? List.of(SettingsDao.DEFAULT_LAF_THEME, "flatlaf-dark", "eve", "new-eden", "adwaita",
-                SettingsDao.WINDOWS_CLASSIC_THEME)
-                : List.of(SettingsDao.DEFAULT_LAF_THEME, "flatlaf-dark", "eve", "new-eden", "adwaita");
+                "denk", SettingsDao.WINDOWS_CLASSIC_THEME)
+                : List.of(SettingsDao.DEFAULT_LAF_THEME, "flatlaf-dark", "eve", "new-eden", "adwaita", "denk");
     }
 
     static String[] themeNames(boolean windows) {
-        return windows ? new String[]{"Light", "Dark", "EVE", "New Eden", "Adwaita", "Windows Classic"}
-                : new String[]{"Light", "Dark", "EVE", "New Eden", "Adwaita"};
+        return windows ? new String[]{"Light", "Dark", "EVE", "New Eden", "Adwaita", "Denk", "Windows Classic"}
+                : new String[]{"Light", "Dark", "EVE", "New Eden", "Adwaita", "Denk"};
     }
 
     public SettingsDialog(Frame owner, SettingsDao settingsDao) {

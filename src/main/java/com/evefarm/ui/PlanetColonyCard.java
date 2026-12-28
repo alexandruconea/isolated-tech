@@ -18,7 +18,10 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -130,19 +133,32 @@ final class PlanetColonyCard {
                 + "level " + design.site().commandCenter().level() + ". It costs " + Figures.isk(design.cost()));
         Column footer = new Column();
         footer.stack(buildings, 0);
-        footer.stack(load("CPU", design.cpu(), design.site().commandCenter().cpu(), "tf"), ROW_GAP);
-        footer.stack(load("Power", design.power(), design.site().commandCenter().power(), "MW"), ROW_GAP);
+        footer.stack(loads(design), 0);
         footer.setBorder(BorderFactory.createEmptyBorder(0, 0, PADDING, 0));
         return footer;
     }
 
-    private static JComponent load(String name, double used, int most, String unit) {
-        JLabel label = UiColors.mutedLabel(name);
-        label.setPreferredSize(UiColors.mutedLabel("Power").getPreferredSize());
-        JComponent load = row(label, new ShareBar(used / most),
+    private static JComponent loads(ColonyDesign design) {
+        JPanel loads = transparent(new JPanel(new GridBagLayout()));
+        addLoad(loads, "CPU", design.cpu(), design.site().commandCenter().cpu(), "tf");
+        addLoad(loads, "Power", design.power(), design.site().commandCenter().power(), "MW");
+        return loads;
+    }
+
+    private static void addLoad(JPanel loads, String name, double used, int most, String unit) {
+        String toolTip = Text.count(Math.round(used)) + " of " + Text.count(most) + " " + unit;
+        List<JComponent> parts = List.of(UiColors.mutedLabel(name), new ShareBar(used / most),
                 UiColors.mutedLabel(Math.round(used / most * 100) + "%"));
-        load.setToolTipText(Text.count(Math.round(used)) + " of " + Text.count(most) + " " + unit);
-        return load;
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = loads.getComponentCount() / parts.size();
+        for (JComponent part : parts) {
+            part.setToolTipText(toolTip);
+            c.weightx = part instanceof ShareBar ? 1 : 0;
+            c.fill = part instanceof ShareBar ? GridBagConstraints.HORIZONTAL : GridBagConstraints.NONE;
+            c.anchor = part == parts.getFirst() ? GridBagConstraints.WEST : GridBagConstraints.EAST;
+            c.insets = new Insets(ROW_GAP, part == parts.getFirst() ? 0 : CardParts.GAP, 0, 0);
+            loads.add(part, c);
+        }
     }
 
     static List<String> jobs(Colony colony, PlanetChains chains) {

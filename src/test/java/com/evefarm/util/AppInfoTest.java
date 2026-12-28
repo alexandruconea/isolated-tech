@@ -1,6 +1,16 @@
 package com.evefarm.util;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,5 +31,15 @@ class AppInfoTest {
     void theBuildStampsTheVersionFromThePom() {
         assertTrue(AppInfo.version().matches("\\d+\\.\\d+\\.\\d+"), "was: " + AppInfo.version());
         assertTrue(AppInfo.userAgent().startsWith("IsolatedTech/" + AppInfo.version() + " (+https://github.com/"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"README.md", "guide.md"})
+    void theTextsLeadToTheProjectTheAppIsUpdatedFrom(String text) throws IOException {
+        Set<String> projects = Pattern.compile("[\\w.-]+/isolated-tech\\b(?!\\.gif)")
+                .matcher(Files.readString(Path.of(text))).results()
+                .map(MatchResult::group).collect(Collectors.toSet());
+
+        assertEquals(Set.of(AppInfo.REPOSITORY), projects);
     }
 }

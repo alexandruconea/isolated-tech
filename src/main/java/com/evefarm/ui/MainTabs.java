@@ -62,6 +62,7 @@ final class MainTabs {
         this.onContextMenu = onContextMenu;
         strip.setOpaque(false);
         strip.setLayout(new StripLayout());
+        TabBox.spaceAround(strip);
     }
 
     JComponent strip() {
@@ -352,6 +353,7 @@ final class MainTabs {
                 g.setColor(fill);
                 g.fillRect(0, 0, getWidth(), getHeight());
             }
+            TabBox.paint(g, 0, 0, getWidth(), getHeight(), this == buttons.getFirst());
             if (isSelected) {
                 g.setColor(accent);
                 g.fillRect(2, getHeight() - UNDERLINE_HEIGHT, getWidth() - 4, UNDERLINE_HEIGHT);

@@ -35,6 +35,7 @@ final class LegalFooter {
             + "License.\n\n"
             + "The New Eden theme uses icons of the EVE Online client, which belong to CCP hf., and a changed copy of "
             + "the font Saira Semi Condensed by the Saira Project Authors, under the SIL Open Font License 1.1.\n\n"
+            + "The Denk theme uses the font IBM Plex Sans by IBM Corp., under the SIL Open Font License 1.1.\n\n"
             + "© 2014 CCP hf. All rights reserved. \"EVE\", \"EVE Online\", \"CCP\", and all related logos and "
             + "images are trademarks or registered trademarks of CCP hf.\n\n"
             + "Isolated Tech is an independent, fan-made application that uses the official EVE Online APIs under the "

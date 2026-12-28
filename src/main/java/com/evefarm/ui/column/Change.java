@@ -3,7 +3,7 @@ package com.evefarm.ui.column;
 import java.util.Comparator;
 import java.util.Locale;
 
-public record Change(Double share) implements Comparable<Change>, Signed {
+public record Change(Double share) implements Comparable<Change>, Numeric, Signed {
 
     private static final double STEADY = 0.0005;
     private static final Comparator<Change> ORDER =

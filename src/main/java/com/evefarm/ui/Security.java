@@ -1,10 +1,11 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.SolarSystem;
+import com.evefarm.ui.column.Numeric;
 
 import java.util.Locale;
 
-record Security(double value) implements Comparable<Security> {
+record Security(double value) implements Comparable<Security>, Numeric {
 
     static Security of(double security) {
         return new Security(SolarSystem.rounded(security));

@@ -30,6 +30,7 @@ final class RefiningPanel extends TabPanel {
         needs = new RefiningNeedsTab(appContext.tableServices, appContext.settingsDao, openHistory);
         yields = new RefiningYieldsTab(appContext.tableServices, appContext.refiningService);
         JTabbedPane tabs = new JTabbedPane();
+        TabBox.ofPage(tabs);
         tabs.addTab("What you have", null, pile, "What your ore, ice and gas bring refined, raw or compressed");
         tabs.addTab("What you need", null, needs, "The cheapest ore to buy for the minerals you need");
         tabs.addTab("Yields", null, yields, "How well each of your characters refines");

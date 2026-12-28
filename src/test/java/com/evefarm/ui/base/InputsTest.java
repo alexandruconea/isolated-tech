@@ -1,12 +1,17 @@
 package com.evefarm.ui.base;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.FlatDarkLaf;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JFormattedTextField;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
+import javax.swing.LookAndFeel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.UIManager;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.text.ParseException;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InputsTest {
+
+    private static final String HINT = "Find a system, constellation or region";
 
     @Test
     void amountsHaveNoArrowsAndUseThousandsSeparators() {
@@ -47,6 +54,63 @@ class InputsTest {
             assertEquals(2_500.0, typed(spinner, "2,500"), tag);
             assertNull(typed(spinner, "2.5"), tag);
         });
+    }
+
+    @Test
+    void aSearchFieldIsWideEnoughForItsHint() throws Exception {
+        LookAndFeel before = UIManager.getLookAndFeel();
+        UIManager.setLookAndFeel(new FlatDarkLaf());
+        try {
+            JTextField narrow = new JTextField(4);
+            JTextField wide = new JTextField(60);
+            JTextField stretched = new JTextField();
+            for (JTextField field : List.of(narrow, wide, stretched)) {
+                assertTrue(Inputs.search(field, HINT));
+            }
+
+            int hint = narrow.getFontMetrics(narrow.getFont()).stringWidth(HINT);
+            assertTrue(narrow.getColumns() > 4 && narrow.getPreferredSize().width > hint);
+            assertEquals(60, wide.getColumns());
+            assertEquals(0, stretched.getColumns(), "its page gives it its width");
+        } finally {
+            UIManager.setLookAndFeel(before);
+        }
+    }
+
+    @Test
+    void aSearchFieldIsMeasuredAgainInTheLettersOfTheWindowThatShowsIt() throws Exception {
+        LookAndFeel before = UIManager.getLookAndFeel();
+        UIManager.setLookAndFeel(new FlatDarkLaf());
+        try {
+            JTextField field = new JTextField(4) {
+                @Override
+                public FontMetrics getFontMetrics(Font font) {
+                    return isDisplayable() ? letters(font, 10, 197) : letters(font, 11, 186);
+                }
+            };
+            Inputs.search(field, HINT);
+            assertEquals(19, field.getColumns());
+
+            field.addNotify();
+
+            assertEquals(22, field.getColumns());
+        } finally {
+            UIManager.setLookAndFeel(before);
+        }
+    }
+
+    private static FontMetrics letters(Font font, int column, int hint) {
+        return new FontMetrics(font) {
+            @Override
+            public int charWidth(char letter) {
+                return column;
+            }
+
+            @Override
+            public int stringWidth(String text) {
+                return hint;
+            }
+        };
     }
 
     private static JFormattedTextField field(JSpinner spinner) {

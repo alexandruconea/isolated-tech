@@ -20,6 +20,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
@@ -63,7 +64,7 @@ public abstract class CardTable extends JTable {
 
     public void showAsCards() {
         setRowHeight(ROW_HEIGHT);
-        setShowVerticalLines(false);
+        setShowGrid(false);
         setIntercellSpacing(new Dimension());
     }
 
@@ -189,8 +190,16 @@ public abstract class CardTable extends JTable {
     }
 
     private Border padding(boolean head, int column) {
-        return BorderFactory.createEmptyBorder(0, (column == 0 ? CARD_PADDING : CELL_PADDING) + indent(head, column),
-                0, paddingAfter(column));
+        return BorderFactory.createEmptyBorder(0, paddingBefore(column) + indent(head, column), 0,
+                paddingAfter(column));
+    }
+
+    Insets titleInsets(Insets own, int column) {
+        return new Insets(own.top, paddingBefore(column), own.bottom, paddingAfter(column));
+    }
+
+    private static int paddingBefore(int column) {
+        return column == 0 ? CARD_PADDING : CELL_PADDING;
     }
 
     protected int paddingAfter(int column) {

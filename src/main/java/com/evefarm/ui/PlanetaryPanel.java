@@ -84,7 +84,7 @@ public final class PlanetaryPanel extends TabPanel {
     private final JComboBox<Sort> sortCombo = new JComboBox<>(Sort.values());
     private final JCheckBox onlyAttentionBox = new JCheckBox("Only colonies that need attention");
     private final JSlider forwardSlider = new JSlider(0, FAST_FORWARD_HOURS, 0);
-    private final JLabel whenLabel = new JLabel();
+    private final JLabel whenLabel = new SteadyLabel("In 14d 0h (0000-00-00 00:00)");
     private final JButton nowButton = new JButton("Back to Now");
     private final JLabel summaryLabel = UiColors.mutedLabel(" ");
     private final JLabel scopeLabel = new JLabel();
@@ -144,8 +144,6 @@ public final class PlanetaryPanel extends TabPanel {
         forwardSlider.setToolTipText("See your colonies as they will be later, if you change nothing: what stops, "
                 + "what fills up and when");
         forwardSlider.getAccessibleContext().setAccessibleName("Fast-forward");
-        whenLabel.setText("In 14d 0h (0000-00-00 00:00)");
-        whenLabel.setPreferredSize(whenLabel.getPreferredSize());
 
         JPanel filters = new JPanel(new WrapFlowLayout(12, 4));
         filters.add(WrapFlowLayout.group(new JLabel("Character:"), characterCombo));

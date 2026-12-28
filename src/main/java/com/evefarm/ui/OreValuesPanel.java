@@ -160,6 +160,7 @@ final class OreValuesPanel extends TabPanel {
         bar.addPartBelow(ofMining(spaces));
         bar.addPartBelow(ofMining(WrapFlowLayout.group(improvedBox)));
         add(bar, BorderLayout.NORTH);
+        TabBox.ofPage(tabs);
         add(tabs, BorderLayout.CENTER);
     }
 

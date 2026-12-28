@@ -145,7 +145,7 @@ class MainTest {
 
     @ParameterizedTest
     @CsvSource({"system, LightLaf", "flatlaf-dark, FlatDarkLaf", "eve, EveLaf", "new-eden, NewEdenLaf",
-            "adwaita, AdwaitaLaf"})
+            "adwaita, AdwaitaLaf", "denk, DenkLaf"})
     void theThemeOfTheSettingsIsInstalled(String theme, String look) throws Exception {
         LookAndFeel before = UIManager.getLookAndFeel();
         try (LogLines log = new LogLines("com.evefarm")) {

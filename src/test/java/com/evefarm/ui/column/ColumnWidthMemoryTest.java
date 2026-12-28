@@ -119,6 +119,26 @@ class ColumnWidthMemoryTest {
         assertEquals("", rendered.getText());
     }
 
+    @Test
+    void aColumnNarrowedToItsPictureHasNoDotsForATitle() throws Exception {
+        JTable table = itemsTable();
+        ColumnWidthMemory.install(table, "items", dao);
+        assertEquals("Name", title(table, "name"));
+
+        drag(table, column(table, "name"), 20);
+
+        assertEquals("", title(table, "name"));
+        assertEquals("Price", title(table, "price"));
+        drag(table, column(table, "name"), 200);
+        assertEquals("Name", title(table, "name"));
+    }
+
+    private static String title(JTable table, String key) {
+        return ((JLabel) table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(table,
+                column(table, key).getHeaderValue(), false, false, -1, table.getColumnModel().getColumnIndex(key)))
+                .getText();
+    }
+
     private static JTable itemsTable() {
         ColumnTableModel<String> model = new ColumnTableModel<>(List.<ColumnDef<String>>of(
                 new ColumnDef<>("icon", "Info", ImageIcon.class, value -> ITEM_ICON, "The item's icon"),

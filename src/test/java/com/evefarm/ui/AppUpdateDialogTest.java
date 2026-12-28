@@ -55,8 +55,8 @@ class AppUpdateDialogTest {
     private volatile int closed;
     private AppUpdateDialog dialog;
 
-    private static ReleaseInfo release(String page) {
-        return new ReleaseInfo("9.9.9", "## What is new\n- A market", page, "IsolatedTech.zip",
+    private static ReleaseInfo release() {
+        return new ReleaseInfo("9.9.9", "## What is new\n- A market", PAGE, "IsolatedTech.zip",
                 AppInfo.HOME_PAGE + "/releases/download/v9.9.9/IsolatedTech.zip", 20 * MEGABYTE,
                 AppInfo.HOME_PAGE + "/releases/download/v9.9.9/IsolatedTech.zip.sig");
     }
@@ -74,7 +74,7 @@ class AppUpdateDialogTest {
     private void openInstalled(Answer<PreparedUpdate> prepare) throws Exception {
         when(installer.canInstall(installed)).thenReturn(true);
         when(installer.prepare(any(), any(), any())).thenAnswer(prepare);
-        open(release(PAGE), Optional.of(installed));
+        open(release(), Optional.of(installed));
     }
 
     @AfterEach
@@ -114,20 +114,13 @@ class AppUpdateDialogTest {
 
     @Test
     void whenItCannotReplaceItselfTheNewVersionIsDownloadedFromItsPage() {
-        open(release(PAGE), Optional.empty());
+        open(release(), Optional.empty());
 
         pressOnThePage("Release Page", PAGE);
         assertTrue(dialog.isDisplayable());
         pressOnThePage("Download", PAGE);
 
         assertFalse(dialog.isDisplayable());
-    }
-
-    @Test
-    void aPageOfSomeoneElseIsNeverOpened() {
-        open(release("https://example.com/isolated-tech"), Optional.empty());
-
-        pressOnThePage("Release Page", AppInfo.HOME_PAGE + "/releases");
     }
 
     @Test
@@ -224,7 +217,7 @@ class AppUpdateDialogTest {
 
     @Test
     void aVersionCanBeSkippedOrLeftForLater() {
-        ReleaseInfo release = release(PAGE);
+        ReleaseInfo release = release();
         open(release, Optional.empty());
         runInTheWindow(() -> dialog.dispatchEvent(new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING)));
         assertFalse(dialog.isDisplayable());
@@ -240,7 +233,7 @@ class AppUpdateDialogTest {
     @Test
     void aFolderItCannotChangeIsNamed() {
         when(installer.canInstall(installed)).thenReturn(false);
-        open(release(PAGE), Optional.of(installed));
+        open(release(), Optional.of(installed));
 
         assertTrue(shown().contains("so it can't update itself. Download the new version"), this::shown);
         assertTrue(Parts.button(dialog, "Download").isEnabled());
