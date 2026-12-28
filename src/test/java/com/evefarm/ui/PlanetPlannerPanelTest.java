@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
@@ -152,6 +153,27 @@ class PlanetPlannerPanelTest {
                         .get(Parts.column(table(PLAN, 0), "Item").indexOf("Water"))),
                 () -> Parts.column(table(PLAN, 0), "Buy"));
         assertEquals(Set.of(WATER), saved().bought());
+    }
+
+    @Test
+    void theLoadsOfAColonyAreNamedInFullInTheLettersOfTheScreen() throws Exception {
+        open(PlanetPlanSetup.USUAL.in(SavedPlanets.OKAKUOLA, 0).making(COOLANT, null));
+        says(PLAN, "Coolant a day");
+
+        SwingUtilities.invokeAndWait(() -> {
+            List<JLabel> names = Parts.all(tab(PLAN), JLabel.class).stream()
+                    .filter(label -> "CPU".equals(label.getText()) || "Power".equals(label.getText())).toList();
+            names.forEach(name -> name.setFont(name.getFont().deriveFont(name.getFont().getSize2D() * 1.5f)));
+            for (int pass = 0; pass < 5; pass++) {
+                Parts.layOut(page);
+            }
+
+            assertFalse(names.isEmpty());
+            for (JLabel name : names) {
+                assertTrue(name.getWidth() >= name.getFontMetrics(name.getFont()).stringWidth(name.getText()),
+                        name::toString);
+            }
+        });
     }
 
     @Test

@@ -60,15 +60,17 @@ public final class Inputs {
         field.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON,
                 FontAwesome.icon("magnifying-glass", UiColors::muted, SEARCH_ICON_SIZE));
         if (embedsIcons() && field.getColumns() > 0) {
-            field.setColumns(Math.max(field.getColumns(), columnsFor(field, placeholder)));
+            widenFor(field, placeholder);
+            field.addHierarchyListener(e -> widenFor(field, placeholder));
         }
         return embedsIcons();
     }
 
-    private static int columnsFor(JTextField field, String placeholder) {
+    private static void widenFor(JTextField field, String placeholder) {
         FontMetrics letters = field.getFontMetrics(field.getFont());
-        return Math.ceilDiv(letters.stringWidth(placeholder) + SEARCH_ICON_SIZE + SEARCH_ICON_GAP,
+        int columns = Math.ceilDiv(letters.stringWidth(placeholder) + SEARCH_ICON_SIZE + SEARCH_ICON_GAP,
                 letters.charWidth('m'));
+        field.setColumns(Math.max(field.getColumns(), columns));
     }
 
     public static void hint(JTextField field, String placeholder) {

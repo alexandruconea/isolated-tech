@@ -10,6 +10,8 @@ import javax.swing.JTextField;
 import javax.swing.LookAndFeel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.UIManager;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.text.ParseException;
 import java.util.Arrays;
 import java.util.List;
@@ -73,6 +75,42 @@ class InputsTest {
         } finally {
             UIManager.setLookAndFeel(before);
         }
+    }
+
+    @Test
+    void aSearchFieldIsMeasuredAgainInTheLettersOfTheWindowThatShowsIt() throws Exception {
+        LookAndFeel before = UIManager.getLookAndFeel();
+        UIManager.setLookAndFeel(new FlatDarkLaf());
+        try {
+            JTextField field = new JTextField(4) {
+                @Override
+                public FontMetrics getFontMetrics(Font font) {
+                    return isDisplayable() ? letters(font, 10, 197) : letters(font, 11, 186);
+                }
+            };
+            Inputs.search(field, HINT);
+            assertEquals(19, field.getColumns());
+
+            field.addNotify();
+
+            assertEquals(22, field.getColumns());
+        } finally {
+            UIManager.setLookAndFeel(before);
+        }
+    }
+
+    private static FontMetrics letters(Font font, int column, int hint) {
+        return new FontMetrics(font) {
+            @Override
+            public int charWidth(char letter) {
+                return column;
+            }
+
+            @Override
+            public int stringWidth(String text) {
+                return hint;
+            }
+        };
     }
 
     private static JFormattedTextField field(JSpinner spinner) {
