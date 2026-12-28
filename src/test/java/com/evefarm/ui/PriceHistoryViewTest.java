@@ -15,7 +15,7 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-class PriceDetailsTest {
+class PriceHistoryViewTest {
 
     private static final MarketPlace THE_FORGE = MarketPlace.region(10_000_002, "The Forge");
     private static final LocalDate FIRST = LocalDate.of(2026, 11, 1);
@@ -40,22 +40,23 @@ class PriceDetailsTest {
                 "Sold a day | 3K | 330K ISK",
                 "Lowest sell order | 112.00 ISK | 1 order",
                 "Highest buy order | 105.00 ISK | 6.3% lower"),
-                lines(PriceDetails.figures(DAYS, quote(112.0, 105.0, 1, 7), PricePeriod.TWO_WEEKS, THE_FORGE)));
+                lines(PriceHistoryView.figures(DAYS, quote(112.0, 105.0, 1, 7), PricePeriod.TWO_WEEKS, THE_FORGE)));
     }
 
     @Test
     void whatIsNotKnownIsLeftOut() {
-        assertEquals(List.of(), PriceDetails.figures(List.of(), null, PricePeriod.ALL, THE_FORGE));
+        assertEquals(List.of(), PriceHistoryView.figures(List.of(), null, PricePeriod.ALL, THE_FORGE));
         assertEquals(List.of("Highest buy order | 105.00 ISK | 7 orders"),
-                lines(PriceDetails.figures(List.of(), quote(null, 105.0, 0, 7), PricePeriod.ALL, THE_FORGE)));
+                lines(PriceHistoryView.figures(List.of(), quote(null, 105.0, 0, 7), PricePeriod.ALL, THE_FORGE)));
         assertEquals("In 30 days | - | no price then",
-                lines(PriceDetails.figures(DAYS.subList(0, 9), null, PricePeriod.ALL, THE_FORGE)).get(2));
+                lines(PriceHistoryView.figures(DAYS.subList(0, 9), null, PricePeriod.ALL, THE_FORGE)).get(2));
     }
 
     @Test
     void aBuyOrderCanBeAboveTheCheapestSellOrderOfAnotherStation() {
         assertEquals("Highest buy order | 120.00 ISK | 20.0% higher",
-                lines(PriceDetails.figures(List.of(), quote(100.0, 120.0, 3, 7), PricePeriod.ALL, THE_FORGE)).get(1));
+                lines(PriceHistoryView.figures(List.of(), quote(100.0, 120.0, 3, 7), PricePeriod.ALL, THE_FORGE))
+                        .get(1));
     }
 
     @Test
