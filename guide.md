@@ -38,7 +38,7 @@ The characters and the numbers in the pictures are made up. The pictures use the
 
 ## Getting started
 
-1. Download Isolated Tech from the [latest release](https://github.com/alexandruconea/isolated-tech/releases/latest):
+1. Download Isolated Tech from the [latest release](https://github.com/legatemalpais/isolated-tech/releases/latest):
    - **Windows:** `IsolatedTech-<version>-win64.zip`. Unzip it anywhere, for example `C:\Games\IsolatedTech`, and run `IsolatedTech.exe`.
    - **Linux:** `IsolatedTech-<version>-linux-x64.tar.gz`. Extract it anywhere and run `IsolatedTech/bin/IsolatedTech`; `IsolatedTech/add-to-menu.sh` adds it to your applications menu. Your EVE logins are protected with a key kept in your desktop keyring, so Isolated Tech needs `libsecret` and a keyring such as GNOME Keyring or KWallet (on Ubuntu, Debian or Mint: `sudo apt install libsecret-1-0 gnome-keyring`). Optional: `speech-dispatcher` or `espeak-ng` for the voice of the [alerts](#alerts), and `notify-send` (package `libnotify-bin` on Ubuntu) for the notifications.
 
@@ -1008,9 +1008,10 @@ A backup restored on another computer, user account or system keeps all the hist
 - **Help > Check for Updates...** checks right away.
 - The update window shows the release notes. **Update Now** downloads and installs the update and restarts Isolated Tech; until it restarts, **Cancel** stops the update and nothing changes. **Later** asks again next time. **Skip This Version** stops asking until a newer version comes out.
 - An update is only downloaded from Isolated Tech's GitHub releases and only installed when its signature matches the release key built into the app. Your data is backed up first.
-- Every release after 1.3.0 also has a public record of the code and the build that made it. With the [GitHub CLI](https://cli.github.com), `gh attestation verify <file> --repo alexandruconea/isolated-tech` checks a zip or `.tar.gz` you downloaded against it.
+- Every release after 1.4.0 also has a public record of the code and the build that made it. With the [GitHub CLI](https://cli.github.com), `gh attestation verify <file> --repo legatemalpais/isolated-tech` checks a zip or `.tar.gz` you downloaded against it.
 - When Isolated Tech is in a folder only an administrator can change, such as `C:\Program Files`, the update window says so and **Update Now** asks Windows to allow the update. Choose **Yes**, and Isolated Tech closes, puts the new version in place and starts again, as you, not as administrator. Choose **No**, and nothing changes: Isolated Tech stays open and tells you why it couldn't update. The part that runs as administrator checks the signed download and its own script again before using them, so another program can't swap them in the meantime.
 - On Linux, when Isolated Tech can't change its folder, the update window says so and **Download** opens the release page instead.
+- Versions 1.1.0 to 1.4.0 can't install a newer one by themselves, because the project's address on GitHub has changed since. Download the new version once, as described in [Getting started](#getting-started), close Isolated Tech and replace its folder with the new one. Your data stays, and later versions update themselves again.
 - If an update is cut short, for example by a power failure, and Isolated Tech no longer starts, the version you had is still in the `IsolatedTech.old` folder, next to the app's own folder. Copy everything in it back into the `IsolatedTech` folder (create that folder if it's gone) and start Isolated Tech again. Your data is kept elsewhere, so nothing is lost.
 - To stop the automatic check, clear **Check for new versions automatically** in **Options > Settings...**.
 

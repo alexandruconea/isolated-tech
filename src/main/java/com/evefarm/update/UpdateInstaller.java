@@ -33,9 +33,8 @@ import java.util.stream.Stream;
 
 public final class UpdateInstaller {
 
-    // If the repository is renamed again, GitHub gives the downloads with its newest name.
     private static final Pattern OWN_DOWNLOAD = Pattern.compile(
-            Pattern.quote(AppInfo.OWNER_PAGE) + "[\\w-][\\w.-]*/releases/download/[^/]+/[^/]+");
+            Pattern.quote(AppInfo.HOME_PAGE + "/releases/download/") + "[^/]+/[^/]+");
     private static final long MAX_DOWNLOAD_BYTES = 1024L * 1024 * 1024;
     private static final long MAX_SIGNATURE_BYTES = 4096;
     private static final Duration SILENCE_LIMIT = Duration.ofSeconds(30);

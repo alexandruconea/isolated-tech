@@ -3,6 +3,7 @@ package com.evefarm.update;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.util.AppInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -25,7 +26,7 @@ class UpdateServiceTest {
               "tag_name": "v1.4.0",
               "name": "Isolated Tech 1.4.0",
               "body": "- Officer drops\\n- Backups",
-              "html_url": "https://github.com/alexandruconea/isolated-tech/releases/tag/v1.4.0",
+              "html_url": "https://example/page",
               "draft": false,
               "prerelease": false,
               "assets": [
@@ -39,6 +40,7 @@ class UpdateServiceTest {
               ]
             }
             """;
+    private static final String DOWNLOADS = AppInfo.HOME_PAGE + "/releases/download/v1.4.0/";
 
     private HttpServer server;
     private SettingsDao settings;
@@ -85,23 +87,21 @@ class UpdateServiceTest {
 
         assertEquals("1.4.0", release.version());
         assertEquals("IsolatedTech-1.4.0-win64.zip", release.assetName());
-        assertEquals("https://example/zip", release.assetUrl());
-        assertEquals("https://example/sig", release.signatureUrl());
+        assertEquals(DOWNLOADS + "IsolatedTech-1.4.0-win64.zip", release.assetUrl());
+        assertEquals(DOWNLOADS + "IsolatedTech-1.4.0-win64.zip.sig", release.signatureUrl());
         assertEquals(76_600_000, release.assetSize());
         assertTrue(release.notes().contains("Officer drops"));
     }
 
     @Test
-    void updatesGoOnAfterTheRepositoryIsRenamed() throws Exception {
-        String download = "https://github.com/alexandruconea/isolated-tech/releases/download/v1.4.0/"
-                + "IsolatedTech-1.4.0-win64.zip";
-        body = RELEASE.replace("https://example/zip", download).replace("https://example/sig", download + ".sig");
+    void updatesGoOnAfterTheAccountOrTheRepositoryIsRenamed() throws Exception {
+        body = RELEASE.replace("https://example/", "https://github.com/newer-name/newer-tech/releases/download/v1.4.0/");
 
         ReleaseInfo release = service("/former-name/latest").findNewerRelease("1.3.0").orElseThrow();
 
-        assertEquals(download, release.assetUrl());
-        assertTrue(UpdateInstaller.isOwnDownload(release.assetUrl()));
-        assertTrue(UpdateInstaller.isOwnDownload(release.signatureUrl()));
+        assertTrue(UpdateInstaller.isOwnDownload(release.assetUrl()), release.assetUrl());
+        assertTrue(UpdateInstaller.isOwnDownload(release.signatureUrl()), release.signatureUrl());
+        assertEquals(AppInfo.HOME_PAGE + "/releases/tag/v1.4.0", release.pageUrl());
     }
 
     @Test
@@ -110,8 +110,8 @@ class UpdateServiceTest {
                 .orElseThrow();
 
         assertEquals("IsolatedTech-1.4.0-linux-x64.tar.gz", release.assetName());
-        assertEquals("https://example/tgz", release.assetUrl());
-        assertEquals("https://example/tgz-sig", release.signatureUrl());
+        assertEquals(DOWNLOADS + "IsolatedTech-1.4.0-linux-x64.tar.gz", release.assetUrl());
+        assertEquals(DOWNLOADS + "IsolatedTech-1.4.0-linux-x64.tar.gz.sig", release.signatureUrl());
         assertEquals(71_200_000, release.assetSize());
     }
 
@@ -120,6 +120,7 @@ class UpdateServiceTest {
         ReleaseInfo release = UpdateService.parseRelease(new ObjectMapper().readTree(RELEASE), null).orElseThrow();
 
         assertEquals("1.4.0", release.version());
+        assertEquals(AppInfo.HOME_PAGE + "/releases/tag/v1.4.0", release.pageUrl());
         assertNull(release.assetUrl());
         assertNull(release.signatureUrl());
     }
@@ -152,6 +153,9 @@ class UpdateServiceTest {
                 AppLayout.WINDOWS).orElseThrow();
         assertEquals("1.3", manual.version());
         assertNull(manual.assetUrl(), "a hand-made release without the expected zip name can't be installed automatically");
+        ReleaseInfo unsigned = UpdateService.parseRelease(
+                mapper.readTree(RELEASE.replace("win64.zip.sig", "win64.zip.asc")), AppLayout.WINDOWS).orElseThrow();
+        assertNull(unsigned.signatureUrl());
     }
 
     @Test

@@ -265,5 +265,10 @@ jobs:
             "dist/IsolatedTech-$version-linux-x64.tar.gz.sha256" \
             "dist/IsolatedTech-$version-sbom.cdx.json" \
             --draft --title "Isolated Tech $version" --generate-notes \
-            --notes "**If you still have EVE Farm:** it can't install this version by itself. \
+            --notes "**If you have Isolated Tech 1.1.0 to 1.4.0:** Update Now can't install this version, because the \
+          project has a new address on GitHub. Download it [from this page](https://github.com/$GH_REPO/releases/tag/$TAG), \
+          close Isolated Tech and replace its folder with the new one. Your data stays, and later updates install by \
+          themselves again.
+
+          **If you still have EVE Farm:** it can't install this version by itself. \
           [Coming from EVE Farm](https://github.com/$GH_REPO#coming-from-eve-farm) says how to move; your data stays."

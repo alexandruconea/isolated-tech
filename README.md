@@ -6,7 +6,7 @@ A desktop app for Windows and Linux that keeps all your EVE Online characters in
 
 <sub>The characters and the numbers in the pictures are made up.</sub>
 
-**[Download](https://github.com/alexandruconea/isolated-tech/releases/latest)** · **[Guide, with pictures of every page](guide.md)**
+**[Download](https://github.com/legatemalpais/isolated-tech/releases/latest)** · **[Guide, with pictures of every page](guide.md)**
 
 ## What it does
 
@@ -26,9 +26,9 @@ A desktop app for Windows and Linux that keeps all your EVE Online characters in
 
 ## Download
 
-**Windows:** download `IsolatedTech-<version>-win64.zip` from the [latest release](https://github.com/alexandruconea/isolated-tech/releases/latest), unzip it anywhere and run `IsolatedTech.exe`.
+**Windows:** download `IsolatedTech-<version>-win64.zip` from the [latest release](https://github.com/legatemalpais/isolated-tech/releases/latest), unzip it anywhere and run `IsolatedTech.exe`.
 
-**Linux** (64-bit): download `IsolatedTech-<version>-linux-x64.tar.gz` from the [latest release](https://github.com/alexandruconea/isolated-tech/releases/latest), extract it anywhere and run `IsolatedTech/bin/IsolatedTech`. It needs `libsecret` and a keyring, which most desktops already have. On Ubuntu, Debian or Mint, `sudo apt install libsecret-1-0 gnome-keyring` adds them.
+**Linux** (64-bit): download `IsolatedTech-<version>-linux-x64.tar.gz` from the [latest release](https://github.com/legatemalpais/isolated-tech/releases/latest), extract it anywhere and run `IsolatedTech/bin/IsolatedTech`. It needs `libsecret` and a keyring, which most desktops already have. On Ubuntu, Debian or Mint, `sudo apt install libsecret-1-0 gnome-keyring` adds them.
 
 Java is included, so there is nothing else to install. Open **File > Characters... > Add Character...** and log in with your EVE account in the browser window that opens. After that, Isolated Tech tells you when there is a new version and installs it when you say so.
 

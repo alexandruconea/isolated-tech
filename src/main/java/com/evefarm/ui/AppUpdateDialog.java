@@ -173,10 +173,8 @@ final class AppUpdateDialog extends JDialog {
     }
 
     private void openReleasePage() {
-        String page = release.pageUrl() != null && release.pageUrl().startsWith(AppInfo.OWNER_PAGE)
-                ? release.pageUrl() : AppInfo.HOME_PAGE + "/releases";
         try {
-            Browser.open(page);
+            Browser.open(release.pageUrl());
         } catch (Exception e) {
             LOG.log(Level.INFO, "Couldn't open the release page", e);
         }

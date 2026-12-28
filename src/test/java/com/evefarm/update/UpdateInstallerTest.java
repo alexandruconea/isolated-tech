@@ -4,6 +4,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.BackupRestoreService;
+import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppPaths;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -450,24 +451,34 @@ class UpdateInstallerTest {
         assertTrue(error.getMessage().startsWith("Refusing"));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"evefarm", "isolated-tech", "Isolated.Tech_2"})
-    void downloadsAreStillTrustedAfterTheRepositoryIsRenamed(String repository) {
-        assertTrue(UpdateInstaller.isOwnDownload(
-                "https://github.com/alexandruconea/" + repository + "/releases/download/v1.4.0/" + ZIP_NAME));
+    @Test
+    void anUpdateIsFollowedToTheNewerNameOfTheAccount() throws Exception {
+        Path zip = appZip(NEW_APP);
+        ReleaseInfo release = publish(zip, ReleaseSignature.sign(privateKey, VERSION, zip));
+        Map.copyOf(served).forEach((path, bytes) -> served.put("/newer-name" + path, bytes));
+        server.createContext("/repo/", exchange -> {
+            exchange.getResponseHeaders().add("Location", "/newer-name" + exchange.getRequestURI().getPath());
+            exchange.sendResponseHeaders(301, -1);
+            exchange.close();
+        });
+
+        UpdateInstaller.PreparedUpdate update = installer().prepare(release, installedOldVersion(), (s, d, t) -> {
+        });
+
+        assertEquals("new launcher", Files.readString(update.stagedDir().resolve("IsolatedTech.exe")));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "https://github.com/someone/evefarm/releases/download/v1.4.0/" + ZIP_NAME,
-            "https://github.com/alexandruconea-2/evefarm/releases/download/v1.4.0/" + ZIP_NAME,
-            "https://github.com/alexandruconea/../someone/releases/download/v1.4.0/" + ZIP_NAME,
-            "https://github.com/alexandruconea/evefarm/releases/download/../../../someone/evefarm/" + ZIP_NAME,
-            "https://github.com/alexandruconea/evefarm/raw/main/" + ZIP_NAME,
-            "https://github.com.evil.example/alexandruconea/evefarm/releases/download/v1.4.0/" + ZIP_NAME,
-            "https://github.com@evil.example/alexandruconea/evefarm/releases/download/v1.4.0/" + ZIP_NAME,
-            "http://github.com/alexandruconea/evefarm/releases/download/v1.4.0/" + ZIP_NAME})
-    void onlyReleasesOfTheSameOwnerAreTrusted(String url) {
+            "https://github.com/someone/isolated-tech/releases/download/v1.4.0/" + ZIP_NAME,
+            AppInfo.HOME_PAGE + "-2/releases/download/v1.4.0/" + ZIP_NAME,
+            AppInfo.HOME_PAGE + "/../someone/releases/download/v1.4.0/" + ZIP_NAME,
+            AppInfo.HOME_PAGE + "/releases/download/../../../../someone/evefarm/" + ZIP_NAME,
+            AppInfo.HOME_PAGE + "/raw/main/" + ZIP_NAME,
+            "https://github.com.evil.example/" + AppInfo.REPOSITORY + "/releases/download/v1.4.0/" + ZIP_NAME,
+            "https://github.com@evil.example/" + AppInfo.REPOSITORY + "/releases/download/v1.4.0/" + ZIP_NAME,
+            "http://github.com/" + AppInfo.REPOSITORY + "/releases/download/v1.4.0/" + ZIP_NAME})
+    void onlyTheReleasesOfTheProjectAreTrusted(String url) {
         assertFalse(UpdateInstaller.isOwnDownload(url));
     }
 
