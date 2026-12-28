@@ -35,6 +35,8 @@ import static com.evefarm.model.MarketTreeFixture.SLASHER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.VARGUR_ITEM;
 import static com.evefarm.util.Elsewhere.runInTheWindow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -320,6 +322,60 @@ class MarketTreeListTest {
             click("Materials");
             click("Minerals");
             assertEquals(MarketTreeList.ROW_HEIGHT, list.getVisibleRect().y, "a long group starts at the top");
+        });
+    }
+
+    @Test
+    void allTheGroupsCloseAtOnceAlsoTheOnesInsideThem() {
+        runInTheWindow(() -> {
+            assertFalse(list.hasOpenGroups());
+            list.mark(RIFTER_ITEM);
+            click("Ships");
+            assertFalse(list.hasOpenGroups());
+            click("Ships");
+            click("Materials");
+            assertTrue(list.hasOpenGroups());
+
+            list.closeAll();
+            assertEquals(List.of("Materials", "Ships"), lines());
+            assertFalse(list.hasOpenGroups());
+
+            click("Ships");
+            assertEquals(List.of("Materials", "Ships", "-Frigates", "-Marauders"), lines());
+        });
+    }
+
+    @Test
+    void closingTheGroupsChoosesNothingAndTheListStartsFromTheTop() {
+        runInTheWindow(() -> {
+            inAWindowOf(1, MarketTreeFixture.tree());
+            list.mark(RIFTER_ITEM);
+            assertNotEquals(0, list.getVisibleRect().y);
+
+            list.closeAll();
+
+            assertTrue(list.isSelectionEmpty());
+            assertEquals(List.of(), chosen);
+            assertEquals(0, list.getVisibleRect().y);
+            list.mark(VARGUR_ITEM);
+            assertEquals(List.of("Materials", "Ships", "-Frigates", "-Marauders", "--Vargur"), lines());
+        });
+    }
+
+    @Test
+    void whileYouSearchOnlyTheGroupsFoundAreClosed() {
+        runInTheWindow(() -> {
+            click("Materials");
+            list.search("frigate");
+            assertFalse(list.hasOpenGroups());
+            click("Frigates");
+            assertTrue(list.hasOpenGroups());
+
+            list.closeAll();
+            assertEquals(List.of("Frigates"), lines());
+
+            list.search("");
+            assertEquals(List.of("Materials", "-Minerals", "Ships", "-Frigates", "-Marauders"), lines());
         });
     }
 

@@ -216,6 +216,16 @@ final class MarketTreeList extends JList<MarketTreeList.Line> {
         return IntStream.range(0, getModel().getSize()).filter(wanted).findFirst();
     }
 
+    boolean hasOpenGroups() {
+        return IntStream.range(0, getModel().getSize()).anyMatch(index -> lineAt(index).depth() > 0);
+    }
+
+    void closeAll() {
+        openedNow().clear();
+        rebuild();
+        scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+    }
+
     private Set<Integer> openedNow() {
         return isSearching() ? openedInSearch : opened;
     }

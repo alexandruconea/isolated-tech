@@ -44,6 +44,7 @@ final class MarketBrowser extends JPanel {
     private final MarketTreeList treeList;
     private final transient EmptyHint treeHint;
     private final JTextField searchField = new JTextField();
+    private final JButton closeButton = new JButton(Icons.COLLAPSE);
     private final DefaultListModel<Item> quickbar = new DefaultListModel<>();
     private final TileList<Item> quickbarList;
     private final JButton allButton = new JButton("Show All Prices", Icons.CHART);
@@ -93,9 +94,18 @@ final class MarketBrowser extends JPanel {
             }
         });
         showMenuOn(treeList, point -> treeList.entryAt(point) instanceof Item item ? item : null);
+        closeButton.setToolTipText("Close all the groups you opened");
+        closeButton.getAccessibleContext().setAccessibleName("Close All Groups");
+        closeButton.setFocusable(false);
+        closeButton.setEnabled(false);
+        closeButton.addActionListener(e -> treeList.closeAll());
+        treeList.addPropertyChangeListener("model", e -> closeButton.setEnabled(treeList.hasOpenGroups()));
+        JPanel searchRow = new JPanel(new BorderLayout(4, 0));
+        searchRow.add(searchField, BorderLayout.CENTER);
+        searchRow.add(closeButton, BorderLayout.EAST);
         JPanel browse = new JPanel(new BorderLayout(0, 6));
         browse.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
-        browse.add(searchField, BorderLayout.NORTH);
+        browse.add(searchRow, BorderLayout.NORTH);
         browse.add(new JScrollPane(treeList), BorderLayout.CENTER);
 
         EmptyHint.in(quickbarList, "Nothing here yet.\nRight-click an item to keep it in the Quickbar.");

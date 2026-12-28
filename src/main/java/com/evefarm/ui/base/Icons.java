@@ -56,6 +56,7 @@ public final class Icons {
             DROPDOWN_SIZE, DROPDOWN_SIZE, SIZE);
     public static final Icon EXPAND = FontAwesome.icon("chevron-right", Tone.NEUTRAL::color, DROPDOWN_SIZE,
             DROPDOWN_SIZE, SIZE);
+    public static final Icon COLLAPSE = icon("angles-up", Tone.NEUTRAL);
     public static final Icon CHART = icon("chart-line", Tone.NEUTRAL);
     public static final Icon NOTEBOOK = icon("book", Tone.NEUTRAL);
     public static final Icon CLIPBOARD = icon("clipboard", Tone.NEUTRAL);

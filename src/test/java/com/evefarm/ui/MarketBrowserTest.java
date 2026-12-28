@@ -9,6 +9,7 @@ import com.evefarm.ui.base.TileList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -89,6 +91,25 @@ class MarketBrowserTest {
         Keys.press(search(), KeyEvent.VK_DOWN);
 
         verify(actions).show(RIFTER_ITEM);
+    }
+
+    @Test
+    void aButtonNextToTheSearchClosesAllTheGroups() {
+        MarketBrowser beforeTheTree = inTheWindow(() ->
+                new MarketBrowser(lists, mock(ItemIconService.class), actions));
+        assertFalse(Parts.all(beforeTheTree, JButton.class).getFirst().isEnabled());
+        JButton close = Parts.all(browser, JButton.class).getFirst();
+        assertEquals("Close all the groups you opened", close.getToolTipText());
+        assertEquals(search().getParent(), close.getParent());
+        assertFalse(close.isEnabled());
+
+        runInTheWindow(() -> browser.mark(RIFTER_ITEM));
+        assertTrue(close.isEnabled());
+        runInTheWindow(close::doClick);
+
+        assertEquals(2, inTheWindow(() -> tree().getModel().getSize()));
+        assertFalse(close.isEnabled());
+        verifyNoInteractions(actions);
     }
 
     @Test

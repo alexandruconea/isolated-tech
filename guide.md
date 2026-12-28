@@ -252,7 +252,7 @@ Click the **Info** icon at the start of a row to see what's in the contract. The
 
 Everything sold on EVE's market, with its prices and its orders, arranged as in the market window of the game. Choose something on the left to see it on the right:
 
-- **Browse** has the same groups as the game. Click a group to open it and to see the prices of everything in it, or click an item to see its orders. The arrow keys walk through the list too.
+- **Browse** has the same groups as the game. Click a group to open it and to see the prices of everything in it, or click an item to see its orders. The arrow keys walk through the list too. The button to the right of the search closes all the groups you opened.
 - **Search the market** finds items and groups as you type. Enter opens the first one found, and the down arrow goes into the list.
 - **Quickbar** has the items you want at hand. To keep an item there, right-click it in the list or click **Add to Quickbar** next to its name. It is the same list as **Your list** in **Mining > Price History**. **Show All Prices** puts the prices of all of them in one table.
 - **Prices in**, at the top, picks the market: the station of a trade hub or a whole region.
