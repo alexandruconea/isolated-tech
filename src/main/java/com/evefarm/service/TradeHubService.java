@@ -1,26 +1,19 @@
 package com.evefarm.service;
 
-import com.evefarm.esi.EsiException;
-import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.SellingFees;
 import com.evefarm.model.TradeHub;
 import com.evefarm.service.HubMarket.Fill;
 import com.evefarm.util.Parallel;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 public final class TradeHubService {
 
     private static final Logger LOG = Logger.getLogger(TradeHubService.class.getName());
-    public static final Duration ORDERS_MAX_AGE = Duration.ofMinutes(5);
     static final double NEAR_THE_TOP = 0.9;
 
     public record Market(TradeHub hub, List<MarketOrderDto> orders, Map<Long, Integer> jumpsToHub,
@@ -46,26 +39,15 @@ public final class TradeHubService {
     public record Best(Row row, boolean sellOrder, double profit) {
     }
 
-    private record Read(List<MarketOrderDto> orders, Instant at) {
-    }
-
-    private final MarketsApi marketsApi;
+    private final RegionOrders regionOrders;
     private final MarketHistoryService marketHistoryService;
     private final JumpCounter jumpCounter;
-    private final Clock clock;
-    private final Map<String, Read> orders = new ConcurrentHashMap<>();
 
-    public TradeHubService(MarketsApi marketsApi, MarketHistoryService marketHistoryService,
+    public TradeHubService(RegionOrders regionOrders, MarketHistoryService marketHistoryService,
                            JumpCounter jumpCounter) {
-        this(marketsApi, marketHistoryService, jumpCounter, Clock.systemUTC());
-    }
-
-    TradeHubService(MarketsApi marketsApi, MarketHistoryService marketHistoryService, JumpCounter jumpCounter,
-                    Clock clock) {
-        this.marketsApi = marketsApi;
+        this.regionOrders = regionOrders;
         this.marketHistoryService = marketHistoryService;
         this.jumpCounter = jumpCounter;
-        this.clock = clock;
     }
 
     public List<Market> markets(int typeId, Long buildSystemId) {
@@ -76,7 +58,7 @@ public final class TradeHubService {
     private Market market(TradeHub hub, int typeId, Long buildSystemId) {
         List<MarketOrderDto> all;
         try {
-            all = orders(hub.regionId(), typeId);
+            all = regionOrders.read(hub.regionId(), typeId, false).orders();
         } catch (RuntimeException e) {
             LOG.warning("Couldn't read the market of " + hub.label() + ": " + e.getMessage());
             return Market.failed(hub, e.getMessage());
@@ -89,27 +71,6 @@ public final class TradeHubService {
     private Integer jumps(Long buildSystemId, TradeHub hub) {
         return buildSystemId == null ? null
                 : jumpCounter.toSystem(List.of(buildSystemId), hub.systemId()).get(buildSystemId);
-    }
-
-    private List<MarketOrderDto> orders(long regionId, int typeId) {
-        String key = regionId + ":" + typeId;
-        Instant now = clock.instant();
-        Read read = orders.get(key);
-        if (read != null && read.at().plus(ORDERS_MAX_AGE).isAfter(now)) {
-            return read.orders();
-        }
-        List<MarketOrderDto> fresh;
-        try {
-            fresh = marketsApi.listRegionOrders(regionId, typeId);
-        } catch (EsiException e) {
-            if (!e.isNothingThere()) {
-                throw e;
-            }
-            fresh = List.of();
-        }
-        orders.values().removeIf(old -> !old.at().plus(ORDERS_MAX_AGE).isAfter(now));
-        orders.put(key, new Read(fresh, now));
-        return fresh;
     }
 
     public static List<Row> rows(List<Market> markets, long units, double totalCost,

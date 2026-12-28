@@ -8,8 +8,10 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -51,6 +53,16 @@ public final class LocationCacheDao {
                     ps.setLong(1, locationId);
                     bindStillValid(ps, 2, characterId);
                 }, rs -> rs.getString("name"));
+    }
+
+    public Map<Long, String> structureNames(Collection<Long> locationIds) {
+        Map<Long, String> names = new HashMap<>();
+        Queries.eachOf(database, """
+                SELECT location_id, name FROM location_cache
+                WHERE location_id IN (%s) AND system_id IS NOT NULL
+                """, "the names of structures", locationIds,
+                rs -> names.put(rs.getLong("location_id"), rs.getString("name")));
+        return names;
     }
 
     public Set<Long> findExistingIds(Collection<Long> locationIds, long characterId) {

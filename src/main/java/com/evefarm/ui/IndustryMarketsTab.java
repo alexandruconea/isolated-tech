@@ -2,6 +2,7 @@ package com.evefarm.ui;
 
 import com.evefarm.db.dao.TableColumnStateDao;
 import com.evefarm.service.IndustryService;
+import com.evefarm.service.RegionOrders;
 import com.evefarm.service.TradeHubService;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.column.ColumnCopySupport;
@@ -74,7 +75,7 @@ final class IndustryMarketsTab {
         int typeId = result.productId();
         Long systemId = systemId();
         String key = key();
-        if (key.equals(marketsFor) && marketsRead.plus(TradeHubService.ORDERS_MAX_AGE).isAfter(Instant.now())) {
+        if (key.equals(marketsFor) && marketsRead.plus(RegionOrders.MAX_AGE).isAfter(Instant.now())) {
             show();
             return;
         }

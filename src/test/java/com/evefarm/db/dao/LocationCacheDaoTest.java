@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.LongStream;
@@ -202,5 +203,18 @@ class LocationCacheDaoTest {
         assertEquals(Optional.of("Jita IV - Moon 4 - Caldari Navy Assembly Plant"),
                 locations.findName(JITA_4_4, PILOT));
         assertEquals(Set.of(JITA_4_4), locations.findExistingIds(List.of(JITA_4_4), PILOT));
+    }
+
+    @Test
+    void onlyStructuresWithARealNameAreNamed() {
+        locations.upsert(CITADEL, "Perimeter - Trading Tower", "structure", 30_000_144L);
+        locations.saveRefused(GONE, PILOT, "Private Structure #" + GONE);
+        locations.saveUnknown(3, "Unknown Location #3");
+        List<Long> wanted = List.of(CITADEL, GONE, 3L, 4L);
+
+        assertEquals(Map.of(CITADEL, "Perimeter - Trading Tower"), locations.structureNames(wanted));
+
+        locations.saveFound(List.of(new FoundPlace(GONE, "Jita - Private Structure", 30_000_142L, null)));
+        assertEquals("Jita - Private Structure", locations.structureNames(wanted).get(GONE));
     }
 }

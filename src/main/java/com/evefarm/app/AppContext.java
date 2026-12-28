@@ -55,6 +55,7 @@ import com.evefarm.service.MiningService;
 import com.evefarm.service.NotificationService;
 import com.evefarm.service.NpcCatalogService;
 import com.evefarm.service.OfficerService;
+import com.evefarm.service.OrderBookService;
 import com.evefarm.service.OreCatalogService;
 import com.evefarm.service.PlaceNameService;
 import com.evefarm.service.PlanetCatalogService;
@@ -64,6 +65,7 @@ import com.evefarm.service.PriceHistoryService;
 import com.evefarm.service.PriceListService;
 import com.evefarm.service.PriceService;
 import com.evefarm.service.RefiningService;
+import com.evefarm.service.RegionOrders;
 import com.evefarm.service.SavedFilterService;
 import com.evefarm.service.SchedulerService;
 import com.evefarm.service.SellingFeesService;
@@ -72,6 +74,7 @@ import com.evefarm.service.SkillService;
 import com.evefarm.service.StandingService;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapService;
+import com.evefarm.service.StructureNames;
 import com.evefarm.service.TableServices;
 import com.evefarm.service.TrackerCombinationService;
 import com.evefarm.service.TrackerHistoryService;
@@ -137,6 +140,7 @@ public final class AppContext {
     public final TransactionService transactionService;
     public final MarketWatchService marketWatchService;
     public final MarketOrderService marketOrderService;
+    public final OrderBookService orderBookService;
     public final ContractService contractService;
 
     public final KillService killService;
@@ -226,7 +230,8 @@ public final class AppContext {
         this.marketPriceService = new MarketPriceService(new MarketQuoteService(apis.fuzzwork, daos.marketQuote),
                 priceHistoryService);
         this.marketHistoryService = new MarketHistoryService(apis.markets, daos.dailyVolume);
-        this.tradeHubService = new TradeHubService(apis.markets, marketHistoryService, jumpCounter);
+        RegionOrders regionOrders = new RegionOrders(apis.markets);
+        this.tradeHubService = new TradeHubService(regionOrders, marketHistoryService, jumpCounter);
         this.priceListService = new PriceListService(settingsDao, daos.itemType, typeNameCacheService,
                 npcCatalogService, oreCatalogService, planetCatalogService);
 
@@ -256,6 +261,9 @@ public final class AppContext {
                 daos.marketOrder);
         this.marketOrderService = new MarketOrderService(authService, apis.markets, typeNameCacheService,
                 locationNameCacheService, daos.marketOrder, priceService, marketWatchService, daos.walletJournal);
+        this.orderBookService = new OrderBookService(regionOrders, starMapService::savedOrDownloaded, jumpCounter,
+                new StructureNames(authService, characterService, locationNameCacheService, daos.locationCache),
+                daos.marketOrder);
         this.contractService = new ContractService(authService, apis.contracts, entityNameCacheService,
                 locationNameCacheService, daos.contract, typeNameCacheService, priceService);
 

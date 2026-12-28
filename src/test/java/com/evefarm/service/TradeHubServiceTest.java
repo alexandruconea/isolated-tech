@@ -11,11 +11,6 @@ import com.evefarm.service.TradeHubService.Market;
 import com.evefarm.service.TradeHubService.Row;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -111,20 +106,17 @@ class TradeHubServiceTest {
     }
 
     @Test
-    void theMarketsAreReadOnceEveryFiveMinutesWithTheJumpsFromTheBuildSystem() {
+    void everyMarketComesWithItsJumpsFromTheBuildSystem() {
         MarketsApi markets = mock(MarketsApi.class);
         MarketHistoryService history = mock(MarketHistoryService.class);
         when(markets.listRegionOrders(anyLong(), eq(HECATE))).thenReturn(List.of());
         when(markets.listRegionOrders(TradeHub.AMARR.regionId(), HECATE))
                 .thenReturn(List.of(sell(1, 1_000_000, 3, TradeHub.AMARR.stationId())));
         when(history.dailyVolumes(anyLong(), anyList())).thenReturn(Map.of(HECATE, 6.0));
-        MovingClock clock = new MovingClock();
-        TradeHubService service = new TradeHubService(markets, history, new JumpCounter(StarMapFixture::newEden),
-                clock);
+        TradeHubService service = new TradeHubService(new RegionOrders(markets), history,
+                new JumpCounter(StarMapFixture::newEden));
 
         List<Market> first = service.markets(HECATE, StarMapFixture.JITA);
-        service.markets(HECATE, StarMapFixture.JITA);
-        clock.now = clock.now.plus(Duration.ofMinutes(6));
         service.markets(HECATE, StarMapFixture.JITA);
 
         assertEquals(List.of(TradeHub.values()), first.stream().map(Market::hub).toList());
@@ -133,7 +125,7 @@ class TradeHubServiceTest {
         assertEquals(3, first.get(1).jumps());
         assertNull(first.get(2).jumps(), "Dodixie isn't on this map");
         assertEquals(6.0, first.get(1).soldPerDay(), 1e-9);
-        verify(markets, times(2)).listRegionOrders(TradeHub.AMARR.regionId(), HECATE);
+        verify(markets, times(1)).listRegionOrders(TradeHub.AMARR.regionId(), HECATE);
     }
 
     @Test
@@ -146,8 +138,8 @@ class TradeHubServiceTest {
         when(markets.listRegionOrders(TradeHub.DODIXIE.regionId(), HECATE))
                 .thenThrow(new EsiException(404, "Type not found"));
         when(history.dailyVolumes(anyLong(), anyList())).thenReturn(Map.of());
-        TradeHubService service = new TradeHubService(markets, history, new JumpCounter(StarMapFixture::newEden),
-                new MovingClock());
+        TradeHubService service = new TradeHubService(new RegionOrders(markets), history,
+                new JumpCounter(StarMapFixture::newEden));
 
         List<Market> read = service.markets(HECATE, null);
 
@@ -174,25 +166,5 @@ class TradeHubServiceTest {
     private static MarketOrderDto buy(long orderId, double price, long units, long location, String range) {
         return new MarketOrderDto(orderId, HECATE, units, units, price, true, null, null, location, null, 90, range,
                 null, null, null, false, null);
-    }
-
-    private static final class MovingClock extends Clock {
-
-        private Instant now = Instant.parse("2026-11-30T12:00:00Z");
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
     }
 }

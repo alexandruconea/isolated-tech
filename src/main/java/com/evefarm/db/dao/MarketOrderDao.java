@@ -77,6 +77,22 @@ public final class MarketOrderDao {
         }, rs -> rs.getLong("order_id")));
     }
 
+    public Map<Long, String> ownersOfOpenOrders(int typeId) {
+        String sql = """
+                SELECT o.order_id, c.character_name AS owner FROM market_order_current o
+                JOIN characters c ON c.character_id = o.character_id
+                WHERE o.type_id = ?1 AND o.state = ?2 AND c.removed_at IS NULL
+                UNION ALL
+                SELECT o.order_id, co.name FROM corporation_market_order o
+                JOIN corporation co ON co.corporation_id = o.corporation_id
+                WHERE o.type_id = ?1 AND o.state = ?2
+                """;
+        return Queries.map(database, sql, "your open orders of type " + typeId, ps -> {
+            ps.setInt(1, typeId);
+            ps.setString(2, MarketOrderRow.ACTIVE);
+        }, rs -> rs.getLong("order_id"), rs -> rs.getString("owner"));
+    }
+
     public List<MarketOrderRow> listRows(boolean includeClosed) {
         StringBuilder sql = new StringBuilder("""
                 SELECT o.order_id, o.character_id, c.character_name, o.type_id,
