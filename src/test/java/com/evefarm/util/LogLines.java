@@ -12,11 +12,13 @@ import java.util.logging.Logger;
 public final class LogLines extends Handler implements AutoCloseable {
 
     private final Logger log;
+    private final boolean heardByOthers;
     private final List<String> lines = new CopyOnWriteArrayList<>();
     private final CountDownLatch first = new CountDownLatch(1);
 
     public LogLines(String source) {
         log = Logger.getLogger(source);
+        heardByOthers = log.getUseParentHandlers();
         log.setUseParentHandlers(false);
         log.addHandler(this);
     }
@@ -42,6 +44,6 @@ public final class LogLines extends Handler implements AutoCloseable {
     @Override
     public void close() {
         log.removeHandler(this);
-        log.setUseParentHandlers(true);
+        log.setUseParentHandlers(heardByOthers);
     }
 }

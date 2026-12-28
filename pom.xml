@@ -18,6 +18,7 @@
     <mainClass>com.evefarm.Main</mainClass>
     <jacoco.version>0.8.15</jacoco.version>
     <mockito.version>5.24.0</mockito.version>
+    <argLine></argLine>
   </properties>
 
   <dependencies>
@@ -136,6 +137,7 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.6.0</version>
         <configuration>
+          <argLine>@{argLine} --enable-native-access=ALL-UNNAMED -XX:+EnableDynamicAgentLoading</argLine>
           <systemPropertyVariables>
             <user.home>${project.build.directory}</user.home>
           </systemPropertyVariables>
