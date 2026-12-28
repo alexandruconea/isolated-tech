@@ -37,7 +37,8 @@ import static org.mockito.Mockito.mock;
 class OrderBookPaneTest {
 
     static final StarSystem JITA = StarMapFixture.newEden().find(StarMapFixture.JITA).orElseThrow();
-    private static final Instant SOON = Instant.now().plus(26, ChronoUnit.HOURS).plusSeconds(30);
+    private static final Instant SOON = Instant.now().plus(26, ChronoUnit.HOURS)
+            .plus(30, ChronoUnit.MINUTES);
 
     private OrderBookPane pane;
 

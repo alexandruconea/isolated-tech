@@ -141,16 +141,16 @@ class MainFrameTest {
         open(database -> {
             saveCharacter(database);
             SettingsDao settings = new SettingsDao(database);
-            settings.set(SettingsDao.WINDOW_WIDTH, "1234");
-            settings.set(SettingsDao.WINDOW_HEIGHT, "765");
+            settings.set(SettingsDao.WINDOW_WIDTH, "1012");
+            settings.set(SettingsDao.WINDOW_HEIGHT, "662");
         });
-        assertEquals("1234 x 765", inTheWindow(() -> frame.getWidth() + " x " + frame.getHeight()));
+        assertEquals("1012 x 662", inTheWindow(() -> frame.getWidth() + " x " + frame.getHeight()));
         assertEquals(AppInfo.NAME + " " + AppInfo.version(), frame.getTitle());
 
-        runInTheWindow(() -> frame.setSize(1300, 800));
+        runInTheWindow(() -> frame.setSize(1022, 672));
         choose("File", "Exit");
 
-        assertEquals(List.of("1300", "800", "false"), List.of(saved(SettingsDao.WINDOW_WIDTH),
+        assertEquals(List.of("1022", "672", "false"), List.of(saved(SettingsDao.WINDOW_WIDTH),
                 saved(SettingsDao.WINDOW_HEIGHT), saved(SettingsDao.WINDOW_MAXIMIZED)));
         verify(appContext.voiceService).close();
         verify(tray).remove();

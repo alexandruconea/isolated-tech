@@ -350,7 +350,10 @@ class AuthServiceTest {
         assertEquals(List.of("esi-skills.read_skills.v1"), saved.scopes());
         assertEquals(Optional.of("owner"), savedCharacters.findOwnerHash(42L));
         assertTrue(service.hasLogins());
-        assertEquals(Set.of(), service.characterIdsNeedingLogin());
+        try (MockedStatic<TokenCipher> cipher = sealing()) {
+            cipher.when(() -> TokenCipher.canReadHere("sealed refresh")).thenReturn(true);
+            assertEquals(Set.of(), service.characterIdsNeedingLogin());
+        }
         assertEquals(LOGGED_IN, service.getValidAccessToken(42L));
         verify(eve, never()).refreshAccessToken(any(), any());
     }
