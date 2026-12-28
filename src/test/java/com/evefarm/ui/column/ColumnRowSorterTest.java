@@ -12,6 +12,7 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ColumnRowSorterTest {
@@ -93,5 +94,13 @@ class ColumnRowSorterTest {
     void aCountIsWrittenWithSeparators() {
         assertEquals("1,234,567", new Count(1_234_567).toString());
         assertEquals(1_234_567, CellNumber.of(new Count(1_234_567)).value());
+    }
+
+    @Test
+    void amountsWithAUnitSortAsNumbers() {
+        assertEquals(new CellNumber(1, false), CellNumber.of("1 jump"));
+        assertEquals(new CellNumber(10, false), CellNumber.of("10 jumps"));
+        assertEquals(new CellNumber(1, false), CellNumber.of("1 run"));
+        assertNull(CellNumber.of("Solar System"));
     }
 }

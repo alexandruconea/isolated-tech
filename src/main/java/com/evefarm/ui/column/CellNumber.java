@@ -7,7 +7,7 @@ public record CellNumber(double value, boolean time) {
 
     private static final String BLUEPRINT_COPY = "Copy, ";
     private static final Pattern AMOUNT = Pattern.compile("(?:" + BLUEPRINT_COPY + ")?([+-]?\\d[\\d,]*(?:\\.\\d+)?)"
-            + "(?:%| m3| jumps| runs?| / [\\d,]+)?");
+            + "(?:%| m3| jumps?| runs?| / [\\d,]+)?");
     private static final Pattern CLOCK = Pattern.compile("(?:(\\d+):)?(\\d+):(\\d{2})");
     private static final Pattern DURATION =
             Pattern.compile("(?:(\\d+)d)? ?(?:(\\d+)h)? ?(?:(\\d+)m)? ?(?:(\\d+)s)?");

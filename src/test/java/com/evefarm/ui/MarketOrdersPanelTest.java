@@ -124,4 +124,15 @@ class MarketOrdersPanelTest {
         Parts.until(() -> Parts.texts(panel).contains("<html><center>No market orders yet.<br>Run Update &gt; Market "
                 + "Orders to read them from EVE.</center></html>"), () -> Parts.texts(panel));
     }
+
+    @Test
+    void theRangeOfABuyOrderIsSaidInWords() {
+        assertEquals("Station", MarketOrdersTableModel.rangeInWords("station"));
+        assertEquals("Solar System", MarketOrdersTableModel.rangeInWords("solarsystem"));
+        assertEquals("Region", MarketOrdersTableModel.rangeInWords("region"));
+        assertEquals("1 jump", MarketOrdersTableModel.rangeInWords("1"));
+        assertEquals("10 jumps", MarketOrdersTableModel.rangeInWords("10"));
+        assertEquals("somewhere", MarketOrdersTableModel.rangeInWords("somewhere"));
+        assertEquals("", MarketOrdersTableModel.rangeInWords(null));
+    }
 }

@@ -49,7 +49,7 @@ public final class MarketOrdersTableModel extends ColumnTableModel<MarketOrderRo
                     "The broker's fee as a share of the order's value"),
             new ColumnDef<>("location", "Location", String.class, MarketOrderRow::locationName,
                     "The station or structure the order is in"),
-            new ColumnDef<>("range", "Range", String.class, r -> formatRange(r.range()),
+            new ColumnDef<>("range", "Range", String.class, r -> rangeInWords(r.range()),
                     "How far a seller can be from a buy order: the station, the solar system, a number of jumps or "
                             + "the region"),
             new ColumnDef<>("minQuantity", "Min Quantity", String.class, false, r -> r.minVolume() == null ? "" : String.valueOf(r.minVolume()),
@@ -112,7 +112,7 @@ public final class MarketOrdersTableModel extends ColumnTableModel<MarketOrderRo
                 : String.format(Locale.US, "%,.2f%%", row.brokerFeePercent());
     }
 
-    private static String formatRange(String range) {
+    static String rangeInWords(String range) {
         if (range == null || range.isBlank()) {
             return "";
         }
@@ -120,7 +120,7 @@ public final class MarketOrdersTableModel extends ColumnTableModel<MarketOrderRo
             case "station" -> "Station";
             case "solarsystem" -> "Solar System";
             case "region" -> "Region";
-            default -> range + (range.matches("\\d+") ? " jumps" : "");
+            default -> range.matches("\\d{1,9}") ? Text.count(Long.parseLong(range), "jump") : range;
         };
     }
 
