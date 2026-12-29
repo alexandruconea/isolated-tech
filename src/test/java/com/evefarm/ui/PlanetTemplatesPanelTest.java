@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
+import javax.swing.AbstractButton;
 import javax.swing.Icon;
 import javax.swing.JComboBox;
 import javax.swing.JMenuItem;
@@ -305,8 +306,7 @@ class PlanetTemplatesPanelTest {
             Parts.press(page, "Import...");
             says("Added 1 template.");
             says("3 templates");
-            Parts.until(() -> "Another".equals(String.valueOf(templates().getValueAt(
-                    Math.max(0, templates().getSelectedRow()), 0))), () -> templates().getSelectedRow());
+            Parts.until(() -> "Another".equals(chosen()), this::chosen);
             assertEquals(List.of(), answers.said());
         }
     }
@@ -390,6 +390,37 @@ class PlanetTemplatesPanelTest {
         assertTrue(copied().contains("\"CmdCtrLv\":2"));
     }
 
+    private String chosen() {
+        return String.valueOf(templates().getValueAt(Math.max(0, templates().getSelectedRow()), 0));
+    }
+
+    @Test
+    void aNewTemplateIsChosenEvenWhenAnOlderListIsShownAfterIt() throws Exception {
+        open();
+        says("2 templates");
+        Files.writeString(eve.resolve("Newest.json"), WATER);
+        runInTheWindow(() -> {
+            AbstractButton onlyFitting = Parts.button(page, "Only what fits there");
+            onlyFitting.doClick(0);
+            page.imported("Added 1 template.", "Newest.json");
+        });
+        says("3 templates");
+        Parts.until(() -> "Newest".equals(chosen()), this::chosen);
+
+        choose("Coolant");
+        pick("Isolated Tech makes a template", "All");
+        says("71 templates");
+        assertEquals("Coolant", inTheWindow(this::chosen), "it is chosen for them only once");
+    }
+
+    @Test
+    void aTemplateImportedBeforeAnythingIsReadIsChosenToo() throws Exception {
+        in(context);
+        runInTheWindow(() -> page.imported("Added 1 template.", "Water.json"));
+        says("2 templates");
+        Parts.until(() -> "Water".equals(chosen()), this::chosen);
+    }
+
     @Test
     void savedInTheFolderItStaysWhereItWas() throws Exception {
         context.settingsDao.set(SettingsDao.PLANET_TEMPLATE_SHOWN, "OWN");
@@ -409,8 +440,7 @@ class PlanetTemplatesPanelTest {
         try (Answers ignored = new Answers().then(List.of(shared))) {
             Parts.press(page, "Import...");
             says("72 templates");
-            Parts.until(() -> "Another".equals(String.valueOf(templates().getValueAt(
-                    Math.max(0, templates().getSelectedRow()), 0))), () -> templates().getSelectedRow());
+            Parts.until(() -> "Another".equals(chosen()), this::chosen);
         }
     }
 

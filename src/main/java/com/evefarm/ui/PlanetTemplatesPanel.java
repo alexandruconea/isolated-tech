@@ -110,7 +110,9 @@ final class PlanetTemplatesPanel extends TabPanel {
         }
     }
 
-    private record Read(Optional<Path> folder, Found found, List<Row> rows, PlanetTemplateEditor.Tools tools) {
+    // wanted is the file to choose once these rows are shown; rows read before it was saved don't have it yet
+    private record Read(Optional<Path> folder, Found found, List<Row> rows, PlanetTemplateEditor.Tools tools,
+                        String wanted) {
     }
 
     private final AppContext appContext;
@@ -364,6 +366,7 @@ final class PlanetTemplatesPanel extends TabPanel {
             return;
         }
         PlanetPlanSetup now = setup;
+        String toChoose = wanted;
         Colonist builder = builder();
         PriceTerms.Terms terms = PriceTerms.savedTerms(settings, PlanetPlannerPanel.PRICE_KEYS);
         BackgroundLoader.load(generation, () -> {
@@ -373,7 +376,7 @@ final class PlanetTemplatesPanel extends TabPanel {
             return new Read(folder.find(), found, PlanetTemplateService.options(found.templates(), fitting).stream()
                     .map(option -> new Row(option, from.chains(), place.isPresent())).sorted(BEST_FIRST).toList(),
                     new PlanetTemplateEditor.Tools(appContext.itemIconService, from.chains(), fitting, builder, now,
-                            folder));
+                            folder), toChoose);
         }, this::show, "the templates", failure -> say("Couldn't read the templates: " + failure.getMessage()));
     }
 
@@ -409,7 +412,7 @@ final class PlanetTemplatesPanel extends TabPanel {
         support.setEmptyText(text);
     }
 
-    private void imported(String what, String fileName) {
+    void imported(String what, String fileName) {
         status.setText(what);
         if (shown == Shown.OWN) {
             filling = true;
@@ -429,9 +432,11 @@ final class PlanetTemplatesPanel extends TabPanel {
 
     private void selectAgain() {
         String imported = wanted;
-        wanted = null;
-        if (imported != null && support.reveal(row -> key(row).equalsIgnoreCase(imported))) {
-            return;
+        if (imported != null && read != null && imported.equals(read.wanted())) {
+            wanted = null;
+            if (support.reveal(row -> key(row).equalsIgnoreCase(imported))) {
+                return;
+            }
         }
         if (table.getRowCount() == 0) {
             details.say("");
