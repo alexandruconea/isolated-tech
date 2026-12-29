@@ -162,6 +162,11 @@ public final class SettingsDao {
     public static final String PLANET_DIM = "planet_dim";
     public static final String PLANET_PLAN_DIVIDER = "planet_plan_divider";
     public static final String PLANET_PLACE_DIVIDER = "planet_place_divider";
+    public static final String PLANET_TEMPLATE_DIRECTORY = "planet_template_directory";
+    public static final String PLANET_TEMPLATE_BUILDER = "planet_template_builder";
+    public static final String PLANET_TEMPLATE_SHOWN = "planet_template_shown";
+    public static final String PLANET_TEMPLATE_ONLY_FITTING = "planet_template_only_fitting";
+    public static final String PLANET_TEMPLATE_DIVIDER = "planet_template_divider";
     public static final String UI_SOUNDS = "ui_sounds";
     public static final String UI_SOUND_VOLUME = "ui_sound_volume";
     public static final String ADD_WITH_CORPORATION = "add_with_corporation";

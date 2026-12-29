@@ -1,12 +1,15 @@
 package com.evefarm.service;
 
+import com.evefarm.model.PlanetBuilding;
 import com.evefarm.model.PlanetCatalog;
 import com.evefarm.model.PlanetItem;
 import com.evefarm.model.PlanetSchematic;
 import com.evefarm.model.PlanetTier;
+import com.evefarm.model.PlanetType;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,6 +55,13 @@ public final class PlanetChains {
 
     public List<PlanetItem> items(PlanetTier tier) {
         return items.getOrDefault(tier, List.of());
+    }
+
+    Map<PlanetBuilding, Integer> buildings(PlanetType type) {
+        Map<PlanetBuilding, Integer> buildings = new EnumMap<>(PlanetBuilding.class);
+        catalog.items().values().stream().filter(item -> item.name().startsWith(type + " ")).forEach(item ->
+                item.building().ifPresent(building -> buildings.put(building, item.typeId())));
+        return buildings;
     }
 
     public PlanetTier tier(int typeId) {

@@ -31,7 +31,7 @@ class ColumnDescriptionsTest {
                 new PlanetCharactersTableModel(List.of(), Set.of()), new PlanetNeedsTableModel((typeId, buy) -> {
                 }), new PlanetProductsTableModel(), new PlanetResourcesTableModel(),
                 new PlanetSystemsTableModel((systemId, use) -> {
-                }), new PriceDaysTableModel(),
+                }), new PlanetTemplateSpotsTableModel(), new PlanetTemplatesTableModel(), new PriceDaysTableModel(),
                 new PriceListTableModel(), new RefinedMaterialsTableModel(), new RefiningPileTableModel(),
                 new RefiningYieldsTableModel(), new ShoppingListTableModel(), new SpawnsTableModel(),
                 new SpawnTableModel(),

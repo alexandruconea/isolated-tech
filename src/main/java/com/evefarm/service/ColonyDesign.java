@@ -16,14 +16,10 @@ import static com.evefarm.model.PlanetBuilding.STORAGE;
 public final class ColonyDesign {
 
     private static final PlanetBuilding[] BUILDINGS = PlanetBuilding.values();
-    private static final int HEADS_PER_EXTRACTOR = 10;
-    private static final int MOST_LAUNCHPADS = 3;
+    static final int HEADS_PER_EXTRACTOR = 10;
+    static final int MOST_LAUNCHPADS = 3;
     private static final double SHORTEST_LINK = 0.012008578;
     private static final double LINKS_ARE_LONGER = 1.3;
-    private static final double LINK_CPU = 15;
-    private static final double LINK_CPU_PER_KM = 0.2;
-    private static final double LINK_POWER = 10;
-    private static final double LINK_POWER_PER_KM = 0.15;
     private static final double ROUNDING = 1e-6;
     private static final int HALVINGS = 26;
 
@@ -147,7 +143,7 @@ public final class ColonyDesign {
     }
 
     public double cpu() {
-        double cpu = links() * (LINK_CPU + LINK_CPU_PER_KM * linkKm());
+        double cpu = links() * LinkLoad.cpu(linkKm(), 0);
         for (PlanetBuilding building : BUILDINGS) {
             cpu += count(building) * building.cpu();
         }
@@ -155,7 +151,7 @@ public final class ColonyDesign {
     }
 
     public double power() {
-        double power = links() * (LINK_POWER + LINK_POWER_PER_KM * linkKm());
+        double power = links() * LinkLoad.power(linkKm(), 0);
         for (PlanetBuilding building : BUILDINGS) {
             power += count(building) * building.power();
         }

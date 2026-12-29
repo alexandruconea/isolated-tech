@@ -18,7 +18,7 @@ A desktop app for Windows and Linux that keeps all your EVE Online characters in
 - **Abyss:** a timer that starts and stops by itself, with the loot and the ISK per hour of every run.
 - **Map:** routes, jump drive plans, kills, sovereignty, your assets, the hostiles your intel channels report, and an overlay above the game.
 - **Industry:** what is worth building and what it costs, with invention, components and reactions.
-- **Planets:** when your colonies need you, and what your characters could make in any constellation.
+- **Planets:** when your colonies need you, what your characters could make in any constellation, a template to build every product with, and an editor to draw your own.
 - **Mining:** what every ore, ice and gas is worth raw, compressed or refined, and everything you mined.
 - **Standings and Skills:** standings, agents, skill plans, implants and jump clones.
 - **Alerts:** a notification or a voice when a player attacks you, you are decloaked or a hostile is close.

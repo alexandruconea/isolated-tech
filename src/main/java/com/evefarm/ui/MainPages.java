@@ -194,7 +194,8 @@ final class MainPages {
                                 appContext.settingsDao, appContext.itemIconService)),
                 page(PLANET_PLANNER_PAGE, "Planner", "calculator", planetPlanner),
                 page("planetSchema", "Schematics", "sitemap",
-                        () -> new PlanetSchemaPanel(appContext, this::planOnPlanets, this::showPriceHistory)));
+                        () -> new PlanetSchemaPanel(appContext, this::planOnPlanets, this::showPriceHistory)),
+                page("planetTemplates", "Templates", "layer-group", () -> new PlanetTemplatesPanel(appContext)));
     }
 
     private void addMining() {

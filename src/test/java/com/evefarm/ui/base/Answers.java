@@ -67,8 +67,11 @@ public final class Answers implements AutoCloseable {
     }
 
     private Object chosen(InvocationOnMock call) throws Throwable {
-        return "ask".equals(call.getMethod().getName())
-                ? Optional.ofNullable(next.removeFirst()).filter(Path.class::isInstance) : call.callRealMethod();
+        return switch (call.getMethod().getName()) {
+            case "ask" -> Optional.ofNullable(next.removeFirst()).filter(Path.class::isInstance);
+            case "several" -> next.removeFirst();
+            default -> call.callRealMethod();
+        };
     }
 
     @Override

@@ -60,6 +60,8 @@ import com.evefarm.service.OreCatalogService;
 import com.evefarm.service.PlaceNameService;
 import com.evefarm.service.PlanetCatalogService;
 import com.evefarm.service.PlanetPlanService;
+import com.evefarm.service.PlanetTemplateFolder;
+import com.evefarm.service.PlanetTemplateService;
 import com.evefarm.service.PlanetaryService;
 import com.evefarm.service.PriceHistoryService;
 import com.evefarm.service.PriceListService;
@@ -169,6 +171,7 @@ public final class AppContext {
 
     public final PlanetaryService planetaryService;
     public final PlanetPlanService planetPlanService;
+    public final PlanetTemplateService planetTemplateService;
 
     public final CorporationService corporationService;
     public final CorporationTracker corporationTracker;
@@ -306,6 +309,8 @@ public final class AppContext {
                 planetCatalogService, locationNameCacheService, priceService);
         this.planetPlanService = new PlanetPlanService(settingsDao, characterService, daos.characterSkill,
                 planetaryService, planetCatalogService, starMapService);
+        this.planetTemplateService = new PlanetTemplateService(new PlanetTemplateFolder(settingsDao),
+                planetPlanService);
 
         this.corporationService = new CorporationService(authService, apis.corporation, daos.corporation,
                 daos.corporationMarket, daos.corporationIndustry, assetService, transactionService,

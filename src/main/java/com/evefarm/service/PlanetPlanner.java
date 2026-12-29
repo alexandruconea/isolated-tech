@@ -26,9 +26,6 @@ import java.util.stream.Stream;
 
 public final class PlanetPlanner {
 
-    private static final double NPC_TAX = 0.10;
-    private static final double NPC_TAX_OFF_PER_LEVEL = 0.1;
-    private static final double IMPORT_SHARE = 0.5;
     private static final int MOST_EXTRA_COLONISTS = 50;
     private static final double AS_GOOD = 0.98;
 
@@ -217,17 +214,7 @@ public final class PlanetPlanner {
     }
 
     private double customs(Colony colony) {
-        return customsTax(colony.colonist(), colony.system())
-                * (customsValue(colony.design().takenAway()) + IMPORT_SHARE * customsValue(colony.design().brought()));
-    }
-
-    private double customsTax(Colonist colonist, PlanetSystem system) {
-        return terms.ownersTax() + (system.space() == Space.HIGH
-                ? NPC_TAX * (1 - NPC_TAX_OFF_PER_LEVEL * colonist.customsCode()) : 0);
-    }
-
-    private double customsValue(Map<Integer, Double> units) {
-        return units.entrySet().stream()
-                .mapToDouble(item -> item.getValue() * chains.tier(item.getKey()).customsValue()).sum();
+        return new CustomsTax(chains, terms.ownersTax()).on(colony.colonist(), colony.system(),
+                colony.design().takenAway(), colony.design().brought());
     }
 }
