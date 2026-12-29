@@ -4,6 +4,7 @@ import com.evefarm.db.dao.DailyVolumeDao;
 import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.dto.MarketHistoryDto;
+import com.evefarm.model.MarketTree;
 import com.evefarm.util.Parallel;
 
 import java.time.Clock;
@@ -17,7 +18,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 public final class MarketHistoryService {
 
@@ -25,19 +29,24 @@ public final class MarketHistoryService {
     static final int DAYS = 30;
     private static final Logger LOG = Logger.getLogger(MarketHistoryService.class.getName());
     private static final int PARALLEL_REQUESTS = 8;
+    static final int FEW_REFUSALS = 20;
     private static final LocalTime DAILY_REFRESH = LocalTime.of(11, 5);
 
     private final MarketsApi marketsApi;
     private final DailyVolumeDao dailyVolumeDao;
+    private final MarketTreeService marketTreeService;
     private final Clock clock;
 
-    public MarketHistoryService(MarketsApi marketsApi, DailyVolumeDao dailyVolumeDao) {
-        this(marketsApi, dailyVolumeDao, Clock.systemUTC());
+    public MarketHistoryService(MarketsApi marketsApi, DailyVolumeDao dailyVolumeDao,
+                                MarketTreeService marketTreeService) {
+        this(marketsApi, dailyVolumeDao, marketTreeService, Clock.systemUTC());
     }
 
-    MarketHistoryService(MarketsApi marketsApi, DailyVolumeDao dailyVolumeDao, Clock clock) {
+    MarketHistoryService(MarketsApi marketsApi, DailyVolumeDao dailyVolumeDao, MarketTreeService marketTreeService,
+                         Clock clock) {
         this.marketsApi = marketsApi;
         this.dailyVolumeDao = dailyVolumeDao;
+        this.marketTreeService = marketTreeService;
         this.clock = clock;
     }
 
@@ -54,12 +63,34 @@ public final class MarketHistoryService {
             return volumes;
         }
         LocalDate lastDay = refreshed.atZone(ZoneOffset.UTC).toLocalDate().minusDays(1);
+        Set<Integer> neverSold = neverSold(missing);
+        neverSold.forEach(typeId -> volumes.put(typeId, 0.0));
+        List<Integer> asked = missing.stream().filter(typeId -> !neverSold.contains(typeId)).toList();
         Map<Integer, Double> fetched = new HashMap<>();
-        Parallel.byItem(missing, PARALLEL_REQUESTS, typeId -> fetch(regionId, typeId, lastDay))
+        Parallel.byItem(asked, PARALLEL_REQUESTS, typeId -> fetch(regionId, typeId, lastDay))
                 .forEach((typeId, volume) -> volume.ifPresent(known -> fetched.put(typeId, known)));
         dailyVolumeDao.save(regionId, fetched, now);
         volumes.putAll(fetched);
         return volumes;
+    }
+
+    private Set<Integer> neverSold(List<Integer> typeIds) {
+        if (typeIds.size() <= FEW_REFUSALS) {
+            return Set.of();
+        }
+        MarketTree market = market();
+        Set<Integer> notListed = typeIds.stream().filter(typeId -> market.item(typeId).isEmpty())
+                .collect(Collectors.toSet());
+        return market.isEmpty() || notListed.size() <= FEW_REFUSALS ? Set.of() : notListed;
+    }
+
+    private MarketTree market() {
+        try {
+            marketTreeService.refreshIfStale();
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "Couldn't download which items are sold on the market", e);
+        }
+        return marketTreeService.saved();
     }
 
     private Optional<Double> fetch(long regionId, int typeId, LocalDate lastDay) {

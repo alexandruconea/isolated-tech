@@ -147,6 +147,33 @@ class TrackerSnapshotServiceTest {
     }
 
     @Test
+    void skillPointsAreWorthNothingWithoutBothPricesAndNeverLessThanNothing() {
+        assertEquals(10 * 270.0, skillPointValue(OptionalDouble.of(730), OptionalDouble.of(460)), 1e-9);
+        assertEquals(0, skillPointValue(OptionalDouble.empty(), OptionalDouble.of(460)));
+        assertEquals(0, skillPointValue(OptionalDouble.of(730), OptionalDouble.empty()));
+        assertEquals(0, skillPointValue(OptionalDouble.of(400), OptionalDouble.of(460)));
+    }
+
+    private static double skillPointValue(OptionalDouble injector, OptionalDouble extractor) {
+        AuthService auth = mock(AuthService.class);
+        PriceService prices = mock(PriceService.class);
+        SkillsApi skills = mock(SkillsApi.class);
+        SkillPointFilterDao filters = mock(SkillPointFilterDao.class);
+        ClonesApi clones = mock(ClonesApi.class);
+        SettingsDao settings = settings();
+        when(auth.getValidAccessToken(42L)).thenReturn("token");
+        when(clones.getClones(42L, "token")).thenReturn(new CharacterClonesDto(null, null, List.of()));
+        when(skills.getSkills(42L, "token")).thenReturn(new CharacterSkillsDto(10_000_000, null, List.of()));
+        when(filters.find(42L)).thenReturn(new SkillPointFilter(true, 0));
+        when(prices.getUnitPrice(40520)).thenReturn(injector);
+        when(prices.getUnitPrice(40519)).thenReturn(extractor);
+        return new TrackerSnapshotService(auth, mock(WalletApi.class), clones, mock(MarketsApi.class),
+                mock(ContractsApi.class), mock(IndustryApi.class), skills, mock(LoyaltyPointService.class), prices,
+                mock(AssetDao.class), mock(SnapshotDao.class), filters, settings, new LpTargetSettings(settings),
+                mock(IndustryCatalogService.class)).captureSnapshot(42L).skillPointValue();
+    }
+
+    @Test
     void onlyTheCharactersOwnOpenContractsCount() {
         List<ContractDto> contracts = List.of(
                 contract("item_exchange", "outstanding", 42, null, false, 100, 0, 0),

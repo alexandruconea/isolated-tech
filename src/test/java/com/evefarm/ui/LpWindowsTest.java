@@ -172,6 +172,35 @@ class LpWindowsTest {
     }
 
     @Test
+    void corporationsThatCouldNotBeReadCanBeAskedForAgain() throws Exception {
+        List<NpcCorporationRow> corporations = context.loyaltyPointService.listAllNpcCorporations();
+        CountDownLatch eveAnswers = new CountDownLatch(1);
+        when(context.loyaltyPointService.listAllNpcCorporations()).thenAnswer(call -> {
+            eveAnswers.await(5, TimeUnit.SECONDS);
+            throw new IllegalStateException("EVE is down");
+        }).thenReturn(corporations);
+        LpStorePanel page = inTheWindow(() -> new LpStorePanel(context));
+        Parts.until(() -> says(page, "Reading the corporations from EVE..."), () -> Parts.texts(page));
+
+        try (LogLines ignored = new LogLines(LpStorePanel.class.getName())) {
+            eveAnswers.countDown();
+            Parts.until(() -> says(page, "Click Show Offers to try again."), () -> Parts.texts(page));
+        }
+        inTheWindow(() -> {
+            Parts.button(page, "Show Offers").doClick();
+            return null;
+        });
+
+        Parts.until(() -> says(page, "Choose a corporation above and click Show Offers."), () -> Parts.texts(page));
+        assertTrue(Parts.all(page, JComboBox.class).stream()
+                .anyMatch(combo -> "Caldari Navy".equals(combo.getSelectedItem())));
+    }
+
+    private static boolean says(Container page, String text) {
+        return String.join("|", Parts.texts(page)).contains(text);
+    }
+
+    @Test
     void anOfferIsRecordedWithoutMakingTheWindowWaitForEveOrForTheDatabase() throws Exception {
         doAnswer(later(null)).when(purchases).record(PURCHASE);
         LpStorePanel page = store();

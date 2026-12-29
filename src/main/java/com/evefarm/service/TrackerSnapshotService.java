@@ -22,6 +22,7 @@ import com.evefarm.model.TrackerSnapshot;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalDouble;
 
 public final class TrackerSnapshotService {
 
@@ -175,14 +176,17 @@ public final class TrackerSnapshotService {
         if (totalSkillPoints < MINIMUM_SKILL_POINTS) {
             return 0;
         }
-        double extractorPrice = priceService.getUnitPrice(TYPE_ID_SKILL_EXTRACTOR).orElse(0);
-        double injectorPrice = priceService.getUnitPrice(TYPE_ID_LARGE_SKILL_INJECTOR).orElse(0);
+        OptionalDouble extractorPrice = priceService.getUnitPrice(TYPE_ID_SKILL_EXTRACTOR);
+        OptionalDouble injectorPrice = priceService.getUnitPrice(TYPE_ID_LARGE_SKILL_INJECTOR);
+        if (extractorPrice.isEmpty() || injectorPrice.isEmpty()) {
+            return 0;
+        }
         long floor = Math.max(MINIMUM_SKILL_POINTS, extraMinimumSp);
         long extractors = (totalSkillPoints - floor) / SKILL_EXTRACTOR_SIZE_SP;
         if (extractors < 1) {
             return 0;
         }
-        return extractors * (injectorPrice - extractorPrice);
+        return extractors * Math.max(0, injectorPrice.getAsDouble() - extractorPrice.getAsDouble());
     }
 
     private double implantsValue(long characterId, String accessToken) {
