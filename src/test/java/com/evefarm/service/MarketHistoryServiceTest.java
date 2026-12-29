@@ -7,6 +7,9 @@ import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.dto.MarketHistoryDto;
 import com.evefarm.model.LpOfferRow;
+import com.evefarm.model.MarketTree;
+import com.evefarm.model.MarketTreeFixture;
+import com.evefarm.util.LogLines;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -17,20 +20,41 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
+import static com.evefarm.model.MarketTreeFixture.TRITANIUM;
 import static com.evefarm.service.MarketHistoryService.THE_FORGE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class MarketHistoryServiceTest {
 
     private static final int JAGUAR = 11377;
     private static final int OLD_ITEM = 600;
+    private static final Clock NOON = Clock.fixed(Instant.parse("2026-10-09T12:00:00Z"), ZoneOffset.UTC);
+
+    private final MarketTreeService tree = mock(MarketTreeService.class);
+    private final MarketsApi emblems = mock(MarketsApi.class);
+
+    private Map<Integer, Double> soldPerDay(int notListed) {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        when(emblems.listRegionHistory(anyLong(), anyInt()))
+                .thenThrow(new EsiException(400, "Type not tradable on market!"));
+        doReturn(List.of(bought("2026-10-08", 60))).when(emblems).listRegionHistory(THE_FORGE, TRITANIUM);
+        List<Integer> types = IntStream.concat(IntStream.of(TRITANIUM), IntStream.range(70_000, 70_000 + notListed))
+                .boxed().toList();
+        return new MarketHistoryService(emblems, new DailyVolumeDao(database), tree, NOON).dailyVolumes(types);
+    }
 
     private static MarketHistoryDto bought(String date, long volume) {
         return new MarketHistoryDto(date, volume, 10.0, 10.0, 8.0, 0);
@@ -98,12 +122,47 @@ class MarketHistoryServiceTest {
 
         List<Integer> types = List.of(JAGUAR, OLD_ITEM);
 
-        Map<Integer, Double> first = new MarketHistoryService(markets, dao, morning).dailyVolumes(types);
-        Map<Integer, Double> again = new MarketHistoryService(markets, dao, evening).dailyVolumes(types);
+        Map<Integer, Double> first = new MarketHistoryService(markets, dao, tree, morning).dailyVolumes(types);
+        Map<Integer, Double> again = new MarketHistoryService(markets, dao, tree, evening).dailyVolumes(types);
 
         assertEquals(Map.of(JAGUAR, 2.0, OLD_ITEM, 0.0), first);
         assertEquals(first, again);
         verify(markets, times(1)).listRegionHistory(THE_FORGE, JAGUAR);
+    }
+
+    @Test
+    void eveIsNotAskedAboutHundredsOfItemsTheMarketDoesNotList() {
+        when(tree.saved()).thenReturn(MarketTreeFixture.tree());
+
+        Map<Integer, Double> sold = soldPerDay(838);
+
+        assertEquals(839, sold.size());
+        assertEquals(2.0, sold.get(TRITANIUM));
+        assertEquals(0.0, sold.get(70_000));
+        verify(emblems).listRegionHistory(THE_FORGE, TRITANIUM);
+        verifyNoMoreInteractions(emblems);
+    }
+
+    @Test
+    void aFewItemsTheMarketDoesNotListYetAreAskedFor() {
+        when(tree.saved()).thenReturn(MarketTreeFixture.tree());
+
+        assertEquals(MarketHistoryService.FEW_REFUSALS + 1, soldPerDay(MarketHistoryService.FEW_REFUSALS).size());
+
+        verify(emblems, times(MarketHistoryService.FEW_REFUSALS + 1)).listRegionHistory(anyLong(), anyInt());
+    }
+
+    @Test
+    void withoutTheListOfTheMarketEverythingIsAskedFor() {
+        when(tree.refreshIfStale()).thenThrow(new IllegalStateException("no network"));
+        when(tree.saved()).thenReturn(MarketTree.EMPTY);
+
+        try (LogLines log = new LogLines(MarketHistoryService.class.getName())) {
+            assertEquals(2.0, soldPerDay(30).get(TRITANIUM));
+            assertEquals(List.of("WARNING: Couldn't download which items are sold on the market"), log.all());
+        }
+
+        verify(emblems, times(31)).listRegionHistory(anyLong(), anyInt());
     }
 
     @Test

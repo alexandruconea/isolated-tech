@@ -66,6 +66,9 @@ public final class LpStorePanel extends TabPanel {
     private static final Logger LOG = Logger.getLogger(LpStorePanel.class.getName());
     private static final String PANEL_KEY = "lpStore";
     private static final String NOT_ASKED = "Choose a corporation above and click Show Offers.";
+    private static final String READING_CORPORATIONS = "Reading the corporations from EVE...";
+    private static final String NO_CORPORATIONS = "Couldn't read the corporations from EVE - see the log.\n"
+            + "Click Show Offers to try again.";
     private static final String AVERAGE_PRICE_WARNING = "These are CCP's average prices, not the prices in Jita 4-4, so "
             + "the real profit can be very different. Choose Fuzzwork in Options > Settings, then click Show Offers again";
 
@@ -259,6 +262,8 @@ public final class LpStorePanel extends TabPanel {
 
     private void loadAllCorporations() {
         corporationCombo.setEnabled(false);
+        refreshOffersButton.setEnabled(false);
+        showNoOffers(READING_CORPORATIONS);
         new SwingWorker<List<NpcCorporationRow>, Void>() {
             @Override
             protected List<NpcCorporationRow> doInBackground() {
@@ -268,6 +273,7 @@ public final class LpStorePanel extends TabPanel {
             @Override
             protected void done() {
                 corporationCombo.setEnabled(true);
+                refreshOffersButton.setEnabled(true);
                 try {
                     allCorporations = get();
                 } catch (Exception e) {
@@ -279,7 +285,9 @@ public final class LpStorePanel extends TabPanel {
                     model.addElement(corp.corporationName());
                 }
                 corporationCombo.setModel(model);
-                if (!allCorporations.isEmpty()) {
+                if (allCorporations.isEmpty()) {
+                    showNoOffers(NO_CORPORATIONS);
+                } else {
                     corporationCombo.setSelectedIndex(indexOfFavoriteCorporation());
                 }
             }
@@ -343,6 +351,10 @@ public final class LpStorePanel extends TabPanel {
     }
 
     private void fetchOffers() {
+        if (allCorporations.isEmpty()) {
+            loadAllCorporations();
+            return;
+        }
         if (selectedCorporationId < 0) {
             showNoOffers(NOT_ASKED);
             return;

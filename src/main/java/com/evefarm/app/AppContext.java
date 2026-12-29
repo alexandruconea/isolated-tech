@@ -229,7 +229,7 @@ public final class AppContext {
         this.priceHistoryService = new PriceHistoryService(apis.markets, daos.priceHistory);
         this.marketPriceService = new MarketPriceService(new MarketQuoteService(apis.fuzzwork, daos.marketQuote),
                 priceHistoryService);
-        this.marketHistoryService = new MarketHistoryService(apis.markets, daos.dailyVolume);
+        this.marketHistoryService = new MarketHistoryService(apis.markets, daos.dailyVolume, marketTreeService);
         RegionOrders regionOrders = new RegionOrders(apis.markets);
         this.tradeHubService = new TradeHubService(regionOrders, marketHistoryService, jumpCounter);
         this.priceListService = new PriceListService(settingsDao, daos.itemType, typeNameCacheService,
