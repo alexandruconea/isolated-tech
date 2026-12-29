@@ -10,11 +10,15 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -24,6 +28,13 @@ import static org.mockito.Mockito.when;
 class FuzzworkApiTest {
 
     private static final String AGGREGATES = "https://market.fuzzwork.co.uk/aggregates/";
+    private static final String TRITANIUM_IN_JITA = AGGREGATES + "?station=60003760&types=34";
+    private static final String PRICED = """
+            {"34": {"sell": {"min": "4.29"}}}""";
+    private static final String ZEROS = """
+            {"%d":{"buy":{"weightedAverage":0,"max":0,"min":0,"stddev":0,"median":0,"volume":0,"orderCount":0,
+             "percentile":0},"sell":{"weightedAverage":0,"max":0,"min":0,"stddev":0,"median":0,"volume":0,
+             "orderCount":0,"percentile":0}}}""";
 
     private final WebService web = mock(WebService.class);
     private final FuzzworkApi fuzzwork = new FuzzworkApi(web);
@@ -61,7 +72,7 @@ class FuzzworkApiTest {
 
     @Test
     void manyItemsAreAskedForInPartsAndNoneMeansNoQuestion() {
-        answers("{}");
+        answers(PRICED);
 
         assertEquals(Map.of(), fuzzwork.fetchAggregates(List.of()));
         verifyNoMoreInteractions(web);
@@ -71,6 +82,29 @@ class FuzzworkApiTest {
         verify(web).get(AGGREGATES + "?station=60003760&types=" + ids(201, 400));
         verify(web).get(AGGREGATES + "?station=60003760&types=" + ids(401, 450));
         verifyNoMoreInteractions(web);
+    }
+
+    @Test
+    void zerosForEverythingAreAFailureAndNotPrices() {
+        when(web.get(AGGREGATES + "?station=60003760&types=587")).thenReturn(body(ZEROS.formatted(587)));
+        when(web.get(TRITANIUM_IN_JITA)).thenReturn(body(ZEROS.formatted(34)));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> fuzzwork.fetchAggregates(List.of(587)));
+
+        assertTrue(error.getMessage().contains("Fuzzwork has no prices right now"), error.getMessage());
+    }
+
+    @Test
+    void anItemNobodySellsIsNoFailureWhileTritaniumHasAPrice() {
+        when(web.get(AGGREGATES + "?region=10000043&types=99")).thenReturn(body(ZEROS.formatted(99)));
+        when(web.get(TRITANIUM_IN_JITA)).thenReturn(body(PRICED));
+
+        Map<Integer, FuzzworkAggregateDto> prices = fuzzwork.fetchAggregates(
+                MarketPlace.region(10_000_043, "Domain"), List.of(99));
+
+        assertEquals(Set.of(99), prices.keySet());
+        assertFalse(prices.get(99).sell().hasPrice());
     }
 
     private static String ids(int from, int to) {

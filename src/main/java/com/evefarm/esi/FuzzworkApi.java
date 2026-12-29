@@ -26,6 +26,7 @@ public final class FuzzworkApi {
     private static final String BLUEPRINT_URL = "https://www.fuzzwork.co.uk/blueprint/api/blueprint.php";
     private static final String STATIC_DATA_URL = "https://www.fuzzwork.co.uk/dump/latest/csv/";
     private static final int BATCH_SIZE = 200;
+    private static final int TRITANIUM = 34;
     private static final TypeReference<Map<Integer, FuzzworkAggregateDto>> AGGREGATES = new TypeReference<>() {
     };
 
@@ -54,6 +55,21 @@ public final class FuzzworkApi {
     }
 
     private Map<Integer, FuzzworkAggregateDto> fetchBatch(MarketPlace place, List<Integer> typeIds) {
+        Map<Integer, FuzzworkAggregateDto> prices = ask(place, typeIds);
+        if (!hasPrices(prices) && !hasPrices(ask(MarketPlace.JITA, List.of(TRITANIUM)))) {
+            throw new IllegalStateException("Fuzzwork has no prices right now, not even for Tritanium in Jita. The "
+                    + "prices saved before are kept - try again later, or choose another price provider in "
+                    + "Options > Settings");
+        }
+        return prices;
+    }
+
+    private static boolean hasPrices(Map<Integer, FuzzworkAggregateDto> prices) {
+        return prices.values().stream().anyMatch(price -> price != null
+                && (price.sell() != null && price.sell().hasPrice() || price.buy() != null && price.buy().hasPrice()));
+    }
+
+    private Map<Integer, FuzzworkAggregateDto> ask(MarketPlace place, List<Integer> typeIds) {
         String url = BASE_URL + (place.isRegion() ? "?region=" : "?station=") + place.id() + "&types="
                 + typeIds.stream().map(String::valueOf).collect(Collectors.joining(","));
         return Json.read(market.get(url).text(), AGGREGATES, "the prices from Fuzzwork");
