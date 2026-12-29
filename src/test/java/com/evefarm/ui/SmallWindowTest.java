@@ -143,6 +143,12 @@ class SmallWindowTest {
     }
 
     @Test
+    void planetTemplates() throws Exception {
+        everythingIsInSight(PlanetTemplatesPanel::new, "New Template...", "Import...", "Paste", "Find Templates",
+                "Template Folder...", "Browse...", "Only what fits there");
+    }
+
+    @Test
     void whatToMine() throws Exception {
         everythingIsInSight(context -> new OreValuesPanel(context, typeId -> {
         }), "Refresh Prices", "Improved grades", "Pochven", "After tax and fees",

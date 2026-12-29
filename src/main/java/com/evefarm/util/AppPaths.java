@@ -24,6 +24,7 @@ import java.util.stream.Stream;
 public final class AppPaths {
 
     private static final String EVE_STEAM_APP_ID = "8500";
+    private static final Path GAME_LOGS = Path.of("logs", "Gamelogs");
     private static final Pattern STEAM_LIBRARY_PATH = Pattern.compile("\"path\"\\s+\"([^\"]+)\"");
     private static final List<String> STEAM_ROOTS = List.of(
             ".local/share/Steam",
@@ -91,6 +92,19 @@ public final class AppPaths {
         return configured.isPresent() && !Files.isDirectory(found) ? configured.get() : found;
     }
 
+    public static Optional<Path> eveDocuments(String configuredGameLogs) {
+        return eveDocuments(gameLogDirectory(configuredGameLogs), gameLogDirectoryCandidates(Platform.current(),
+                userHome(), eveUserDirectories(), windowsDocumentsFolder()));
+    }
+
+    static Optional<Path> eveDocuments(Path gameLogs, List<Path> otherGameLogs) {
+        return Stream.concat(Stream.of(gameLogs), otherGameLogs.stream())
+                .filter(folder -> folder.endsWith(GAME_LOGS))
+                .map(folder -> folder.getParent().getParent())
+                .filter(folder -> folder != null && Files.isDirectory(folder))
+                .findFirst();
+    }
+
     static Path mostRecentlyUsed(List<Path> candidates) {
         return candidates.stream()
                 .filter(Files::isDirectory)
@@ -136,7 +150,7 @@ public final class AppPaths {
     }
 
     private static Path gameLogs(Path documents) {
-        return documents.resolve("EVE").resolve("logs").resolve("Gamelogs");
+        return documents.resolve("EVE").resolve(GAME_LOGS);
     }
 
     public static List<Path> eveUserDirectories() {

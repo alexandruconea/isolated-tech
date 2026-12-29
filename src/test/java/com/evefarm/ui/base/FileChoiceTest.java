@@ -2,10 +2,13 @@ package com.evefarm.ui.base;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
+import javax.swing.filechooser.FileFilter;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
@@ -23,7 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class FileChoiceTest {
 
@@ -109,5 +115,26 @@ class FileChoiceTest {
         assertEquals(JFileChooser.DIRECTORIES_ONLY, folders.getFileSelectionMode());
         assertFalse(folders.isFileHidingEnabled());
         assertTrue(shownBy(() -> FileChoice.folder(null, "Folder", "", false)).isFileHidingEnabled());
+    }
+
+    @Test
+    void severalFilesAndFoldersCanBeChosenAtOnce() {
+        try (MockedConstruction<JFileChooser> choosers = mockConstruction(JFileChooser.class, (chooser, made) -> {
+            when(chooser.showOpenDialog(any())).thenReturn(
+                    made.getCount() == 1 ? JFileChooser.APPROVE_OPTION : JFileChooser.CANCEL_OPTION);
+            when(chooser.getSelectedFiles()).thenReturn(new File[]{folder.resolve("a.zip").toFile(), folder.toFile()});
+        })) {
+            assertEquals(List.of(folder.resolve("a.zip"), folder),
+                    FileChoice.several(null, "Import", "Templates", "json", "zip"));
+            assertEquals(List.of(), FileChoice.several(null, "Import", "Templates", "json", "zip"));
+
+            JFileChooser shown = choosers.constructed().getFirst();
+            verify(shown).setMultiSelectionEnabled(true);
+            verify(shown).setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+            ArgumentCaptor<FileFilter> filter = ArgumentCaptor.forClass(FileFilter.class);
+            verify(shown).setFileFilter(filter.capture());
+            assertEquals("Templates (*.json, *.zip)", filter.getValue().getDescription());
+            assertTrue(filter.getValue().accept(new File("pack.ZIP")));
+        }
     }
 }

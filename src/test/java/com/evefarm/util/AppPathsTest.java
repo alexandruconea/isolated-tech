@@ -219,4 +219,15 @@ class AppPathsTest {
 
         assertTrue(Files.isDirectory(data));
     }
+
+    @Test
+    void theFolderOfEveInDocumentsIsTheOneAboveItsGameLogs() throws IOException {
+        Path gone = windows.resolve("gone").resolve("EVE").resolve("logs").resolve("Gamelogs");
+        Path eve = Files.createDirectories(windows.resolve("Documents").resolve("EVE"));
+        Path logs = eve.resolve("logs").resolve("Gamelogs");
+
+        assertEquals(Optional.of(eve), AppPaths.eveDocuments(logs, List.of()));
+        assertEquals(Optional.of(eve), AppPaths.eveDocuments(gone, List.of(gone, logs)));
+        assertEquals(Optional.empty(), AppPaths.eveDocuments(windows, List.of(gone)), "logs kept somewhere else");
+    }
 }

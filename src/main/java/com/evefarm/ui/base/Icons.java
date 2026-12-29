@@ -60,6 +60,8 @@ public final class Icons {
     public static final Icon CHART = icon("chart-line", Tone.NEUTRAL);
     public static final Icon NOTEBOOK = icon("book", Tone.NEUTRAL);
     public static final Icon CLIPBOARD = icon("clipboard", Tone.NEUTRAL);
+    public static final Icon UNDO = icon("rotate-left", Tone.NEUTRAL);
+    public static final Icon REDO = icon("rotate-right", Tone.NEUTRAL);
     public static final Icon SWAP = icon("right-left", Tone.NEUTRAL);
     public static final Icon DOCUMENT = icon("file-lines", Tone.NEUTRAL);
     public static final Icon PACKAGE = icon("box", Tone.NEUTRAL);

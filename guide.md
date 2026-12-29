@@ -22,7 +22,7 @@ The characters and the numbers in the pictures are made up. The pictures use the
    - [Abyss](#abyss)
    - [Map](#map)
    - [Industry](#industry): [Calculator](#calculator), [What to Build](#what-to-build), [Jobs](#jobs), [Blueprints](#blueprints)
-   - [Planets](#planets): [Colonies](#colonies), [Planner](#planner), [Schematics](#schematics)
+   - [Planets](#planets): [Colonies](#colonies), [Planner](#planner), [Schematics](#schematics), [Templates](#templates)
    - [Mining](#mining): [What to Mine](#what-to-mine), [Refining](#refining), [Price History](#price-history), [Compare Markets](#compare-markets), [Ledger](#ledger)
    - [Standings](#standings): [Standings](#standings-1), [Agents](#agents)
    - [Skills](#skills): [Planner](#planner-1), [Clones](#clones)
@@ -705,7 +705,7 @@ Your blueprints and your corporations' in one list: owner, blueprint, **Original
 
 ### Planets
 
-Everything about Planetary Interaction: the **Colonies** you have, a **Planner** for the ones you could have, and the **Schematics** of everything planets make.
+Everything about Planetary Interaction: the **Colonies** you have, a **Planner** for the ones you could have, the **Schematics** of everything planets make, and the **Templates** that build a whole colony at once.
 
 #### Colonies
 
@@ -761,6 +761,46 @@ Everything made on planets in one picture, from the eight kinds of planets and t
 - Click it to keep it while you look around, and click it again or press Esc to let it go. While you keep a product, **Plan This** opens it in the **Planner**, as a double-click on it does, and **Price History** shows how its price moved.
 - Choose a constellation, a system or a wormhole under **Where**, the same one as in the **Planner**, to see what can be made there: what the place lacks is dimmed, and turns red when what you point at needs it. Untick **Dim what isn't there** to see everything the same way.
 - Type in **Find a planet or a product** to find something by its name.
+
+#### Templates
+
+EVE can build a whole colony from a template: the buildings, the links and the routes. Isolated Tech makes one for every product, and this page also takes the ones you save in the game or get from other players. It tells you which of them is worth building, and where.
+
+**Show** chooses what is in the list:
+
+- **Isolated Tech's**, one for each of the 68 products from P1 to P4. Each is made anew for the character and the planet you choose, with as many factories or extractor heads as fit there, and with enough room for what gathers between two visits. P1 is made from what is extracted on the planet, everything else from what you bring.
+- **In EVE's folder**, the files in `Documents/EVE/PlanetaryInteractionTemplates`: both the ones you saved in the game and the ones you import. If the folder isn't found by itself, choose it with **Template Folder...**.
+
+What you can do with the list:
+
+- **Import...** copies templates into that folder, from JSON files, ZIP files or folders. **Paste** does the same with a template you copied. When a different template with the same name is already there, you choose whether to replace it, keep both or skip it. If the list of templates is open in EVE, refresh it there to see them.
+- **Find Templates** opens the pages where players share theirs. They belong to their authors and don't come with Isolated Tech.
+- **Where** is the same place as in the **Planner**, and **Built by** the character who builds. The list then says on how many of the planets there each template fits and what it brings a day on the best one, after the customs taxes and with the prices and the days between visits of the **Planner**. **Only what fits there** hides the rest.
+
+Click a template to see on the right the planets it can be built on, and whether it fits there: links are longer on a large planet, so the same template can be too much for one and fit another. Click a planet to see what the template does on it. Isolated Tech's own are made anew for each planet.
+
+Below the planets is what it makes, how long it runs without a visit, what building it costs, what is wrong with it if a factory can't work, and a drawing of the colony. Point at a building to see what it gets and what it sends, or at a link to see how long it is, how much CPU and power it takes and how much of what it can carry in an hour is used.
+
+- **Copy for EVE** copies the template. In EVE, open the templates on the planet and choose **Load from clipboard** under **Import & Export**.
+- **Save in EVE's Folder** keeps one of Isolated Tech's among the files, so EVE lists it with the others.
+- **Save a Fitted Copy** makes a copy of a file for the character and the planet you chose: with the level of their command center and, where there isn't enough power, with fewer extractor heads. The original stays as it is.
+- **Edit...** opens the template in the editor. **New Template...**, above the list, opens the editor with only a launchpad.
+
+In the editor you draw the colony yourself:
+
+- Click a building on the left to add it where there is room, or drag it to its place. Drag a building to move it. It lands beside the others, as close as EVE allows.
+- Click a building to choose what it makes or extracts, how many heads it has and which launchpad or storage it takes from and sends to. Hold **Ctrl**, or draw a frame around them, to change several of the same kind at once. **Delete** takes them out.
+- The links and the routes are made for you: a new building uses the nearest launchpad or storage, until you choose another.
+- The line above the drawing says how much CPU and power it takes, what it makes and brings a day and how long it runs without a visit. What is wrong is written below the drawing, and an exclamation mark shows the building it is about.
+- **For** is the planet the sums are made for. The same template can be used on every planet of its kind.
+- Turn the wheel to zoom, drag with the right button to look around, and double-click an empty place to see everything again. **Undo** and **Redo** go through your changes.
+- Point at a building or at a link to see the same as on the page.
+- **Copy for EVE** and **Save in EVE's Folder** work as on the page. A file with the same name is only replaced if you say so, so the template you started from stays as it was if you keep both or give yours another name.
+
+Isolated Tech can't build anything in the game, so loading the template is up to you. Afterwards:
+
+- With extractors, place the heads where the resource is richest, then make the route from each extractor to its storage.
+- With more than one launchpad or storage, share what you bring between them: each one feeds the factories around it. The storages are filled from a launchpad, with EVE's expedited transfer.
 
 ### Mining
 

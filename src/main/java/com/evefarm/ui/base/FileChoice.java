@@ -7,6 +7,8 @@ import java.awt.Component;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.ToIntFunction;
@@ -34,6 +36,15 @@ public final class FileChoice {
         });
     }
 
+    public static List<Path> several(Component asker, String title, String kind, String... extensions) {
+        return chosen(title, chooser -> {
+            chooser.setMultiSelectionEnabled(true);
+            chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+            chooser.setFileFilter(filter(kind, extensions));
+            return chooser.showOpenDialog(asker);
+        }).stream().flatMap(chooser -> Arrays.stream(chooser.getSelectedFiles())).map(FileChoice::path).toList();
+    }
+
     public static Optional<Path> toSave(Component asker, String title, String kind, String fileName) {
         String extension = fileName.substring(fileName.lastIndexOf('.') + 1);
         return ask(title, chooser -> {
@@ -45,14 +56,21 @@ public final class FileChoice {
     }
 
     static Optional<Path> ask(String title, ToIntFunction<JFileChooser> show) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(title);
-        return show.applyAsInt(chooser) == JFileChooser.APPROVE_OPTION
-                ? Optional.of(chooser.getSelectedFile().toPath().toAbsolutePath()) : Optional.empty();
+        return chosen(title, show).map(chooser -> path(chooser.getSelectedFile()));
     }
 
-    private static FileNameExtensionFilter filter(String kind, String extension) {
-        return new FileNameExtensionFilter(kind + " (*." + extension + ")", extension);
+    private static Optional<JFileChooser> chosen(String title, ToIntFunction<JFileChooser> show) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(title);
+        return show.applyAsInt(chooser) == JFileChooser.APPROVE_OPTION ? Optional.of(chooser) : Optional.empty();
+    }
+
+    private static Path path(File file) {
+        return file.toPath().toAbsolutePath();
+    }
+
+    private static FileNameExtensionFilter filter(String kind, String... extensions) {
+        return new FileNameExtensionFilter(kind + " (*." + String.join(", *.", extensions) + ")", extensions);
     }
 
     private static Path withExtension(Path chosen, String extension) {

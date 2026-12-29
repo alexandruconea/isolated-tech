@@ -33,9 +33,8 @@ public final class PlanetAnalysis {
             return new Market(known, fees);
         }
 
-        private String doubt(PlanetPlan plan) {
-            return prices.doubt(plan.typeId(), price,
-                    plan.perDay() * (price.isBuy() ? 1 : MarketPriceService.VOLUME_DAYS));
+        String doubt(int typeId, double perDay) {
+            return prices.doubt(typeId, price, perDay * (price.isBuy() ? 1 : MarketPriceService.VOLUME_DAYS));
         }
     }
 
@@ -75,7 +74,7 @@ public final class PlanetAnalysis {
         PlanetItem item = situation.chains().item(plan.typeId());
         return new PlanetOption(item, situation.chains().tier(plan.typeId()), plan,
                 selling.prices().price(plan.typeId(), selling.price()), selling.prices().soldPerDay(plan.typeId()),
-                selling.doubt(plan));
+                selling.doubt(plan.typeId(), plan.perDay()));
     }
 
     public Optional<Chosen> chosen() {

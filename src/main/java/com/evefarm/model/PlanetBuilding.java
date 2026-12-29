@@ -41,6 +41,10 @@ public enum PlanetBuilding {
         return capacity;
     }
 
+    public String title() {
+        return Character.toUpperCase(one.charAt(0)) + one.substring(1);
+    }
+
     public String counted(int count) {
         return count + " " + (count == 1 ? one : many);
     }
