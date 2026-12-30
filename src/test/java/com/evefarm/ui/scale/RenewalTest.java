@@ -299,6 +299,13 @@ class RenewalTest {
         });
     }
 
+    // the frame stays as it is while everything in it grows, and it is wider on Windows
+    private static JDialog withoutFrame() {
+        JDialog dialog = new JDialog();
+        dialog.setUndecorated(true);
+        return dialog;
+    }
+
     private Dimension size() {
         return inTheWindow(window::getSize);
     }
@@ -467,7 +474,7 @@ class RenewalTest {
         Sizes.rows(table, 20);
         JScrollPane rows = new JScrollPane(table);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JPanel(), rows);
-        open(new JDialog(), split, new Dimension(600, 400));
+        open(withoutFrame(), split, new Dimension(600, 400));
         runInTheWindow(() -> {
             split.setResizeWeight(0.5);
             split.setDividerLocation(211);
@@ -476,7 +483,7 @@ class RenewalTest {
         });
 
         scale(150);
-        assertEquals(317, split.getDividerLocation(), 6, "the frame of the window does not grow");
+        assertEquals(317, split.getDividerLocation());
         assertEquals(new Point(0, 1500), inTheWindow(() -> rows.getViewport().getViewPosition()));
         scale(200);
         scale(100);
