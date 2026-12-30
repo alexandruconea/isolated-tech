@@ -52,7 +52,8 @@ class OfficerTeamKillTest {
                 new NpcType(1, "Pithi Arrogator", 10, "Asteroid Guristas Frigate"),
                 new NpcType(3, OFFICER, 12, "Asteroid Guristas Officer"))));
         officers = new OfficerService(encounters, officerDao, new WalletJournalDao(database),
-                mock(ItemTypeDao.class), catalog, mock(PriceService.class), mock(UniverseApi.class));
+                mock(ItemTypeDao.class), catalog, mock(PriceService.class), mock(UniverseApi.class),
+                mock(CelestialNameService.class));
     }
 
     @Test

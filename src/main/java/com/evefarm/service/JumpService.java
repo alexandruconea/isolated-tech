@@ -3,21 +3,18 @@ package com.evefarm.service;
 import com.evefarm.db.dao.CharacterSkillDao;
 import com.evefarm.db.dao.JumpShipDao;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.esi.SkillCatalogApi;
-import com.evefarm.esi.dto.TypeDetailsDto;
-import com.evefarm.esi.dto.TypeGroupDto;
+import com.evefarm.esi.SdeApi;
+import com.evefarm.esi.dto.SdeTypeDto;
 import com.evefarm.model.JumpPilot;
 import com.evefarm.model.JumpShip;
 import com.evefarm.util.Parallel;
 
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -35,7 +32,7 @@ public final class JumpService {
     private static final int BANNED_IN_HIGH_SECURITY = 1970;
     private static final int FATIGUE_SHARE = 1971;
 
-    private final SkillCatalogApi api;
+    private final SdeApi sde;
     private final JumpShipDao jumpShipDao;
     private final CharacterService characterService;
     private final CharacterSkillDao characterSkillDao;
@@ -43,16 +40,15 @@ public final class JumpService {
     private final CatalogRefresh refresh;
     private volatile List<JumpShip> ships;
 
-    public JumpService(SkillCatalogApi api, JumpShipDao jumpShipDao, SettingsDao settingsDao,
+    public JumpService(SdeApi sde, JumpShipDao jumpShipDao, SettingsDao settingsDao,
                        CharacterService characterService, CharacterSkillDao characterSkillDao,
                        PriceService priceService) {
-        this(api, jumpShipDao, settingsDao, characterService, characterSkillDao, priceService, Clock.systemUTC());
+        this(sde, jumpShipDao, settingsDao, characterService, characterSkillDao, priceService, Clock.systemUTC());
     }
 
-    JumpService(SkillCatalogApi api, JumpShipDao jumpShipDao, SettingsDao settingsDao,
-                CharacterService characterService, CharacterSkillDao characterSkillDao, PriceService priceService,
-                Clock clock) {
-        this.api = api;
+    JumpService(SdeApi sde, JumpShipDao jumpShipDao, SettingsDao settingsDao, CharacterService characterService,
+                CharacterSkillDao characterSkillDao, PriceService priceService, Clock clock) {
+        this.sde = sde;
         this.jumpShipDao = jumpShipDao;
         this.characterService = characterService;
         this.characterSkillDao = characterSkillDao;
@@ -76,11 +72,14 @@ public final class JumpService {
     }
 
     private void download() {
-        Map<Integer, JumpShip.Fuel> fuels = new ConcurrentHashMap<>();
         List<JumpShip> downloaded;
         try {
-            downloaded = Parallel.map(api.listGroupIds(SHIP_CATEGORY_ID), PARALLEL_DOWNLOADS,
-                    groupId -> shipsOf(groupId, fuels)).stream().flatMap(List::stream).toList();
+            List<PublishedItem> found = PublishedItem.among(sde.attributesOfTypesWith(RANGE), sde).stream()
+                    .filter(item -> item.group().categoryId() == SHIP_CATEGORY_ID && item.attribute(RANGE, 0) > 0)
+                    .toList();
+            Map<Integer, JumpShip.Fuel> fuels = Parallel.byItem(
+                    found.stream().map(item -> item.whole(FUEL_TYPE, 0)).toList(), PARALLEL_DOWNLOADS, this::fuel);
+            downloaded = found.stream().map(item -> ship(item, fuels.get(item.whole(FUEL_TYPE, 0)))).toList();
         } catch (RuntimeException e) {
             throw new IllegalStateException("Couldn't download the ships with a jump drive", e);
         }
@@ -92,38 +91,19 @@ public final class JumpService {
         LOG.info("Imported " + ships.size() + " ships with a jump drive");
     }
 
-    private List<JumpShip> shipsOf(int groupId, Map<Integer, JumpShip.Fuel> fuels) {
-        TypeGroupDto group = api.getGroup(groupId);
-        List<JumpShip> ships = new ArrayList<>();
-        for (int typeId : group.types() == null ? List.<Integer>of() : group.types()) {
-            TypeDetailsDto type = api.getType(typeId);
-            if (!Boolean.TRUE.equals(type.published())) {
-                continue;
-            }
-            Map<Integer, Double> attributes = type.attributes();
-            if (attributes.getOrDefault(RANGE, 0.0) <= 0) {
-                return List.of();
-            }
-            int fuelType = (int) Math.round(attributes.getOrDefault(FUEL_TYPE, 0.0));
-            ships.add(ship(type, groupId, group.name(), fuels.computeIfAbsent(fuelType, this::fuel)));
-        }
-        return ships;
-    }
-
     private JumpShip.Fuel fuel(int typeId) {
-        TypeDetailsDto fuel = api.getType(typeId);
-        return new JumpShip.Fuel(typeId, fuel.name(), fuel.volume() == null ? 0 : fuel.volume());
+        SdeTypeDto fuel = sde.type(typeId).orElseThrow(
+                () -> new IllegalStateException("EVE's static data has no fuel " + typeId));
+        return new JumpShip.Fuel(typeId, fuel.name(), fuel.volume());
     }
 
-    private static JumpShip ship(TypeDetailsDto type, int groupId, String group, JumpShip.Fuel fuel) {
-        Map<Integer, Double> attributes = type.attributes();
-        return new JumpShip(type.typeId(), type.name(), groupId, group, attributes.get(RANGE), fuel,
-                attributes.getOrDefault(FUEL_PER_LIGHT_YEAR, 0.0),
-                -attributes.getOrDefault(FUEL_PERCENT_PER_LEVEL, 0.0) / 100,
-                attributes.getOrDefault(FUEL_BAY, 0.0), attributes.getOrDefault(FATIGUE_SHARE, 1.0),
-                (int) Math.round(attributes.getOrDefault(LOW_SLOTS, 0.0)),
-                attributes.getOrDefault(BANNED_IN_HIGH_SECURITY, 0.0) == 0,
-                SkillCatalogService.requirementsOf(attributes));
+    private static JumpShip ship(PublishedItem item, JumpShip.Fuel fuel) {
+        return new JumpShip(item.typeId(), item.name(), item.group().groupId(), item.group().name(),
+                item.attribute(RANGE, 0), fuel, item.attribute(FUEL_PER_LIGHT_YEAR, 0),
+                -item.attribute(FUEL_PERCENT_PER_LEVEL, 0) / 100, item.attribute(FUEL_BAY, 0),
+                item.attribute(FATIGUE_SHARE, 1), item.whole(LOW_SLOTS, 0),
+                item.attribute(BANNED_IN_HIGH_SECURITY, 0) == 0,
+                SkillCatalogService.requirementsOf(item.attributes()));
     }
 
     public List<JumpPilot> pilots() {

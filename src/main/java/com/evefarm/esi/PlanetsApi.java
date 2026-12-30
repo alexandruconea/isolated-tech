@@ -28,9 +28,4 @@ public final class PlanetsApi {
     public PlanetLayoutDto parseLayout(String json) {
         return client.read(json, PlanetLayoutDto.class, "a planetary colony");
     }
-
-    public String planetName(long planetId) {
-        String body = client.get("/universe/planets/" + planetId + "/", null, Map.of());
-        return client.readTree(body, "a planet").path("name").asText();
-    }
 }

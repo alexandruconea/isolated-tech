@@ -23,14 +23,8 @@ import com.evefarm.esi.dto.MarketPriceDto;
 import com.evefarm.esi.dto.MiningLedgerDto;
 import com.evefarm.esi.dto.SkillQueueDto;
 import com.evefarm.esi.dto.StandingDto;
-import com.evefarm.esi.dto.StationDto;
 import com.evefarm.esi.dto.StructureDto;
-import com.evefarm.esi.dto.TypeDetailsDto;
-import com.evefarm.esi.dto.TypeGroupDto;
-import com.evefarm.esi.dto.UniverseCategoryDto;
-import com.evefarm.esi.dto.UniverseGroupDto;
 import com.evefarm.esi.dto.UniverseNameDto;
-import com.evefarm.esi.dto.UniverseTypeDto;
 import com.evefarm.esi.dto.WalletJournalEntryDto;
 import com.evefarm.esi.dto.WalletTransactionDto;
 import com.evefarm.util.Http;
@@ -118,14 +112,6 @@ class EsiAnswersTest {
               "volume_total": 123456, "wallet_division": 3}]""";
     private static final List<MarketOrderDto> CORPORATION_ORDER = List.of(new MarketOrderDto(123, 34, 4422, 123456,
             33.3, true, 45.6, "expired", 456, "2016-09-03T05:12:25Z", 30, "station", 1L, 124L, null, false, 3));
-    private static final String TYPE = """
-            {"description": "The Rifter is a very powerful combat frigate", "group_id": 25, "name": "Rifter",
-             "dogma_attributes": [{"attribute_id": 9, "value": 350}], "published": true, "type_id": 587,
-             "volume": 27289}""";
-    private static final String GROUP = """
-            {"category_id": 6, "group_id": 25, "name": "Frigate", "published": true, "types": [587, 586]}""";
-    private static final String CATEGORY = """
-            {"category_id": 6, "groups": [25, 26], "name": "Ship", "published": true}""";
     private static final String IDS = """
             {"inventory_types": [{"id": 587, "name": "Rifter"}],
              "systems": [{"id": 30000145, "name": "New Caldari"}, {"id": 30000142, "name": "Jita"}]}""";
@@ -285,17 +271,6 @@ class EsiAnswersTest {
 
     static Stream<Asked> aboutTheUniverse() {
         return Stream.of(
-                new Asked("GET /universe/types/587/", TYPE, esi -> new UniverseApi(esi).getType(587),
-                        new UniverseTypeDto(587, "Rifter", 25, 27289.0)),
-                new Asked("GET /universe/groups/25/", GROUP, esi -> new UniverseApi(esi).getGroup(25),
-                        new UniverseGroupDto(25, "Frigate", 6)),
-                new Asked("GET /universe/categories/6/", CATEGORY, esi -> new UniverseApi(esi).getCategory(6),
-                        new UniverseCategoryDto(6, "Ship")),
-                new Asked("GET /universe/stations/60000277/", """
-                        {"name": "Jakanerva III - Moon 15 - Prompt Delivery Storage", "owner": 1000003,
-                         "station_id": 60000277, "system_id": 30000148, "type_id": 1531}""",
-                        esi -> new UniverseApi(esi).getStation(60000277), new StationDto(
-                        "Jakanerva III - Moon 15 - Prompt Delivery Storage", 30000148, 1531L)),
                 new Asked("GET /universe/structures/1021348135816/ as me", """
                         {"name": "V-3YG7 VI - The Capital", "owner_id": 109299958, "solar_system_id": 30000142,
                          "type_id": 35834}""", esi -> new UniverseApi(esi).getStructure(1021348135816L, "me"),
@@ -304,30 +279,12 @@ class EsiAnswersTest {
                         esi -> new UniverseApi(esi).resolveSolarSystemId("jita"), Optional.of(30000142L)),
                 new Asked("POST /universe/ids/ [\"Nowhere\"]", "{}",
                         esi -> new UniverseApi(esi).resolveSolarSystemId("Nowhere"), Optional.empty()),
-                new Asked("GET /universe/systems/30000001/", """
-                        {"name": "Tanoo", "planets": [{"moons": [40000004], "planet_id": 40000002},
-                         {"asteroid_belts": [40000003, 40000005], "planet_id": 40000006}],
-                         "system_id": 30000001}""", esi -> new UniverseApi(esi).getAsteroidBeltIds(30000001),
-                        List.of(40000003L, 40000005L)),
-                new Asked("GET /universe/asteroid_belts/40000003/", """
-                        {"name": "Tanoo I - Asteroid Belt 1", "system_id": 30000001}""",
-                        esi -> new UniverseApi(esi).getAsteroidBeltName(40000003), "Tanoo I - Asteroid Belt 1"),
                 new Asked("POST /universe/names/ [30000142]", """
                         [{"category": "solar_system", "id": 30000142, "name": "Jita"}]""",
                         esi -> new UniverseApi(esi).resolveNames(List.of(30000142L)),
                         List.of(new UniverseNameDto(30000142, "Jita", "solar_system"))),
-                new Asked("GET /universe/categories/6/", CATEGORY,
-                        esi -> new SkillCatalogApi(esi).listGroupIds(6), List.of(25, 26)),
-                new Asked("GET /universe/groups/25/", GROUP, esi -> new SkillCatalogApi(esi).getGroup(25),
-                        new TypeGroupDto("Frigate", true, List.of(587, 586))),
-                new Asked("GET /universe/types/587/", TYPE, esi -> new SkillCatalogApi(esi).getType(587),
-                        new TypeDetailsDto(587, "Rifter", "The Rifter is a very powerful combat frigate", true,
-                                27289.0, List.of(new TypeDetailsDto.DogmaAttribute(9, 350)))),
-                new Asked("POST /universe/names/ [587]", """
-                        [{"category": "inventory_type", "id": 587, "name": "Rifter"}]""",
-                        esi -> new SkillCatalogApi(esi).resolveNames(List.of(587)), Map.of(587, "Rifter")),
                 new Asked("POST /universe/ids/ [\"RIFTER\"]", IDS,
-                        esi -> new SkillCatalogApi(esi).resolveTypeIds(List.of("RIFTER")), Map.of("rifter", 587)));
+                        esi -> new UniverseApi(esi).resolveTypeIds(List.of("RIFTER")), Map.of("rifter", 587)));
     }
 
     static Stream<Asked> aboutTheMarket() {

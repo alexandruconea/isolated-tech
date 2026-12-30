@@ -1,6 +1,7 @@
 package com.evefarm.service;
 
-import com.evefarm.esi.dto.TypeDetailsDto;
+import com.evefarm.esi.dto.SdeGroupDto;
+import com.evefarm.esi.dto.SdeTypeDto;
 import com.evefarm.model.Accelerator;
 import com.evefarm.model.CharacterAccelerator;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -94,13 +96,12 @@ class AcceleratorTrackingTest {
 
     @Test
     void anAcceleratorIsReadFromItsDogmaAttributes() {
-        List<TypeDetailsDto.DogmaAttribute> attributes = List.of(
-                new TypeDetailsDto.DogmaAttribute(175, 12), new TypeDetailsDto.DogmaAttribute(176, 12),
-                new TypeDetailsDto.DogmaAttribute(177, 12), new TypeDetailsDto.DogmaAttribute(178, 12),
-                new TypeDetailsDto.DogmaAttribute(179, 12), new TypeDetailsDto.DogmaAttribute(330, 1_036_800_000));
+        PublishedItem item = new PublishedItem(
+                new SdeTypeDto(77919, "Genius 'Boost' Cerebral Accelerator", "", 303, true, 1),
+                new SdeGroupDto(303, "Booster", 20, true),
+                Map.of(175, 12.0, 176, 12.0, 177, 12.0, 178, 12.0, 179, 12.0, 330, 1_036_800_000.0));
 
-        assertEquals(Optional.of(GENIUS), SkillCatalogService.toAccelerator(new TypeDetailsDto(77919,
-                "Genius 'Boost' Cerebral Accelerator", "", true, null, attributes)));
+        assertEquals(Optional.of(GENIUS), SkillCatalogService.toAccelerator(item));
         assertTrue(SkillCatalogService.isUsableAccelerator("Genius 'Boost' Cerebral Accelerator"));
         assertFalse(SkillCatalogService.isUsableAccelerator("Expired Cerebral Accelerator"));
         assertFalse(SkillCatalogService.isUsableAccelerator("Advanced gunnery Skill accelerator"));

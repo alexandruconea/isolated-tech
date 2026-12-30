@@ -4,8 +4,7 @@ import com.evefarm.db.dao.CharacterCloneDao;
 import com.evefarm.db.dao.CharacterSkillDao;
 import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.esi.ClonesApi;
-import com.evefarm.esi.EsiException;
-import com.evefarm.esi.SkillCatalogApi;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.dto.CharacterClonesDto;
 import com.evefarm.model.CharacterClones;
 import com.evefarm.model.EveCharacter;
@@ -49,21 +48,21 @@ public final class CloneService {
     private final CharacterCloneDao cloneDao;
     private final CharacterSkillDao skillDao;
     private final SkillCatalogService skillCatalogService;
-    private final SkillCatalogApi skillCatalogApi;
+    private final SdeApi sde;
     private final LocationNameCacheService locationNames;
     private final LocationCacheDao locationCacheDao;
     private final TypeNameCacheService typeNames;
     private final PriceService priceService;
 
     public CloneService(ClonesApi clonesApi, CharacterCloneDao cloneDao, CharacterSkillDao skillDao,
-                        SkillCatalogService skillCatalogService, SkillCatalogApi skillCatalogApi,
-                        LocationNameCacheService locationNames, LocationCacheDao locationCacheDao,
-                        TypeNameCacheService typeNames, PriceService priceService) {
+                        SkillCatalogService skillCatalogService, SdeApi sde, LocationNameCacheService locationNames,
+                        LocationCacheDao locationCacheDao, TypeNameCacheService typeNames,
+                        PriceService priceService) {
         this.clonesApi = clonesApi;
         this.cloneDao = cloneDao;
         this.skillDao = skillDao;
         this.skillCatalogService = skillCatalogService;
-        this.skillCatalogApi = skillCatalogApi;
+        this.sde = sde;
         this.locationNames = locationNames;
         this.locationCacheDao = locationCacheDao;
         this.typeNames = typeNames;
@@ -157,11 +156,11 @@ public final class CloneService {
             return;
         }
         try {
-            Double slot = skillCatalogApi.getType(typeId).attributes().get(SLOT_ATTRIBUTE);
+            Double slot = sde.attributes(typeId).get(SLOT_ATTRIBUTE);
             if (slot != null) {
                 cloneDao.saveSlot(typeId, (int) Math.round(slot));
             }
-        } catch (EsiException e) {
+        } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Couldn't read the slot of implant " + typeId, e);
         }
     }

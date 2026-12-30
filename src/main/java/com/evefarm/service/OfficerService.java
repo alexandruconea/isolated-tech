@@ -49,10 +49,11 @@ public final class OfficerService {
     private final NpcCatalogService npcCatalogService;
     private final PriceService priceService;
     private final UniverseApi universeApi;
+    private final CelestialNameService celestialNameService;
 
     public OfficerService(EncounterDao encounterDao, OfficerDao officerDao, WalletJournalDao walletJournalDao,
                           ItemTypeDao itemTypeDao, NpcCatalogService npcCatalogService, PriceService priceService,
-                          UniverseApi universeApi) {
+                          UniverseApi universeApi, CelestialNameService celestialNameService) {
         this.encounterDao = encounterDao;
         this.officerDao = officerDao;
         this.walletJournalDao = walletJournalDao;
@@ -60,6 +61,7 @@ public final class OfficerService {
         this.npcCatalogService = npcCatalogService;
         this.priceService = priceService;
         this.universeApi = universeApi;
+        this.celestialNameService = celestialNameService;
     }
 
     public NpcCatalog catalog() {
@@ -291,11 +293,7 @@ public final class OfficerService {
         if (systemId.isEmpty()) {
             return List.of();
         }
-        Map<Long, String> belts = new LinkedHashMap<>();
-        for (long beltId : universeApi.getAsteroidBeltIds(systemId.get())) {
-            belts.put(beltId, universeApi.getAsteroidBeltName(beltId));
-        }
-        officerDao.saveBelts(solarSystem, belts);
+        officerDao.saveBelts(solarSystem, celestialNameService.asteroidBelts(systemId.get()));
         return officerDao.listBelts(solarSystem);
     }
 

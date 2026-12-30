@@ -7,9 +7,8 @@ import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.CharacterSkillDao;
 import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.esi.ClonesApi;
-import com.evefarm.esi.SkillCatalogApi;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.dto.CharacterClonesDto;
-import com.evefarm.esi.dto.TypeDetailsDto;
 import com.evefarm.model.CharacterAttributes;
 import com.evefarm.model.CharacterSkills;
 import com.evefarm.model.EveCharacter;
@@ -46,7 +45,7 @@ class CloneServiceTest {
     private LocationCacheDao places;
     private CharacterSkillDao skills;
     private ClonesApi api;
-    private SkillCatalogApi types;
+    private SdeApi sde;
     private LocationNameCacheService locationNames;
     private CloneService service;
 
@@ -58,7 +57,7 @@ class CloneServiceTest {
         places = new LocationCacheDao(database);
         skills = new CharacterSkillDao(database);
         api = mock(ClonesApi.class);
-        types = mock(SkillCatalogApi.class);
+        sde = mock(SdeApi.class);
         locationNames = mock(LocationNameCacheService.class);
         SkillCatalogService catalog = mock(SkillCatalogService.class);
         when(catalog.catalog()).thenReturn(Map.of(SYNCHRONIZING, new SkillInfo(SYNCHRONIZING,
@@ -69,15 +68,14 @@ class CloneServiceTest {
         PriceService prices = mock(PriceService.class);
         when(prices.getUnitPrice(OCULAR)).thenReturn(OptionalDouble.of(1_000_000));
         when(prices.getUnitPrice(MEMORY)).thenReturn(OptionalDouble.of(2_000_000));
-        service = new CloneService(api, new CharacterCloneDao(database), skills, catalog, types, locationNames,
+        service = new CloneService(api, new CharacterCloneDao(database), skills, catalog, sde, locationNames,
                 places, typeNames, prices);
         slot(OCULAR, 1);
         slot(MEMORY, 2);
     }
 
-    private void slot(int typeId, int slot) {
-        when(types.getType(typeId)).thenReturn(new TypeDetailsDto(typeId, "", "", true, 1.0,
-                List.of(new TypeDetailsDto.DogmaAttribute(331, slot))));
+    private void slot(int typeId, double slot) {
+        when(sde.attributes(typeId)).thenReturn(Map.of(331, slot));
     }
 
     private void eveSays(String lastJump, CharacterClonesDto.JumpClone... jumpClones) {
@@ -112,7 +110,7 @@ class CloneServiceTest {
         assertEquals(List.of(1, 2), amarr.implants().stream().map(CloneService.Implant::slot).toList());
         assertEquals(3_000_000, amarr.value(), 1e-9);
         verify(locationNames, times(2)).resolveLocations(Set.of(JITA, AMARR), PILOT, "token");
-        verify(types, times(1)).getType(OCULAR);
+        verify(sde, times(1)).attributes(OCULAR);
     }
 
     @Test

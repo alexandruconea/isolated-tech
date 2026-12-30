@@ -9,7 +9,7 @@ import com.evefarm.db.dao.CharacterSkillDao;
 import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.esi.ClonesApi;
-import com.evefarm.esi.SkillCatalogApi;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.model.CharacterClones;
 import com.evefarm.model.TypeInfo;
 import com.evefarm.service.CharacterService;
@@ -72,7 +72,7 @@ class ClonesPanelTest {
         when(names.resolveType(anyInt())).thenAnswer(call -> new TypeInfo(call.getArgument(0),
                 "Implant " + call.getArgument(0), "", "", 1));
         CloneService service = new CloneService(mock(ClonesApi.class), clones, new CharacterSkillDao(database),
-                mock(SkillCatalogService.class), mock(SkillCatalogApi.class), mock(LocationNameCacheService.class),
+                mock(SkillCatalogService.class), mock(SdeApi.class), mock(LocationNameCacheService.class),
                 new LocationCacheDao(database), names, mock(PriceService.class));
         CharacterService characters = new CharacterService(mock(AuthService.class), new CharacterDao(database),
                 new SettingsDao(database));

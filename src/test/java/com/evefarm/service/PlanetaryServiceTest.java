@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,6 +44,7 @@ class PlanetaryServiceTest {
 
     private final AuthService auth = mock(AuthService.class);
     private final EsiHttpClient client = spy(new EsiHttpClient());
+    private final CelestialNameService celestials = mock(CelestialNameService.class);
     private final PlanetCatalogService catalog = mock(PlanetCatalogService.class);
     private final PriceService prices = mock(PriceService.class);
     private CharacterDao characters;
@@ -57,10 +59,10 @@ class PlanetaryServiceTest {
         when(auth.getValidAccessToken(PILOT)).thenReturn("token");
         when(catalog.catalog()).thenReturn(PlanetFixtures.catalog());
         esiAnswers("/characters/42/planets/", LIST);
-        esiAnswers("/universe/planets/101/", "{\"name\": \"Uedama IV\", \"planet_id\": 101}");
+        when(celestials.planet(101)).thenReturn(Optional.of("Uedama IV"));
         extractorExpiring(NOW.plus(3, ChronoUnit.HOURS));
-        service = new PlanetaryService(auth, characters, new PlanetsApi(client), new PlanetColonyDao(database),
-                catalog, mock(LocationNameCacheService.class), prices);
+        service = new PlanetaryService(auth, characters, new PlanetsApi(client), celestials,
+                new PlanetColonyDao(database), catalog, mock(LocationNameCacheService.class), prices);
     }
 
     private void esiAnswers(String path, String body) {
@@ -91,7 +93,7 @@ class PlanetaryServiceTest {
         assertEquals(Map.of(3645, 120L, 2268, 600_000L), launchpad.contents());
         assertEquals(new PlanetPin.Program(3600, 2268, 1000, 2), colony.pins().get(1).extractor());
         assertEquals(121, colony.pins().get(2).schematicId());
-        verify(client, times(1)).get(eq("/universe/planets/101/"), any(), any());
+        verify(celestials, times(1)).planet(101);
         verify(prices, times(2)).ensureFreshPrices(Set.of(2268, 3645));
     }
 

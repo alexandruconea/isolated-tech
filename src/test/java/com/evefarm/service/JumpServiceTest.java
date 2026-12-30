@@ -6,9 +6,8 @@ import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.CharacterSkillDao;
 import com.evefarm.db.dao.JumpShipDao;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.esi.SkillCatalogApi;
-import com.evefarm.esi.dto.TypeDetailsDto;
-import com.evefarm.esi.dto.TypeGroupDto;
+import com.evefarm.esi.SdeFixture;
+import com.evefarm.esi.dto.SdeTypeDto;
 import com.evefarm.model.CharacterAttributes;
 import com.evefarm.model.CharacterSkills;
 import com.evefarm.model.JumpPilot;
@@ -47,13 +46,11 @@ class JumpServiceTest {
     private static final Instant A_MONTH_LATER = START.plus(Duration.ofDays(31));
     private static final int SHIPS = 6;
     private static final int FRIGATES = 25;
-    private static final int RIFTER = 587;
-    private static final int SLASHER = 585;
-    private static final int UNPUBLISHED_CARRIER = 23_758;
+    private static final int JUMP_RANGE = 867;
     private static final long HAULER = 90_000_001L;
     private static final long NEWCOMER = 90_000_002L;
 
-    private final SkillCatalogApi api = mock(SkillCatalogApi.class);
+    private final SdeFixture sde = new SdeFixture();
     private final PriceService prices = mock(PriceService.class);
     private final Clock clock = mock(Clock.class);
     private Database database;
@@ -64,52 +61,43 @@ class JumpServiceTest {
         database = new Database(":memory:");
         MigrationRunner.run(database);
         now(START);
-        doReturn(List.of(FRIGATES, ARCHON.groupId(), RHEA.groupId())).when(api).listGroupIds(SHIPS);
-        group(FRIGATES, "Frigate", RIFTER, SLASHER);
-        group(ARCHON.groupId(), ARCHON.group(), UNPUBLISHED_CARRIER, ARCHON.typeId());
-        group(RHEA.groupId(), RHEA.group(), RHEA.typeId());
-        type(RIFTER, "Rifter", true, null, attribute(12, 3));
-        type(UNPUBLISHED_CARRIER, "Archon Prototype", false, null);
-        type(ARCHON.typeId(), "Archon", true, null, attribute(866, HELIUM.typeId()), attribute(867, 3.5),
-                attribute(868, 3_000), attribute(1549, 3_000), attribute(1970, 1), attribute(1971, 1),
-                attribute(12, 7), attribute(182, 20_533), attribute(277, 1), attribute(183, 24_311),
-                attribute(278, 1));
-        type(RHEA.typeId(), "Rhea", true, null, attribute(866, NITROGEN.typeId()), attribute(867, 5),
-                attribute(868, 10_000), attribute(1312, -10), attribute(1549, 12_000), attribute(1971, 0.1),
-                attribute(12, 3), attribute(182, 20_526), attribute(277, 4), attribute(183, 29_029),
-                attribute(278, 1), attribute(184, 21_611), attribute(279, 1));
-        type(HELIUM.typeId(), HELIUM.name(), true, HELIUM.volume());
-        type(NITROGEN.typeId(), NITROGEN.name(), true, NITROGEN.volume());
+        archon(ARCHON.groupId());
+        sde.group(FRIGATES, "Frigate", SHIPS, true).group(ARCHON.groupId(), ARCHON.group(), SHIPS, true)
+                .group(RHEA.groupId(), RHEA.group(), SHIPS, true).group(1, "Structure", 65, true)
+                .type(587, "Rifter", FRIGATES, Map.of(12, 3.0))
+                .type(586, "Grounded", FRIGATES, Map.of(JUMP_RANGE, 0.0))
+                .type(2, "Jump Bridge", 1, Map.of(JUMP_RANGE, 5.0))
+                .type(new SdeTypeDto(3, "Archon Prototype", "", ARCHON.groupId(), false, 0), Map.of(JUMP_RANGE, 3.5))
+                .type(RHEA.typeId(), "Rhea", RHEA.groupId(), Map.ofEntries(Map.entry(866, (double) NITROGEN.typeId()),
+                        Map.entry(JUMP_RANGE, 5.0), Map.entry(868, 10_000.0), Map.entry(1312, -10.0),
+                        Map.entry(1549, 12_000.0), Map.entry(1971, 0.1), Map.entry(12, 3.0), Map.entry(182, 20_526.0),
+                        Map.entry(277, 4.0), Map.entry(183, 29_029.0), Map.entry(278, 1.0), Map.entry(184, 21_611.0),
+                        Map.entry(279, 1.0)))
+                .type(new SdeTypeDto(HELIUM.typeId(), HELIUM.name(), "", 423, true, HELIUM.volume()), Map.of())
+                .type(new SdeTypeDto(NITROGEN.typeId(), NITROGEN.name(), "", 423, true, NITROGEN.volume()), Map.of());
         service = service();
+    }
+
+    private void archon(int groupId) {
+        sde.type(ARCHON.typeId(), "Archon", groupId, Map.ofEntries(Map.entry(866, (double) HELIUM.typeId()),
+                Map.entry(JUMP_RANGE, 3.5), Map.entry(868, 3_000.0), Map.entry(1549, 3_000.0), Map.entry(1970, 1.0),
+                Map.entry(1971, 1.0), Map.entry(12, 7.0), Map.entry(182, 20_533.0), Map.entry(277, 1.0),
+                Map.entry(183, 24_311.0), Map.entry(278, 1.0)));
     }
 
     private void now(Instant time) {
         when(clock.instant()).thenReturn(time);
     }
 
-    private void group(int groupId, String name, Integer... types) {
-        doReturn(new TypeGroupDto(name, true, List.of(types))).when(api).getGroup(groupId);
-    }
-
-    private void type(int typeId, String name, boolean published, Double volume,
-                      TypeDetailsDto.DogmaAttribute... attributes) {
-        doReturn(new TypeDetailsDto(typeId, name, "", published, volume, List.of(attributes))).when(api)
-                .getType(typeId);
-    }
-
-    private static TypeDetailsDto.DogmaAttribute attribute(int id, double value) {
-        return new TypeDetailsDto.DogmaAttribute(id, value);
-    }
-
     private JumpService service() {
         SettingsDao settings = new SettingsDao(database);
-        return new JumpService(api, new JumpShipDao(database), settings,
+        return new JumpService(sde.api, new JumpShipDao(database), settings,
                 new CharacterService(null, new CharacterDao(database), settings), new CharacterSkillDao(database),
                 prices, clock);
     }
 
     private void downloaded(int count) {
-        verify(api, times(count)).listGroupIds(SHIPS);
+        verify(sde.api, times(count)).attributesOfTypesWith(JUMP_RANGE);
     }
 
     @Test
@@ -117,7 +105,7 @@ class JumpServiceTest {
         assertEquals(Optional.of(List.of(RHEA, ARCHON)), service.refreshIfStale());
 
         assertEquals(List.of(RHEA, ARCHON), service.savedShips());
-        verify(api, never()).getType(SLASHER);
+        verify(sde.api, never()).type(587);
     }
 
     @Test
@@ -134,7 +122,7 @@ class JumpServiceTest {
     @Test
     void theOldShipsAreUsedWhileTheNewOnesCantBeDownloaded() {
         service.refreshIfStale();
-        doThrow(new IllegalStateException("EVE is down")).when(api).getGroup(RHEA.groupId());
+        doThrow(new IllegalStateException("EVE is down")).when(sde.api).group(RHEA.groupId());
         now(A_MONTH_LATER);
 
         assertEquals(Optional.empty(), service.refreshIfStale());
@@ -142,18 +130,27 @@ class JumpServiceTest {
         downloaded(2);
         assertEquals(List.of(RHEA, ARCHON), service.savedShips());
 
-        doReturn(new TypeGroupDto(RHEA.group(), true, List.of())).when(api).getGroup(RHEA.groupId());
+        sde.group(RHEA.groupId(), RHEA.group(), 0, true);
         now(A_MONTH_LATER.plus(CatalogRefresh.RETRY_AFTER));
         assertEquals(Optional.of(List.of(ARCHON)), service.refreshIfStale());
     }
 
     @Test
     void withoutAnyShipsTheFailureIsReported() {
-        doReturn(List.of(FRIGATES)).when(api).listGroupIds(SHIPS);
+        sde.group(RHEA.groupId(), RHEA.group(), 0, true).group(ARCHON.groupId(), ARCHON.group(), 0, true);
 
         assertThrows(IllegalStateException.class, service::refreshIfStale);
         assertThrows(IllegalStateException.class, service::refreshIfStale);
         downloaded(2);
+    }
+
+    @Test
+    void aShipWhoseFuelIsUnknownIsAFailureAndNotAShipWithoutFuel() {
+        doReturn(Optional.empty()).when(sde.api).type(HELIUM.typeId());
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class, service::refreshIfStale);
+
+        assertEquals("EVE's static data has no fuel " + HELIUM.typeId(), failure.getCause().getMessage());
     }
 
     @Test

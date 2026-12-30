@@ -47,7 +47,8 @@ class SpawnListingTest {
                 new NpcType(3, "Estamel Tharchon", 12, "Asteroid Guristas Officer"),
                 new NpcType(4, "Burner Hawk", 13, "Mission Generic Frigates"))));
         officers = new OfficerService(encounters, mock(OfficerDao.class), mock(WalletJournalDao.class),
-                mock(ItemTypeDao.class), catalog, mock(PriceService.class), mock(UniverseApi.class));
+                mock(ItemTypeDao.class), catalog, mock(PriceService.class), mock(UniverseApi.class),
+                mock(CelestialNameService.class));
     }
 
     @Test

@@ -17,6 +17,7 @@ import com.evefarm.service.BackupRestoreService;
 import com.evefarm.service.BeltKillMilestoneService;
 import com.evefarm.service.BlueprintService;
 import com.evefarm.service.BuildRankingService;
+import com.evefarm.service.CelestialNameService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.CloneService;
@@ -206,8 +207,9 @@ public final class AppContext {
         this.characterService = new CharacterService(authService, daos.character, settingsDao);
         this.eveSettingsService = new EveSettingsService(settingsDao);
 
-        this.typeNameCacheService = new TypeNameCacheService(apis.universe, daos.typeCache);
-        this.locationNameCacheService = new LocationNameCacheService(apis.universe, daos.locationCache);
+        this.typeNameCacheService = new TypeNameCacheService(apis.sde, daos.typeCache);
+        this.locationNameCacheService = new LocationNameCacheService(apis.universe, apis.sde, daos.locationCache);
+        CelestialNameService celestialNameService = new CelestialNameService(apis.sde);
         this.placeNameService = new PlaceNameService(authService, locationNameCacheService, daos.locationCache,
                 daos.walletJournal, apis.universe, apis.adam4Eve);
         this.entityNameCacheService = new EntityNameCacheService(apis.universe, daos.entityNameCache);
@@ -216,12 +218,12 @@ public final class AppContext {
 
         this.npcCatalogService = new NpcCatalogService(apis.staticData, daos.npcType, daos.itemType, settingsDao,
                 daos.kill);
-        this.industryCatalogService = new IndustryCatalogService(apis.staticData, apis.skillCatalog,
-                daos.industryCatalog, settingsDao);
+        this.industryCatalogService = new IndustryCatalogService(apis.staticData, apis.sde, daos.industryCatalog,
+                settingsDao);
         this.oreCatalogService = new OreCatalogService(apis.staticData, daos.ore, settingsDao);
         this.marketTreeService = new MarketTreeService(apis.staticData, daos.marketTree, settingsDao);
-        this.skillCatalogService = new SkillCatalogService(apis.skillCatalog, daos.skillCatalog, daos.implantBonus,
-                daos.accelerator, settingsDao);
+        this.skillCatalogService = new SkillCatalogService(apis.sde, apis.universe, daos.skillCatalog,
+                daos.implantBonus, daos.accelerator, settingsDao);
         PlanetCatalogService planetCatalogService = new PlanetCatalogService(apis.staticData, daos.planetCatalog,
                 settingsDao);
         this.starMapService = new StarMapService(apis.staticData, daos.starMap, settingsDao);
@@ -240,13 +242,13 @@ public final class AppContext {
 
         this.starMapLiveService = new StarMapLiveService(apis.starMap, entityNameCacheService);
         this.wormholeService = new WormholeService(apis.scout);
-        this.jumpService = new JumpService(apis.skillCatalog, daos.jumpShip, settingsDao, characterService,
+        this.jumpService = new JumpService(apis.sde, daos.jumpShip, settingsDao, characterService,
                 daos.characterSkill, priceService);
         this.characterLocationService = new CharacterLocationService(authService, characterService, apis.location);
         this.autopilotService = new AutopilotService(authService, daos.character, apis.autopilot);
 
         this.cloneService = new CloneService(apis.clones, daos.characterClone, daos.characterSkill,
-                skillCatalogService, apis.skillCatalog, locationNameCacheService, daos.locationCache,
+                skillCatalogService, apis.sde, locationNameCacheService, daos.locationCache,
                 typeNameCacheService, priceService);
         this.skillService = new SkillService(authService, daos.character, apis.skills, apis.clones,
                 skillCatalogService, daos.characterSkill, daos.skillPlan, daos.accelerator, cloneService);
@@ -274,7 +276,7 @@ public final class AppContext {
                 npcCatalogService);
         this.beltKillMilestoneService = new BeltKillMilestoneService(daos.kill, settingsDao, npcCatalogService);
         this.officerService = new OfficerService(daos.encounter, daos.officer, daos.walletJournal, daos.itemType,
-                npcCatalogService, priceService, apis.universe);
+                npcCatalogService, priceService, apis.universe, celestialNameService);
         this.killsReportService = new KillsReportService();
         this.agentService = new AgentService(daos.agent);
         this.agentImportService = new AgentImportService(apis.staticData, daos.agent, settingsDao);
@@ -305,8 +307,9 @@ public final class AppContext {
         this.refiningService = new RefiningService(settingsDao, characterService, daos.characterSkill,
                 daos.characterClone);
 
-        this.planetaryService = new PlanetaryService(authService, daos.character, apis.planets, daos.planetColony,
-                planetCatalogService, locationNameCacheService, priceService);
+        this.planetaryService = new PlanetaryService(authService, daos.character, apis.planets,
+                celestialNameService, daos.planetColony, planetCatalogService, locationNameCacheService,
+                priceService);
         this.planetPlanService = new PlanetPlanService(settingsDao, characterService, daos.characterSkill,
                 planetaryService, planetCatalogService, starMapService);
         this.planetTemplateService = new PlanetTemplateService(new PlanetTemplateFolder(settingsDao),

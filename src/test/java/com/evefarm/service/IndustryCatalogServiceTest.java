@@ -4,9 +4,10 @@ import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.IndustryCatalogDao;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.esi.SkillCatalogApi;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.StaticFiles;
-import com.evefarm.esi.dto.TypeDetailsDto;
+import com.evefarm.esi.dto.SdeGroupDto;
+import com.evefarm.esi.dto.SdeTypeDto;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
@@ -95,8 +96,8 @@ class IndustryCatalogServiceTest {
         AtomicReference<Instant> now = new AtomicReference<>(NOW);
         Clock clock = mock(Clock.class);
         when(clock.instant()).thenAnswer(call -> now.get());
-        IndustryCatalogService service = new IndustryCatalogService(files.open(clock),
-                mock(SkillCatalogApi.class), dao, settings, clock);
+        IndustryCatalogService service = new IndustryCatalogService(files.open(clock), mock(SdeApi.class), dao,
+                settings, clock);
 
         assertThrows(IllegalStateException.class, service::refreshIfStale, "there is nothing to use yet");
         assertEquals(Optional.empty(), service.oldDataFrom());
@@ -303,11 +304,11 @@ class IndustryCatalogServiceTest {
 
     @Test
     void aDecryptorIsReadFromItsDogmaAttributes() {
-        TypeDetailsDto type = new TypeDetailsDto(34201, "Accelerant Decryptor", "", true, null, List.of(
-                new TypeDetailsDto.DogmaAttribute(1112, 1.2), new TypeDetailsDto.DogmaAttribute(1113, 2),
-                new TypeDetailsDto.DogmaAttribute(1114, 10), new TypeDetailsDto.DogmaAttribute(1124, 1)));
+        PublishedItem item = new PublishedItem(new SdeTypeDto(34201, "Accelerant Decryptor", "", 1304, true, 0.1),
+                new SdeGroupDto(1304, "Generic Decryptor", 35, true),
+                Map.of(1112, 1.2, 1113, 2.0, 1114, 10.0, 1124, 1.0));
 
-        assertEquals(Optional.of(new Decryptor(34201, "Accelerant Decryptor", 1.2, 2, 10, 1)),
-                IndustryCatalogService.toDecryptor(type));
+        assertEquals(new Decryptor(34201, "Accelerant Decryptor", 1.2, 2, 10, 1),
+                IndustryCatalogService.toDecryptor(item));
     }
 }

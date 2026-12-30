@@ -13,6 +13,7 @@ import com.evefarm.db.dao.TypeCacheDao;
 import com.evefarm.db.dao.WalletJournalDao;
 import com.evefarm.esi.Adam4EveApi;
 import com.evefarm.esi.EsiException;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.StructureDto;
 import com.evefarm.esi.dto.UniverseNameDto;
@@ -89,7 +90,7 @@ class PlaceNameServiceTest {
         types.upsert(new TypeInfo(BACTERIA, "Bacteria", "Basic Commodities - Tier 1", "Planetary Commodities", 0.19),
                 1042, 43);
         locations = new LocationCacheDao(database);
-        names = new LocationNameCacheService(universe, locations);
+        names = new LocationNameCacheService(universe, mock(SdeApi.class), locations);
         service = new PlaceNameService(auth, names, locations, new WalletJournalDao(database), universe, adam4Eve,
                 clock);
         when(clock.instant()).thenReturn(NOW);

@@ -16,7 +16,7 @@ import com.evefarm.esi.LoyaltyApi;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.PlanetsApi;
 import com.evefarm.esi.ScoutApi;
-import com.evefarm.esi.SkillCatalogApi;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.SkillsApi;
 import com.evefarm.esi.StandingsApi;
 import com.evefarm.esi.StarMapApi;
@@ -41,7 +41,7 @@ final class Apis {
     final MarketsApi markets;
     final PlanetsApi planets;
     final ScoutApi scout;
-    final SkillCatalogApi skillCatalog;
+    final SdeApi sde;
     final SkillsApi skills;
     final StandingsApi standings;
     final StarMapApi starMap;
@@ -62,7 +62,6 @@ final class Apis {
         loyalty = new LoyaltyApi(esi);
         markets = new MarketsApi(esi);
         planets = new PlanetsApi(esi);
-        skillCatalog = new SkillCatalogApi(esi);
         skills = new SkillsApi(esi);
         standings = new StandingsApi(esi);
         starMap = new StarMapApi(esi);
@@ -73,6 +72,7 @@ final class Apis {
         fuzzwork = new FuzzworkApi();
         janice = new JaniceApi();
         scout = new ScoutApi();
+        sde = new SdeApi();
         staticData = new StaticData(fuzzwork);
     }
 }

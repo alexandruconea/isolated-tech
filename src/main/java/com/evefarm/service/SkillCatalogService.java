@@ -4,22 +4,20 @@ import com.evefarm.db.dao.AcceleratorDao;
 import com.evefarm.db.dao.ImplantBonusDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.SkillCatalogDao;
-import com.evefarm.esi.SkillCatalogApi;
-import com.evefarm.esi.dto.TypeDetailsDto;
-import com.evefarm.esi.dto.TypeGroupDto;
+import com.evefarm.esi.SdeApi;
+import com.evefarm.esi.UniverseApi;
 import com.evefarm.model.Accelerator;
 import com.evefarm.model.CharacterAttributes;
 import com.evefarm.model.SkillInfo;
 import com.evefarm.model.SkillRequirement;
-import com.evefarm.util.Parallel;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 public final class SkillCatalogService {
 
@@ -29,7 +27,6 @@ public final class SkillCatalogService {
     private static final int BOOSTER_DURATION = 330;
     private static final String ACCELERATOR_NAME = "cerebral accelerator";
     private static final String EXPIRED_PREFIX = "expired";
-    private static final int PARALLEL_REQUESTS = 8;
     private static final int SKILL_RANK = 275;
     private static final int PRIMARY_ATTRIBUTE = 180;
     private static final int SECONDARY_ATTRIBUTE = 181;
@@ -42,7 +39,8 @@ public final class SkillCatalogService {
             167, CharacterAttributes.PERCEPTION,
             168, CharacterAttributes.WILLPOWER);
 
-    private final SkillCatalogApi api;
+    private final SdeApi sde;
+    private final UniverseApi universeApi;
     private final SkillCatalogDao skillCatalogDao;
     private final ImplantBonusDao implantBonusDao;
     private final AcceleratorDao acceleratorDao;
@@ -50,9 +48,11 @@ public final class SkillCatalogService {
     private final CatalogRefresh acceleratorsRefresh;
     private volatile Map<Integer, SkillInfo> cached;
 
-    public SkillCatalogService(SkillCatalogApi api, SkillCatalogDao skillCatalogDao, ImplantBonusDao implantBonusDao,
-                               AcceleratorDao acceleratorDao, SettingsDao settingsDao) {
-        this.api = api;
+    public SkillCatalogService(SdeApi sde, UniverseApi universeApi, SkillCatalogDao skillCatalogDao,
+                               ImplantBonusDao implantBonusDao, AcceleratorDao acceleratorDao,
+                               SettingsDao settingsDao) {
+        this.sde = sde;
+        this.universeApi = universeApi;
         this.skillCatalogDao = skillCatalogDao;
         this.implantBonusDao = implantBonusDao;
         this.acceleratorDao = acceleratorDao;
@@ -91,13 +91,12 @@ public final class SkillCatalogService {
     }
 
     private void importAccelerators() {
-        List<Integer> boosters = api.getGroup(BOOSTER_GROUP_ID).types();
-        List<Integer> candidates = api.resolveNames(boosters == null ? List.of() : boosters).entrySet().stream()
-                .filter(entry -> isUsableAccelerator(entry.getValue()))
-                .map(Map.Entry::getKey)
-                .toList();
-        List<Accelerator> accelerators = Parallel.map(candidates, PARALLEL_REQUESTS, api::getType).stream()
-                .flatMap(type -> toAccelerator(type).stream()).toList();
+        Map<Integer, Map<Integer, Double>> candidates = sde.attributesOfTypesWith(BOOSTER_DURATION).entrySet().stream()
+                .filter(type -> raisesEveryAttributeTheSame(bonusOf(type.getValue())))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        List<Accelerator> accelerators = PublishedItem.among(candidates, sde).stream()
+                .filter(item -> item.group().groupId() == BOOSTER_GROUP_ID && isUsableAccelerator(item.name()))
+                .flatMap(item -> toAccelerator(item).stream()).toList();
         acceleratorDao.replaceCatalog(accelerators);
         LOG.info("Imported " + accelerators.size() + " cerebral accelerators");
     }
@@ -107,39 +106,28 @@ public final class SkillCatalogService {
         return lower.contains(ACCELERATOR_NAME) && !lower.startsWith(EXPIRED_PREFIX);
     }
 
-    static Optional<Accelerator> toAccelerator(TypeDetailsDto type) {
-        if (!Boolean.TRUE.equals(type.published())) {
-            return Optional.empty();
-        }
-        Map<Integer, Double> attributes = type.attributes();
-        CharacterAttributes bonus = bonusOf(attributes);
-        boolean even = bonus.charisma() > 0 && bonus.equals(CharacterAttributes.all(bonus.charisma()));
-        double hours = attributes.getOrDefault(BOOSTER_DURATION, 0.0) / 3_600_000;
-        if (!even || hours <= 0) {
-            return Optional.empty();
-        }
-        return Optional.of(new Accelerator(type.typeId(), type.name(), bonus.charisma(), hours));
+    static boolean raisesEveryAttributeTheSame(CharacterAttributes bonus) {
+        return bonus.charisma() > 0 && bonus.equals(CharacterAttributes.all(bonus.charisma()));
+    }
+
+    static Optional<Accelerator> toAccelerator(PublishedItem item) {
+        double hours = item.attribute(BOOSTER_DURATION, 0) / 3_600_000;
+        return hours <= 0 ? Optional.empty() : Optional.of(new Accelerator(item.typeId(), item.name(),
+                bonusOf(item.attributes()).charisma(), hours));
     }
 
     private List<SkillInfo> download() {
-        Map<Integer, String> groupOfType = new LinkedHashMap<>();
-        for (TypeGroupDto group : Parallel.map(api.listGroupIds(SKILL_CATEGORY_ID), PARALLEL_REQUESTS, api::getGroup)) {
-            if (Boolean.TRUE.equals(group.published()) && group.types() != null) {
-                group.types().forEach(typeId -> groupOfType.put(typeId, group.name()));
-            }
-        }
-        return Parallel.map(groupOfType.keySet(), PARALLEL_REQUESTS, api::getType).stream()
-                .filter(type -> Boolean.TRUE.equals(type.published()))
-                .map(type -> toSkill(type, groupOfType.get(type.typeId())))
+        return PublishedItem.among(sde.attributesOfTypesWith(SKILL_RANK), sde).stream()
+                .filter(item -> item.group().categoryId() == SKILL_CATEGORY_ID && item.group().published())
+                .map(SkillCatalogService::toSkill)
                 .toList();
     }
 
-    static SkillInfo toSkill(TypeDetailsDto type, String groupName) {
-        Map<Integer, Double> attributes = type.attributes();
-        int rank = (int) Math.round(attributes.getOrDefault(SKILL_RANK, 1.0));
-        return new SkillInfo(type.typeId(), type.name(), groupName, plainText(type.description()), Math.max(1, rank),
-                attributeName(attributes.get(PRIMARY_ATTRIBUTE)), attributeName(attributes.get(SECONDARY_ATTRIBUTE)),
-                requirementsOf(attributes));
+    static SkillInfo toSkill(PublishedItem item) {
+        Map<Integer, Double> attributes = item.attributes();
+        return new SkillInfo(item.typeId(), item.name(), item.group().name(), plainText(item.type().description()),
+                Math.max(1, item.whole(SKILL_RANK, 1)), attributeName(attributes.get(PRIMARY_ATTRIBUTE)),
+                attributeName(attributes.get(SECONDARY_ATTRIBUTE)), requirementsOf(attributes));
     }
 
     static List<SkillRequirement> requirementsOf(Map<Integer, Double> attributes) {
@@ -179,8 +167,11 @@ public final class SkillCatalogService {
         CharacterAttributes total = CharacterAttributes.NONE;
         for (int implantId : implantIds) {
             CharacterAttributes bonus = implantBonusDao.find(implantId).orElseGet(() -> {
-                CharacterAttributes fetched = bonusOf(api.getType(implantId).attributes());
-                implantBonusDao.save(implantId, fetched);
+                Map<Integer, Double> attributes = sde.attributes(implantId);
+                CharacterAttributes fetched = bonusOf(attributes);
+                if (!attributes.isEmpty()) {
+                    implantBonusDao.save(implantId, fetched);
+                }
                 return fetched;
             });
             total = total.plus(bonus);
@@ -192,7 +183,7 @@ public final class SkillCatalogService {
     }
 
     public ItemRequirements requirementsOfItems(List<String> names) {
-        Map<String, Integer> ids = api.resolveTypeIds(names);
+        Map<String, Integer> ids = universeApi.resolveTypeIds(names);
         List<SkillRequirement> requirements = new ArrayList<>();
         List<String> unknown = new ArrayList<>();
         for (String name : names) {
@@ -200,7 +191,7 @@ public final class SkillCatalogService {
             if (typeId == null) {
                 unknown.add(name);
             } else {
-                requirements.addAll(requirementsOf(api.getType(typeId).attributes()));
+                requirements.addAll(requirementsOf(sde.attributes(typeId)));
             }
         }
         return new ItemRequirements(requirements, unknown);

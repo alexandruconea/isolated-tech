@@ -6,10 +6,10 @@ import com.evefarm.db.dao.AcceleratorDao;
 import com.evefarm.db.dao.ImplantBonusDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.db.dao.SkillCatalogDao;
-import com.evefarm.esi.EsiException;
-import com.evefarm.esi.SkillCatalogApi;
-import com.evefarm.esi.dto.TypeDetailsDto;
-import com.evefarm.esi.dto.TypeGroupDto;
+import com.evefarm.esi.SdeFixture;
+import com.evefarm.esi.UniverseApi;
+import com.evefarm.esi.dto.SdeGroupDto;
+import com.evefarm.esi.dto.SdeTypeDto;
 import com.evefarm.model.Accelerator;
 import com.evefarm.model.CharacterAttributes;
 import com.evefarm.model.SkillInfo;
@@ -25,7 +25,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -34,7 +34,13 @@ import static org.mockito.Mockito.when;
 
 class SkillCatalogServiceTest {
 
-    private final SkillCatalogApi api = mock(SkillCatalogApi.class);
+    private static final int GUNNERY_GROUP = 255;
+    private static final int BOOSTERS = 303;
+    private static final Map<Integer, Double> SIX_FOR_A_DAY = Map.of(175, 6.0, 176, 6.0, 177, 6.0, 178, 6.0, 179, 6.0,
+            330, 86_400_000.0);
+
+    private final SdeFixture sde = new SdeFixture();
+    private final UniverseApi universe = mock(UniverseApi.class);
     private SettingsDao settings;
     private SkillCatalogDao skills;
     private AcceleratorDao accelerators;
@@ -47,24 +53,25 @@ class SkillCatalogServiceTest {
         settings = new SettingsDao(database);
         skills = new SkillCatalogDao(database);
         accelerators = new AcceleratorDao(database);
-        service = new SkillCatalogService(api, skills, new ImplantBonusDao(database), accelerators, settings);
-        when(api.listGroupIds(anyInt())).thenThrow(new EsiException(503, "down"));
-        when(api.getGroup(anyInt())).thenThrow(new EsiException(503, "down"));
+        service = new SkillCatalogService(sde.api, universe, skills, new ImplantBonusDao(database), accelerators,
+                settings);
+        sde.group(GUNNERY_GROUP, "Gunnery", 16, true).group(BOOSTERS, "Booster", 20, true);
     }
 
-    private static TypeDetailsDto.DogmaAttribute attribute(int id, double value) {
-        return new TypeDetailsDto.DogmaAttribute(id, value);
+    private void theStaticDataIsDown() {
+        doThrow(new IllegalStateException("EVE's static data answered HTTP 503")).when(sde.api)
+                .attributesOfTypesWith(anyInt());
     }
 
     @Test
     void aSkillIsReadFromItsDogmaAttributes() {
-        TypeDetailsDto type = new TypeDetailsDto(3304, "Medium Hybrid Turret",
-                "Operation of <b>medium</b> hybrid turrets.<br>5% bonus.", true, null, List.of(
-                attribute(275, 3), attribute(180, 167), attribute(181, 168),
-                attribute(182, 3301), attribute(277, 3), attribute(183, 3300), attribute(278, 2)));
+        SkillInfo skill = SkillCatalogService.toSkill(new PublishedItem(
+                new SdeTypeDto(3304, "Medium Hybrid Turret",
+                        "Operation of <b>medium</b> hybrid turrets.<br>5% bonus.", GUNNERY_GROUP, true, 0.01),
+                new SdeGroupDto(GUNNERY_GROUP, "Gunnery", 16, true),
+                Map.of(275, 3.0, 180, 167.0, 181, 168.0, 182, 3301.0, 277, 3.0, 183, 3300.0, 278, 2.0)));
 
-        SkillInfo skill = SkillCatalogService.toSkill(type, "Gunnery");
-
+        assertEquals("Gunnery", skill.groupName());
         assertEquals(3, skill.rank());
         assertEquals(CharacterAttributes.PERCEPTION, skill.primaryAttribute());
         assertEquals(CharacterAttributes.WILLPOWER, skill.secondaryAttribute());
@@ -82,21 +89,26 @@ class SkillCatalogServiceTest {
         String longAgo = Instant.now().minus(Duration.ofDays(40)).toString();
         settings.set(SettingsDao.SKILL_CATALOG_IMPORTED_AT, longAgo);
         settings.set(SettingsDao.ACCELERATOR_CATALOG_IMPORTED_AT, longAgo);
+        theStaticDataIsDown();
 
         service.refreshIfStale();
         service.refreshIfStale();
 
         assertEquals(Map.of(3300, gunnery), service.catalog());
-        verify(api, times(1)).listGroupIds(anyInt());
+        verify(sde.api, times(1)).attributesOfTypesWith(275);
         assertEquals(List.of(accelerator), service.accelerators());
         assertEquals(List.of(accelerator), service.accelerators());
-        verify(api, times(1)).getGroup(anyInt());
+        verify(sde.api, times(1)).attributesOfTypesWith(330);
     }
 
     @Test
     void withoutAnyListTheFailureIsReported() {
-        assertThrows(EsiException.class, service::refreshIfStale);
-        assertThrows(EsiException.class, service::accelerators);
+        assertEquals("EVE returned no skills",
+                assertThrows(IllegalStateException.class, service::refreshIfStale).getMessage());
+        theStaticDataIsDown();
+
+        assertThrows(IllegalStateException.class, service::refreshIfStale);
+        assertThrows(IllegalStateException.class, service::accelerators);
     }
 
     @Test
@@ -105,23 +117,15 @@ class SkillCatalogServiceTest {
                 SkillCatalogService.bonusOf(Map.of(176, 4.0, 1083, 0.0)));
     }
 
-    private void has(TypeDetailsDto type) {
-        doReturn(type).when(api).getType(type.typeId());
-    }
-
-    private static TypeDetailsDto type(int typeId, String name, boolean published,
-                                       TypeDetailsDto.DogmaAttribute... attributes) {
-        return new TypeDetailsDto(typeId, name, "", published, null, List.of(attributes));
-    }
-
     @Test
     void thePublishedSkillsOfThePublishedGroupsAreImportedOnce() {
-        doReturn(List.of(255, 505)).when(api).listGroupIds(16);
-        doReturn(new TypeGroupDto("Gunnery", true, List.of(3300, 3301, 99))).when(api).getGroup(255);
-        doReturn(new TypeGroupDto("Fake Skills", false, List.of(98))).when(api).getGroup(505);
-        has(type(3300, "Gunnery", true, attribute(275, 1), attribute(180, 167), attribute(181, 168)));
-        has(type(3301, "Small Hybrid Turret", true, attribute(275, 1), attribute(182, 3300), attribute(277, 1)));
-        has(type(99, "Never released", false));
+        sde.group(505, "Fake Skills", 16, false).group(1220, "Skill books of old", 17, true)
+                .type(3300, "Gunnery", GUNNERY_GROUP, Map.of(275, 1.0, 180, 167.0, 181, 168.0))
+                .type(3301, "Small Hybrid Turret", GUNNERY_GROUP, Map.of(275, 1.0, 182, 3300.0, 277, 1.0))
+                .type(new SdeTypeDto(99, "Never released", "", GUNNERY_GROUP, false, 0), Map.of(275, 1.0))
+                .type(98, "Fake", 505, Map.of(275, 1.0))
+                .type(97, "Not a skill", 1220, Map.of(275, 1.0))
+                .type(587, "Rifter", 25, Map.of(9, 350.0));
 
         service.refreshIfStale();
         service.refreshIfStale();
@@ -131,35 +135,35 @@ class SkillCatalogServiceTest {
                 3301, new SkillInfo(3301, "Small Hybrid Turret", "Gunnery", "", 1, null, null,
                         List.of(new SkillRequirement(3300, 1)))), service.catalog());
         assertEquals(service.catalog(), skills.loadAll());
-        verify(api, times(1)).listGroupIds(16);
-        verify(api, never()).getType(98);
+        verify(sde.api, times(1)).attributesOfTypesWith(275);
+        verify(sde.api, never()).type(587);
     }
 
     @Test
     void onlyTheAcceleratorsThatRaiseEveryAttributeTheSameAreKept() {
-        doReturn(new TypeGroupDto("Booster", true, List.of(1, 2, 3, 4, 5))).when(api).getGroup(303);
-        when(api.resolveNames(List.of(1, 2, 3, 4, 5))).thenReturn(Map.of(1, "Basic Cerebral Accelerator",
-                2, "Expired Basic Cerebral Accelerator", 3, "Quafe Zero Classic",
-                4, "Test Cerebral Accelerator", 5, "Uneven Cerebral Accelerator"));
-        TypeDetailsDto.DogmaAttribute day = attribute(330, 86_400_000);
-        has(type(1, "Basic Cerebral Accelerator", true, attribute(175, 6), attribute(176, 6), attribute(177, 6),
-                attribute(178, 6), attribute(179, 6), day));
-        has(type(4, "Test Cerebral Accelerator", false, attribute(175, 6), attribute(176, 6), attribute(177, 6),
-                attribute(178, 6), attribute(179, 6), day));
-        has(type(5, "Uneven Cerebral Accelerator", true, attribute(175, 6), attribute(176, 3), day));
+        sde.group(304, "Something else", 20, true)
+                .type(1, "Basic Cerebral Accelerator", BOOSTERS, SIX_FOR_A_DAY)
+                .type(2, "Expired Basic Cerebral Accelerator", BOOSTERS, SIX_FOR_A_DAY)
+                .type(3, "Quafe Zero Classic", BOOSTERS, Map.of(330, 3_600_000.0))
+                .type(new SdeTypeDto(4, "Test Cerebral Accelerator", "", BOOSTERS, false, 1), SIX_FOR_A_DAY)
+                .type(5, "Uneven Cerebral Accelerator", BOOSTERS, Map.of(175, 6.0, 176, 3.0, 330, 86_400_000.0))
+                .type(6, "All-round Boost", BOOSTERS, SIX_FOR_A_DAY)
+                .type(7, "Cerebral Accelerator Crate", 304, SIX_FOR_A_DAY)
+                .type(8, "Endless Cerebral Accelerator", BOOSTERS,
+                        Map.of(175, 6.0, 176, 6.0, 177, 6.0, 178, 6.0, 179, 6.0, 330, 0.0));
 
         assertEquals(List.of(new Accelerator(1, "Basic Cerebral Accelerator", 6, 24)), service.accelerators());
         assertEquals(List.of(new Accelerator(1, "Basic Cerebral Accelerator", 6, 24)), service.accelerators());
 
-        verify(api, times(1)).getGroup(303);
-        verify(api, never()).getType(2);
-        verify(api, never()).getType(3);
+        verify(sde.api, times(1)).attributesOfTypesWith(330);
+        verify(sde.api, never()).type(3);
+        verify(sde.api, never()).type(5);
     }
 
     @Test
     void theBonusOfAnImplantIsAskedForOnlyOnce() {
-        has(type(9941, "Memory Augmentation - Basic", true, attribute(177, 3)));
-        has(type(9942, "Neural Boost - Basic", true, attribute(179, 3)));
+        sde.type(9941, "Memory Augmentation - Basic", 745, Map.of(177, 3.0))
+                .type(9942, "Neural Boost - Basic", 745, Map.of(179, 3.0));
 
         CharacterAttributes both = service.implantBonus(List.of(9941, 9942));
         CharacterAttributes one = service.implantBonus(List.of(9941));
@@ -167,13 +171,22 @@ class SkillCatalogServiceTest {
         assertEquals(new CharacterAttributes(0, 0, 3, 0, 3), both);
         assertEquals(new CharacterAttributes(0, 0, 3, 0, 0), one);
         assertEquals(CharacterAttributes.NONE, service.implantBonus(List.of()));
-        verify(api, times(1)).getType(9941);
+        verify(sde.api, times(1)).attributes(9941);
+    }
+
+    @Test
+    void anImplantThatIsStillUnknownIsAskedForAgain() {
+        assertEquals(CharacterAttributes.NONE, service.implantBonus(List.of(9941)));
+
+        sde.type(9941, "Memory Augmentation - Basic", 745, Map.of(177, 3.0));
+
+        assertEquals(new CharacterAttributes(0, 0, 3, 0, 0), service.implantBonus(List.of(9941)));
     }
 
     @Test
     void theSkillsForAListOfItemsAreFoundAndTheNamesNobodyKnowsAreReported() {
-        when(api.resolveTypeIds(List.of("Rifter", "Riftr"))).thenReturn(Map.of("rifter", 587));
-        has(type(587, "Rifter", true, attribute(182, 3329), attribute(277, 1)));
+        when(universe.resolveTypeIds(List.of("Rifter", "Riftr"))).thenReturn(Map.of("rifter", 587));
+        sde.type(587, "Rifter", 25, Map.of(182, 3329.0, 277, 1.0));
 
         SkillCatalogService.ItemRequirements found = service.requirementsOfItems(List.of("Rifter", "Riftr"));
 

@@ -27,9 +27,9 @@ final class Workshop {
     private static final String PASSWORD = "only-for-this-computer";
     private static final String PEER = "eve";
     private static final int MINUTES = 15;
-    private static final List<String> SERVERS = List.of("esi.evetech.net", "images.evetech.net",
-            "login.eveonline.com", "market.fuzzwork.co.uk", "www.fuzzwork.co.uk", "api.eve-scout.com",
-            "static.adam4eve.eu", "janice.e-351.com", "api.github.com");
+    private static final List<String> SERVERS = List.of("esi.evetech.net", "sde.evetech.net",
+            "images.evetech.net", "login.eveonline.com", "market.fuzzwork.co.uk", "www.fuzzwork.co.uk",
+            "api.eve-scout.com", "static.adam4eve.eu", "janice.e-351.com", "api.github.com");
 
     private final Path folder;
     private final Path identity;

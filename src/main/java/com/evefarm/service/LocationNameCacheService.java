@@ -2,8 +2,9 @@ package com.evefarm.service;
 
 import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.esi.EsiException;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.UniverseApi;
-import com.evefarm.esi.dto.StationDto;
+import com.evefarm.esi.dto.SdeStationDto;
 import com.evefarm.esi.dto.StructureDto;
 import com.evefarm.esi.dto.UniverseNameDto;
 import com.evefarm.util.Parallel;
@@ -27,10 +28,12 @@ public final class LocationNameCacheService {
     private static final long ASSET_SAFETY_ID = 2004L;
 
     private final UniverseApi universeApi;
+    private final SdeApi sde;
     private final LocationCacheDao locationCacheDao;
 
-    public LocationNameCacheService(UniverseApi universeApi, LocationCacheDao locationCacheDao) {
+    public LocationNameCacheService(UniverseApi universeApi, SdeApi sde, LocationCacheDao locationCacheDao) {
         this.universeApi = universeApi;
+        this.sde = sde;
         this.locationCacheDao = locationCacheDao;
     }
 
@@ -64,17 +67,16 @@ public final class LocationNameCacheService {
 
     private String resolveStation(long locationId, long characterId, String accessToken) {
         try {
-            StationDto station = universeApi.getStation(locationId);
-            locationCacheDao.upsert(locationId, station.name(), "station", station.systemId(), station.typeId());
-            return station.name();
-        } catch (EsiException e) {
-            if (e.statusCode() == 404 && locationId >= MIN_POTENTIAL_STRUCTURE_ID) {
+            SdeStationDto station = sde.station(locationId).orElse(null);
+            if (station == null && locationId >= MIN_POTENTIAL_STRUCTURE_ID) {
                 return resolveStructure(locationId, characterId, accessToken);
             }
-            if (e.isNothingThere()) {
+            String name = station == null ? null : publicName(locationId).orElse(null);
+            if (name == null) {
                 return cacheUnknown(locationId, "Unknown Location #" + locationId);
             }
-            return transientFailure("station", locationId, e);
+            locationCacheDao.upsert(locationId, name, "station", station.solarSystemId(), station.typeId());
+            return name;
         } catch (Exception e) {
             return transientFailure("station", locationId, e);
         }
@@ -103,20 +105,26 @@ public final class LocationNameCacheService {
 
     private String resolveSolarSystem(long systemId) {
         try {
-            for (UniverseNameDto resolved : universeApi.resolveNames(List.of(systemId))) {
-                if (resolved.id() == systemId) {
-                    locationCacheDao.upsert(systemId, resolved.name(), "solar_system", systemId);
-                    return resolved.name();
-                }
-            }
-            return cacheUnknown(systemId, "Unknown System #" + systemId);
-        } catch (EsiException e) {
-            if (e.isNothingThere()) {
+            String name = publicName(systemId).orElse(null);
+            if (name == null) {
                 return cacheUnknown(systemId, "Unknown System #" + systemId);
             }
-            return transientFailure("solar system", systemId, e);
+            locationCacheDao.upsert(systemId, name, "solar_system", systemId);
+            return name;
         } catch (Exception e) {
             return transientFailure("solar system", systemId, e);
+        }
+    }
+
+    private Optional<String> publicName(long id) {
+        try {
+            return universeApi.resolveNames(List.of(id)).stream().filter(found -> found.id() == id)
+                    .map(UniverseNameDto::name).findFirst();
+        } catch (EsiException e) {
+            if (e.isNothingThere()) {
+                return Optional.empty();
+            }
+            throw e;
         }
     }
 

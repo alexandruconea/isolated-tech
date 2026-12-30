@@ -1103,6 +1103,7 @@ Isolated Tech logs in through EVE's official login (EVE SSO, OAuth 2.0 with PKCE
 Isolated Tech has no telemetry and sends nothing to its developer. It only connects to:
 
 - EVE's official login and API (`login.eveonline.com`, `esi.evetech.net`), for the characters you add and for what EVE shows to everyone, such as prices and who holds each system;
+- EVE's static data (`sde.evetech.net`), for the names of the items, planets and asteroid belts you come across, and for skills, implants, decryptors and the ships with a jump drive;
 - Fuzzwork (`www.fuzzwork.co.uk`, `market.fuzzwork.co.uk`), for market prices and EVE's static data (items, ores and what they refine into, NPCs, agents, the map, planetary production);
 - Adam4EVE (`static.adam4eve.eu`), only when EVE doesn't say where one of your places is, for its public list of player structures. The whole list is downloaded, so Adam4EVE doesn't learn which places are yours;
 - EvE-Scout (`api.eve-scout.com`), only while **Thera and Turnur** is ticked in the **Map** tab, or **Thera** or **Turnur** for its routes, for the list of their wormholes. EvE-Scout doesn't learn where you are or where you are going;

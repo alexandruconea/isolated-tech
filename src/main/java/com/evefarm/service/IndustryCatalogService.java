@@ -2,9 +2,8 @@ package com.evefarm.service;
 
 import com.evefarm.db.dao.IndustryCatalogDao;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.esi.SkillCatalogApi;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.StaticData;
-import com.evefarm.esi.dto.TypeDetailsDto;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
@@ -16,7 +15,6 @@ import com.evefarm.model.SkillRequirement;
 import com.evefarm.model.SolarSystem;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.util.CsvTable;
-import com.evefarm.util.Parallel;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -44,7 +42,6 @@ public final class IndustryCatalogService {
     static final String SKILLS = "industryActivitySkills.csv";
     static final String CATEGORIES = "invCategories.csv";
     static final String META_GROUPS = "invMetaGroups.csv";
-    private static final int PARALLEL_REQUESTS = 4;
     private static final int DECRYPTOR_GROUP_ID = 1304;
     private static final int PROBABILITY_MULTIPLIER = 1112;
     private static final int ME_MODIFIER = 1113;
@@ -54,7 +51,7 @@ public final class IndustryCatalogService {
     private static final int JOB_REACTION = 9;
 
     private final StaticData staticData;
-    private final SkillCatalogApi skillCatalogApi;
+    private final SdeApi sde;
     private final IndustryCatalogDao industryCatalogDao;
     private final SettingsDao settingsDao;
     private final CatalogRefresh refresh;
@@ -62,15 +59,15 @@ public final class IndustryCatalogService {
     private volatile List<SolarSystem> solarSystems;
     private volatile Map<Integer, ItemKind> kinds;
 
-    public IndustryCatalogService(StaticData staticData, SkillCatalogApi skillCatalogApi,
-                                  IndustryCatalogDao industryCatalogDao, SettingsDao settingsDao) {
-        this(staticData, skillCatalogApi, industryCatalogDao, settingsDao, Clock.systemUTC());
+    public IndustryCatalogService(StaticData staticData, SdeApi sde, IndustryCatalogDao industryCatalogDao,
+                                  SettingsDao settingsDao) {
+        this(staticData, sde, industryCatalogDao, settingsDao, Clock.systemUTC());
     }
 
-    IndustryCatalogService(StaticData staticData, SkillCatalogApi skillCatalogApi,
-                           IndustryCatalogDao industryCatalogDao, SettingsDao settingsDao, Clock clock) {
+    IndustryCatalogService(StaticData staticData, SdeApi sde, IndustryCatalogDao industryCatalogDao,
+                           SettingsDao settingsDao, Clock clock) {
         this.staticData = staticData;
-        this.skillCatalogApi = skillCatalogApi;
+        this.sde = sde;
         this.industryCatalogDao = industryCatalogDao;
         this.settingsDao = settingsDao;
         this.refresh = new CatalogRefresh(settingsDao, SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT,
@@ -193,21 +190,14 @@ public final class IndustryCatalogService {
     }
 
     private List<Decryptor> downloadDecryptors() {
-        List<Integer> types = skillCatalogApi.getGroup(DECRYPTOR_GROUP_ID).types();
-        return Parallel.map(types == null ? List.<Integer>of() : types, PARALLEL_REQUESTS, skillCatalogApi::getType)
-                .stream().flatMap(type -> toDecryptor(type).stream()).toList();
+        return PublishedItem.among(sde.attributesOfTypesWith(PROBABILITY_MULTIPLIER), sde).stream()
+                .filter(item -> item.group().groupId() == DECRYPTOR_GROUP_ID)
+                .map(IndustryCatalogService::toDecryptor).toList();
     }
 
-    static Optional<Decryptor> toDecryptor(TypeDetailsDto type) {
-        Map<Integer, Double> attributes = type.attributes();
-        Double probability = attributes.get(PROBABILITY_MULTIPLIER);
-        if (!Boolean.TRUE.equals(type.published()) || probability == null) {
-            return Optional.empty();
-        }
-        return Optional.of(new Decryptor(type.typeId(), type.name(), probability,
-                (int) Math.round(attributes.getOrDefault(ME_MODIFIER, 0.0)),
-                (int) Math.round(attributes.getOrDefault(TE_MODIFIER, 0.0)),
-                (int) Math.round(attributes.getOrDefault(RUNS_MODIFIER, 0.0))));
+    static Decryptor toDecryptor(PublishedItem item) {
+        return new Decryptor(item.typeId(), item.name(), item.attribute(PROBABILITY_MULTIPLIER, 1),
+                item.whole(ME_MODIFIER, 0), item.whole(TE_MODIFIER, 0), item.whole(RUNS_MODIFIER, 0));
     }
 
     static IndustryCatalog parse(String activityCsv, String materialsCsv, String productsCsv,

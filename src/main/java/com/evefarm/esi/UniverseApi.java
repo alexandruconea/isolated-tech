@@ -1,49 +1,28 @@
 package com.evefarm.esi;
 
-import com.evefarm.esi.dto.StationDto;
 import com.evefarm.esi.dto.StructureDto;
-import com.evefarm.esi.dto.UniverseCategoryDto;
-import com.evefarm.esi.dto.UniverseGroupDto;
 import com.evefarm.esi.dto.UniverseNameDto;
-import com.evefarm.esi.dto.UniverseTypeDto;
 import com.evefarm.util.Chunks;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
 public final class UniverseApi {
 
     private static final String RESPONSE = "ESI universe response";
+    private static final int IDS_BATCH_SIZE = 500;
     private static final int NAMES_BATCH_SIZE = 1000;
 
     private final EsiHttpClient client;
 
     public UniverseApi(EsiHttpClient client) {
         this.client = client;
-    }
-
-    public UniverseTypeDto getType(int typeId) {
-        String body = client.get("/universe/types/" + typeId + "/", null, Map.of());
-        return client.read(body, UniverseTypeDto.class, RESPONSE);
-    }
-
-    public UniverseGroupDto getGroup(int groupId) {
-        String body = client.get("/universe/groups/" + groupId + "/", null, Map.of());
-        return client.read(body, UniverseGroupDto.class, RESPONSE);
-    }
-
-    public UniverseCategoryDto getCategory(int categoryId) {
-        String body = client.get("/universe/categories/" + categoryId + "/", null, Map.of());
-        return client.read(body, UniverseCategoryDto.class, RESPONSE);
-    }
-
-    public StationDto getStation(long stationId) {
-        String body = client.get("/universe/stations/" + stationId + "/", null, Map.of());
-        return client.read(body, StationDto.class, RESPONSE);
     }
 
     public StructureDto getStructure(long structureId, String accessToken) {
@@ -62,21 +41,15 @@ public final class UniverseApi {
         return Optional.empty();
     }
 
-    public List<Long> getAsteroidBeltIds(long systemId) {
-        String body = client.get("/universe/systems/" + systemId + "/", null, Map.of());
-        JsonNode system = client.readTree(body, RESPONSE);
-        List<Long> beltIds = new ArrayList<>();
-        for (JsonNode planet : system.path("planets")) {
-            for (JsonNode belt : planet.path("asteroid_belts")) {
-                beltIds.add(belt.asLong());
+    public Map<String, Integer> resolveTypeIds(List<String> names) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        for (List<String> batch : Chunks.of(names, IDS_BATCH_SIZE)) {
+            String body = client.postJson("/universe/ids/", null, batch);
+            for (JsonNode type : client.readTree(body, RESPONSE).path("inventory_types")) {
+                result.put(type.path("name").asText().toLowerCase(Locale.ROOT), type.path("id").asInt());
             }
         }
-        return beltIds;
-    }
-
-    public String getAsteroidBeltName(long beltId) {
-        String body = client.get("/universe/asteroid_belts/" + beltId + "/", null, Map.of());
-        return client.readTree(body, RESPONSE).path("name").asText();
+        return result;
     }
 
     public List<UniverseNameDto> resolveNames(List<Long> ids) {

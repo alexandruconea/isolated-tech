@@ -1,12 +1,12 @@
 package com.evefarm.pictures;
 
 import com.evefarm.util.CsvTable;
+import com.evefarm.util.Http;
 import com.evefarm.util.Json;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -30,18 +30,19 @@ public final class PublicFiles {
     private static final long FIRST_ID_OF_PLAYERS = 4_000_000;
     private static final int TRIES = 6;
     private static final int AT_ONCE = 6;
+    private static final Http.Limits LIMITS = new Http.Limits(Duration.ofSeconds(30), Duration.ofMinutes(2), 128);
     private static final Pattern SHOWN_TO_EVERYONE = Pattern.compile(String.join("|",
             "www\\.fuzzwork\\.co\\.uk/dump/latest/csv/\\w+\\.csv",
             "images\\.evetech\\.net/(types/\\d+|corporations/(1000|500)\\d{3}|characters/3\\d{6})/\\w+\\?size=\\d+",
             "api\\.eve-scout\\.com/v2/public/signatures",
             "esi\\.evetech\\.net/(markets/prices|industry/systems|incursions|fw/systems|corporations/npccorps)/",
             "esi\\.evetech\\.net/sovereignty/systems",
-            "esi\\.evetech\\.net/universe/(system_kills|system_jumps|(types|groups|categories)/\\d+)/",
+            "esi\\.evetech\\.net/universe/(system_kills|system_jumps)/",
+            "sde\\.evetech\\.net/tranquility/latest/\\w+(/\\d+\\.json|\\.jsonl)",
             "esi\\.evetech\\.net/loyalty/stores/1000\\d{3}/offers/",
             "esi\\.evetech\\.net/markets/10000002/(history|orders)/\\?[\\w&=]+"));
 
     private final Path folder;
-    private final HttpClient client = HttpClient.newHttpClient();
     private final Semaphore turns = new Semaphore(AT_ONCE);
     private final Map<Path, Object> locks = new ConcurrentHashMap<>();
 
@@ -57,8 +58,8 @@ public final class PublicFiles {
         return Json.tree(text(address), address);
     }
 
-    public JsonNode type(int type) {
-        return json(ESI + "/universe/types/" + type + "/");
+    public JsonNode attributes(int type) {
+        return json("sde.evetech.net/tranquility/latest/typeDogma/" + type + ".json").path("dogmaAttributes");
     }
 
     static boolean isShownToEveryone(String address) {
@@ -90,7 +91,7 @@ public final class PublicFiles {
 
     private static HttpRequest.Builder asking(String address, String compatibilityDate) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("https://" + address))
-                .timeout(Duration.ofMinutes(2)).header("User-Agent", "picture-maker");
+                .header("User-Agent", "picture-maker").header("Accept-Encoding", "gzip");
         return compatibilityDate == null ? request : request.header("X-Compatibility-Date", compatibilityDate);
     }
 
@@ -121,15 +122,15 @@ public final class PublicFiles {
     private byte[] ask(HttpRequest request) throws IOException, InterruptedException {
         for (int attempt = 1; ; attempt++) {
             turns.acquire();
-            HttpResponse<byte[]> answer;
+            HttpResponse<Http.Body> answer;
             try {
-                answer = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                answer = Http.FOLLOWING_REDIRECTS.read(request, LIMITS);
             } finally {
                 turns.release();
             }
             int status = answer.statusCode();
             if (status == 200) {
-                return answer.body();
+                return answer.body().bytes();
             }
             boolean busy = status == 429 || status == 420 || status >= 500;
             if (!busy) {

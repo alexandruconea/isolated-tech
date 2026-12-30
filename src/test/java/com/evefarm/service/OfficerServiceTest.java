@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -41,6 +43,7 @@ class OfficerServiceTest {
     private static final Instant KILLED = Instant.parse("2026-12-27T12:00:00Z");
 
     private final UniverseApi universe = mock(UniverseApi.class);
+    private final CelestialNameService celestials = mock(CelestialNameService.class);
     private final PriceService prices = mock(PriceService.class);
     private final Database database = new Database(":memory:");
     private OfficerService service;
@@ -54,7 +57,8 @@ class OfficerServiceTest {
                 new NpcType(13536, "Estamel Tharchon", 559, "Asteroid Guristas Officer"),
                 new NpcType(16037, "Guristas Arrogator", 562, "Asteroid Guristas Frigate"))));
         service = new OfficerService(new EncounterDao(database), new OfficerDao(database),
-                new WalletJournalDao(database), new ItemTypeDao(database), npcs, prices, universe);
+                new WalletJournalDao(database), new ItemTypeDao(database), npcs, prices, universe,
+                celestials);
     }
 
     @Test
@@ -120,9 +124,8 @@ class OfficerServiceTest {
     @Test
     void theBeltsOfASystemAreAskedForOnce() {
         when(universe.resolveSolarSystemId("Tama")).thenReturn(Optional.of(30_002_813L));
-        when(universe.getAsteroidBeltIds(30_002_813L)).thenReturn(List.of(41L, 40L));
-        when(universe.getAsteroidBeltName(40L)).thenReturn("Tama I - Asteroid Belt 1");
-        when(universe.getAsteroidBeltName(41L)).thenReturn("Tama II - Asteroid Belt 1");
+        when(celestials.asteroidBelts(30_002_813L)).thenReturn(Map.of(41L, "Tama II - Asteroid Belt 1", 40L,
+                "Tama I - Asteroid Belt 1"));
 
         List<String> belts = List.of("Tama I - Asteroid Belt 1", "Tama II - Asteroid Belt 1");
         assertEquals(belts, service.listBelts("Tama"));
@@ -141,10 +144,8 @@ class OfficerServiceTest {
                 "Hek IX - Asteroid Belt 1", "Hek IX - Asteroid Belt 2");
         List<Long> ids = List.of(20L, 30L, 52L, 51L, 50L, 91L, 90L);
         when(universe.resolveSolarSystemId("Hek")).thenReturn(Optional.of(30_002_053L));
-        when(universe.getAsteroidBeltIds(30_002_053L)).thenReturn(ids);
-        for (int i = 0; i < ids.size(); i++) {
-            when(universe.getAsteroidBeltName(ids.get(i))).thenReturn(ordered.get(i));
-        }
+        when(celestials.asteroidBelts(30_002_053L)).thenReturn(IntStream.range(0, ids.size()).boxed()
+                .collect(Collectors.toMap(ids::get, ordered::get)));
 
         assertEquals(ordered, service.listBelts("Hek"));
     }

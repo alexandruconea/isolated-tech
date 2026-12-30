@@ -9,12 +9,12 @@ import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.db.dao.MiningLedgerDao;
 import com.evefarm.db.dao.TypeCacheDao;
 import com.evefarm.esi.IndustryApi;
+import com.evefarm.esi.SdeFixture;
 import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.MiningLedgerDto;
-import com.evefarm.esi.dto.UniverseCategoryDto;
-import com.evefarm.esi.dto.UniverseGroupDto;
+import com.evefarm.esi.dto.SdeCategoryDto;
+import com.evefarm.esi.dto.SdeTypeDto;
 import com.evefarm.esi.dto.UniverseNameDto;
-import com.evefarm.esi.dto.UniverseTypeDto;
 import com.evefarm.model.MiningRow;
 import com.evefarm.model.Ore;
 import com.evefarm.model.OreFixture;
@@ -28,6 +28,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -149,16 +150,16 @@ class MiningServiceTest {
         characters.upsert(1, "Malpais Legate", List.of(OAuthConfig.MINING_SCOPE), null);
         UniverseApi universe = mock(UniverseApi.class);
         PriceService prices = mock(PriceService.class);
-        MiningService service = service(database, universe, prices);
+        SdeFixture sde = new SdeFixture().group(462, "Veldspar", 25, true);
+        MiningService service = service(database, universe, sde, prices);
         String today = LocalDate.now(ZoneOffset.UTC).toString();
         String longAgo = LocalDate.now(ZoneOffset.UTC).minusDays(60).toString();
         when(mining.listMiningLedger(1, "token")).thenReturn(List.of(
                 new MiningLedgerDto(today, JITA, VELDSPAR, 1_000), new MiningLedgerDto(longAgo, JITA, VELDSPAR, 5)));
         for (int typeId : List.of(VELDSPAR, COMPRESSED_VELDSPAR, TRITANIUM, PYERITE)) {
-            when(universe.getType(typeId)).thenReturn(new UniverseTypeDto(typeId, "Item " + typeId, 462, 0.1));
+            sde.type(new SdeTypeDto(typeId, "Item " + typeId, "", 462, true, 0.1), Map.of());
         }
-        when(universe.getGroup(462)).thenReturn(new UniverseGroupDto(462, "Veldspar", 25));
-        when(universe.getCategory(25)).thenReturn(new UniverseCategoryDto(25, "Asteroid"));
+        when(sde.api.category(25)).thenReturn(Optional.of(new SdeCategoryDto(25, "Asteroid")));
         when(universe.resolveNames(List.of(JITA))).thenReturn(List.of(new UniverseNameDto(JITA, "Jita", "system")));
         when(prices.getUnitPrices()).thenReturn(PRICES);
 
@@ -182,7 +183,8 @@ class MiningServiceTest {
         Database database = new Database(":memory:");
         MigrationRunner.run(database);
         new CharacterDao(database).upsert(1, "Malpais Legate", List.of(), null);
-        MiningService service = service(database, mock(UniverseApi.class), mock(PriceService.class));
+        MiningService service = service(database, mock(UniverseApi.class), new SdeFixture(),
+                mock(PriceService.class));
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> service.refreshLedgerForCharacter(1));
@@ -192,14 +194,14 @@ class MiningServiceTest {
         verify(mining, never()).listMiningLedger(anyLong(), any());
     }
 
-    private MiningService service(Database database, UniverseApi universe, PriceService prices) {
+    private MiningService service(Database database, UniverseApi universe, SdeFixture sde, PriceService prices) {
         AuthService logins = mock(AuthService.class);
         when(logins.getValidAccessToken(1)).thenReturn("token");
         OreCatalogService ores = mock(OreCatalogService.class);
         when(ores.ores()).thenReturn(Map.of(VELDSPAR, ORE));
         return new MiningService(logins, new CharacterDao(database), mining,
-                new TypeNameCacheService(universe, new TypeCacheDao(database)),
-                new LocationNameCacheService(universe, new LocationCacheDao(database)), new MiningLedgerDao(database),
-                ores, prices);
+                new TypeNameCacheService(sde.api, new TypeCacheDao(database)),
+                new LocationNameCacheService(universe, sde.api, new LocationCacheDao(database)),
+                new MiningLedgerDao(database), ores, prices);
     }
 }

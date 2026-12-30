@@ -32,17 +32,20 @@ public final class PlanetaryService {
     private final AuthService authService;
     private final CharacterDao characterDao;
     private final PlanetsApi planetsApi;
+    private final CelestialNameService celestialNameService;
     private final PlanetColonyDao planetColonyDao;
     private final PlanetCatalogService catalogService;
     private final LocationNameCacheService locationNameCacheService;
     private final PriceService priceService;
 
     public PlanetaryService(AuthService authService, CharacterDao characterDao, PlanetsApi planetsApi,
-                            PlanetColonyDao planetColonyDao, PlanetCatalogService catalogService,
-                            LocationNameCacheService locationNameCacheService, PriceService priceService) {
+                            CelestialNameService celestialNameService, PlanetColonyDao planetColonyDao,
+                            PlanetCatalogService catalogService, LocationNameCacheService locationNameCacheService,
+                            PriceService priceService) {
         this.authService = authService;
         this.characterDao = characterDao;
         this.planetsApi = planetsApi;
+        this.celestialNameService = celestialNameService;
         this.planetColonyDao = planetColonyDao;
         this.catalogService = catalogService;
         this.locationNameCacheService = locationNameCacheService;
@@ -126,8 +129,7 @@ public final class PlanetaryService {
 
     private String planetName(long planetId) {
         try {
-            String name = planetsApi.planetName(planetId);
-            return name == null || name.isBlank() ? null : name;
+            return celestialNameService.planet(planetId).orElse(null);
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Couldn't look up the name of planet " + planetId, e);
             return null;

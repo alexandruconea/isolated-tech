@@ -8,6 +8,7 @@ import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.db.dao.MarketOrderDao;
 import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.esi.dto.StructureDto;
@@ -75,8 +76,8 @@ class OrderBookServiceTest {
 
     private OrderBookService books(Supplier<StarMap> stars) {
         return new OrderBookService(new RegionOrders(markets), stars, new JumpCounter(stars),
-                new StructureNames(auth, characters, new LocationNameCacheService(universe, locations), locations),
-                ownOrders);
+                new StructureNames(auth, characters,
+                        new LocationNameCacheService(universe, mock(SdeApi.class), locations), locations), ownOrders);
     }
 
     private void onTheMarket(MarketOrderDto... orders) {

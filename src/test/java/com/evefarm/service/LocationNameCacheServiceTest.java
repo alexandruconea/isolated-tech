@@ -5,8 +5,9 @@ import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.esi.EsiException;
+import com.evefarm.esi.SdeApi;
 import com.evefarm.esi.UniverseApi;
-import com.evefarm.esi.dto.StationDto;
+import com.evefarm.esi.dto.SdeStationDto;
 import com.evefarm.esi.dto.StructureDto;
 import com.evefarm.esi.dto.UniverseNameDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -36,15 +38,17 @@ class LocationNameCacheServiceTest {
     private static final long KEEPSTAR = 35834L;
 
     private UniverseApi universe;
+    private SdeApi sde;
     private LocationCacheDao cache;
     private LocationNameCacheService service;
 
     @BeforeEach
     void setUp() {
         universe = mock(UniverseApi.class);
+        sde = mock(SdeApi.class);
         cache = mock(LocationCacheDao.class);
         when(cache.findName(anyLong(), anyLong())).thenReturn(Optional.empty());
-        service = new LocationNameCacheService(universe, cache);
+        service = new LocationNameCacheService(universe, sde, cache);
     }
 
     @Test
@@ -55,14 +59,15 @@ class LocationNameCacheServiceTest {
         assertEquals("Jita", service.resolveLocation(30000142L, PILOT, "token"));
 
         verify(cache).upsert(30000142L, "Jita", "solar_system", 30000142L);
-        verify(universe, never()).getStation(anyLong());
+        verifyNoInteractions(sde);
         verify(universe, never()).getStructure(anyLong(), anyString());
     }
 
     @Test
-    void stationsUseTheStationEndpoint() {
-        when(universe.getStation(JITA_4_4))
-                .thenReturn(new StationDto("Jita IV - Moon 4", 30000142L, ASSEMBLY_PLANT));
+    void aStationComesFromTheStaticDataWithTheNameEsiGivesIt() {
+        when(sde.station(JITA_4_4)).thenReturn(Optional.of(new SdeStationDto(30000142L, ASSEMBLY_PLANT)));
+        when(universe.resolveNames(List.of(JITA_4_4)))
+                .thenReturn(List.of(new UniverseNameDto(JITA_4_4, "Jita IV - Moon 4", "station")));
 
         assertEquals("Jita IV - Moon 4", service.resolveLocation(JITA_4_4, PILOT, "token"));
 
@@ -83,18 +88,46 @@ class LocationNameCacheServiceTest {
         assertEquals("Asset Safety", service.resolveLocation(2004L, PILOT, "token"));
 
         verify(cache).upsert(2004L, "Asset Safety", "other", null);
-        verify(universe, never()).getStation(anyLong());
+        verifyNoInteractions(sde);
         verify(universe, never()).resolveNames(any());
     }
 
     @Test
-    void anIdEsiRejectsIsRememberedInsteadOfRetriedForever() {
-        when(universe.getStation(40009082L)).thenThrow(new EsiException(400, "not a station"));
-
+    void aPlaceNobodyKnowsIsRememberedInsteadOfRetriedForever() {
         assertEquals("Unknown Location #40009082", service.resolveLocation(40009082L, PILOT, "token"));
 
         verify(cache).saveUnknown(40009082L, "Unknown Location #40009082");
-        verify(universe, never()).getStructure(anyLong(), anyString());
+        verifyNoInteractions(universe);
+    }
+
+    @Test
+    void aStationOrSystemEsiHasNoNameForIsRememberedToo() {
+        when(sde.station(JITA_4_4)).thenReturn(Optional.of(new SdeStationDto(30000142L, ASSEMBLY_PLANT)));
+        when(universe.resolveNames(any())).thenThrow(new EsiException(404, "Ensure all IDs are valid"));
+
+        assertEquals("Unknown Location #60003760", service.resolveLocation(JITA_4_4, PILOT, "token"));
+        assertEquals("Unknown System #30000142", service.resolveLocation(30000142L, PILOT, "token"));
+
+        verify(cache).saveUnknown(JITA_4_4, "Unknown Location #60003760");
+        verify(cache).saveUnknown(30000142L, "Unknown System #30000142");
+    }
+
+    @Test
+    void aPlaceTooHighForAStationIsLookedForAmongTheStructures() {
+        when(universe.getStructure(1_021_348_135L, "token"))
+                .thenReturn(new StructureDto("Old Keepstar", 30000142L, KEEPSTAR));
+
+        assertEquals("Old Keepstar", service.resolveLocation(1_021_348_135L, PILOT, "token"));
+    }
+
+    @Test
+    void aStationIsAskedForAgainWhenTheStaticDataDidntAnswer() {
+        when(sde.station(JITA_4_4)).thenThrow(new IllegalStateException("EVE's static data answered HTTP 503"));
+
+        assertEquals("Location #60003760", service.resolveLocation(JITA_4_4, PILOT, "token"));
+
+        verify(cache).findName(JITA_4_4, PILOT);
+        verifyNoMoreInteractions(cache);
     }
 
     @Test
@@ -110,7 +143,7 @@ class LocationNameCacheServiceTest {
     @Test
     void aStructureOneCharacterMayNotSeeGetsItsNameFromAnother() {
         LocationCacheDao saved = realCache();
-        LocationNameCacheService names = new LocationNameCacheService(universe, saved);
+        LocationNameCacheService names = new LocationNameCacheService(universe, sde, saved);
         when(universe.getStructure(CITADEL, "outsider"))
                 .thenThrow(new EsiException(403, "{\"error\":\"Forbidden\"}"));
         when(universe.getStructure(CITADEL, "docked"))
@@ -128,7 +161,7 @@ class LocationNameCacheServiceTest {
 
     @Test
     void aStructureThatIsGoneIsNotAskedAboutWithEveryCharacter() {
-        LocationNameCacheService names = new LocationNameCacheService(universe, realCache());
+        LocationNameCacheService names = new LocationNameCacheService(universe, sde, realCache());
         when(universe.getStructure(anyLong(), anyString()))
                 .thenThrow(new EsiException(404, "{\"error\":\"Structure not found\"}"));
 

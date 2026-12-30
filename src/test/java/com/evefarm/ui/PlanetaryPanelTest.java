@@ -9,6 +9,7 @@ import com.evefarm.db.dao.PlanetColonyDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.esi.EsiHttpClient;
 import com.evefarm.esi.PlanetsApi;
+import com.evefarm.service.CelestialNameService;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.LocationNameCacheService;
@@ -72,8 +73,8 @@ class PlanetaryPanelTest {
         PlanetCatalogService catalog = mock(PlanetCatalogService.class);
         when(catalog.catalog()).thenReturn(PlanetFixtures.catalog());
         PlanetaryService service = new PlanetaryService(mock(AuthService.class), characters,
-                new PlanetsApi(new EsiHttpClient()), colonies, catalog, mock(LocationNameCacheService.class),
-                mock(PriceService.class));
+                new PlanetsApi(new EsiHttpClient()), mock(CelestialNameService.class), colonies, catalog,
+                mock(LocationNameCacheService.class), mock(PriceService.class));
         CharacterService characterService = new CharacterService(mock(AuthService.class), characters, settings);
         SwingUtilities.invokeAndWait(() -> panel = new PlanetaryPanel(service, characterService, settings,
                 mock(ItemIconService.class), Clock.fixed(NOW, ZoneOffset.UTC)));

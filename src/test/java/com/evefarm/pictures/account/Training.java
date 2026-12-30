@@ -168,8 +168,8 @@ final class Training {
     }
 
     private static void slot(Book book, PublicFiles files, int implant) {
-        for (JsonNode attribute : files.type(implant).path("dogma_attributes")) {
-            if (attribute.path("attribute_id").asInt() == IMPLANT_SLOT) {
+        for (JsonNode attribute : files.attributes(implant)) {
+            if (attribute.path("attributeID").asInt() == IMPLANT_SLOT) {
                 book.add("implant_slot (type_id, slot)", implant, attribute.path("value").asInt());
             }
         }
