@@ -4,8 +4,10 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -37,10 +39,10 @@ final class PasteBox extends JPanel {
 
     PasteBox(SettingsDao settings, String key, String title, String hint, Consumer<String> onChanged,
              JButton... more) {
-        super(new BorderLayout(0, 6));
+        super(Layouts.border(0, 6));
         area.setText(settings.getOrDefault(key, ""));
         area.setMargin(new Insets(6, 8, 6, 8));
-        area.setFont(getFont());
+        Fonts.ofLabels(area);
         EmptyHint.in(area, hint);
         Timer pause = new Timer(TYPING_PAUSE_MILLIS, e -> {
             settings.set(key, area.getText());
@@ -76,12 +78,12 @@ final class PasteBox extends JPanel {
             buttons.add(button);
         }
         buttons.add(clear);
-        JPanel top = new JPanel(new BorderLayout(0, 4));
+        JPanel top = new JPanel(Layouts.border(0, 4));
         top.add(Titles.section(title), BorderLayout.NORTH);
         top.add(buttons, BorderLayout.CENTER);
         unknown.setForeground(UiColors.warning());
         unknown.setVisible(false);
-        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 4));
+        setBorder(Borders.empty(8, 8, 8, 4));
         add(top, BorderLayout.NORTH);
         add(new JScrollPane(area), BorderLayout.CENTER);
         add(unknown, BorderLayout.SOUTH);

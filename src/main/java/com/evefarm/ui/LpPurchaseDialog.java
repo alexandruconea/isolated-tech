@@ -5,6 +5,7 @@ import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.IskFormatter;
 
 import javax.swing.JComponent;
@@ -16,7 +17,6 @@ import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import java.awt.Component;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.time.LocalDateTime;
@@ -89,7 +89,7 @@ final class LpPurchaseDialog extends JDialog {
                 + base.corporationName());
         where.putClientProperty("html.disable", Boolean.TRUE);
 
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(3, 0, 3, 10);

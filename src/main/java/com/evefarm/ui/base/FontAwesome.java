@@ -12,6 +12,8 @@ import java.awt.Graphics;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class FontAwesome {
 
     static final int BAR_SIZE = 18;
@@ -81,7 +83,7 @@ public final class FontAwesome {
     private static Icon drawn(String name, String inGame, int size, Function<Component, Color> color) {
         FlatSVGIcon icon = new FlatSVGIcon("icons/fontawesome/" + name + ".svg", size, size);
         icon.setColorFilter(new FlatSVGIcon.ColorFilter((part, original) -> color.apply(part)));
-        return new Picture(icon, inGame, color);
+        return new Picture(icon, inGame, size, color);
     }
 
     private static boolean isOnAccent(Component component) {
@@ -89,12 +91,13 @@ public final class FontAwesome {
                 && UIManager.getLookAndFeel() instanceof FlatLaf;
     }
 
-    private record Picture(Icon drawing, String inGame, Function<Component, Color> color) implements Icon {
+    private record Picture(Icon drawing, String inGame, int size, Function<Component, Color> color)
+            implements Icon {
 
         @Override
         public void paintIcon(Component component, Graphics graphics, int x, int y) {
-            if (GameIcons.draws(inGame, getIconWidth())) {
-                GameIcons.paint(graphics, inGame, color.apply(component), x, y, getIconWidth());
+            if (GameIcons.draws(inGame, size)) {
+                GameIcons.paint(graphics, inGame, color.apply(component), x, y, size);
             } else {
                 drawing.paintIcon(component, graphics, x, y);
             }
@@ -118,18 +121,18 @@ public final class FontAwesome {
         public void paintIcon(Component component, Graphics graphics, int x, int y) {
             Icon shown = alwaysDisabled || component != null && !component.isEnabled() ? muted
                     : isOnAccent(component) ? onAccent : normal;
-            shown.paintIcon(component, graphics, x + (width - shown.getIconWidth()) / 2,
-                    y + (height - shown.getIconHeight()) / 2);
+            shown.paintIcon(component, graphics, x + (getIconWidth() - shown.getIconWidth()) / 2,
+                    y + (getIconHeight() - shown.getIconHeight()) / 2);
         }
 
         @Override
         public int getIconWidth() {
-            return width;
+            return px(width);
         }
 
         @Override
         public int getIconHeight() {
-            return height;
+            return px(height);
         }
 
         @Override

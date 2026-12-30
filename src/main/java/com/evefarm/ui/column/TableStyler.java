@@ -3,6 +3,9 @@ package com.evefarm.ui.column;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.BorderFactory;
@@ -30,18 +33,20 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class TableStyler {
 
     private static final double POINTED_SHARE = 0.07;
-    private static final int PACK_MARGIN_PX = 14;
-    private static final int PACK_MAX_WIDTH_PX = 320;
+    private static final int PACK_MARGIN = 14;
+    private static final int PACK_MAX_WIDTH = 320;
     private static final int PACK_SAMPLE_ROWS = 300;
     private static final String ICON_COLUMNS_FIXED = "TableStyler.iconColumnsFixed";
     private static final Pattern NUMBER_TEXT =
             Pattern.compile("[-+]?[\\d,]*\\.?\\d+(?:%| (?:ISK(?:/LP)?|LP|m3|days?|runs?))?");
 
     public static void style(JTable table) {
-        table.setRowHeight(ItemIconService.RENDER_SIZE + 6);
+        Sizes.rows(table, ItemIconService.RENDER_SIZE + 6);
         table.setCellSelectionEnabled(true);
         table.setFillsViewportHeight(true);
         boolean betweenRows = UIManager.getBoolean("Table.showHorizontalLines");
@@ -51,7 +56,8 @@ public final class TableStyler {
         table.setGridColor(gridColor());
         JTableHeader header = table.getTableHeader();
         if (!(header.getDefaultRenderer() instanceof DescribedHeaderRenderer)) {
-            header.setDefaultRenderer(new DescribedHeaderRenderer(header.getDefaultRenderer(), new ColumnTitles()));
+            header.setDefaultRenderer(new DescribedHeaderRenderer(elsewhere(header.getDefaultRenderer()),
+                    new ColumnTitles()));
         }
 
         DefaultTableCellRenderer stripedRenderer = new DefaultTableCellRenderer() {
@@ -104,10 +110,28 @@ public final class TableStyler {
         iconRenderer.setHorizontalAlignment(SwingConstants.CENTER);
         table.setDefaultRenderer(Icon.class, iconRenderer);
         if (!(table.getDefaultRenderer(Boolean.class) instanceof TickRenderer)) {
-            table.setDefaultRenderer(Boolean.class, new TickRenderer(table.getDefaultRenderer(Boolean.class)));
+            table.setDefaultRenderer(Boolean.class, new TickRenderer(elsewhere(
+                    table.getDefaultRenderer(Boolean.class))));
         }
         keepIconColumnsFixed(table);
+        Scale.onChange(table, "columns", grown -> grow(table, grown));
         PointedRow.install(table);
+    }
+
+    private static TableCellRenderer elsewhere(TableCellRenderer renderer) {
+        return renderer instanceof JComponent part ? (TableCellRenderer) Scale.drawnElsewhere(part) : renderer;
+    }
+
+    private static void grow(JTable table, double grown) {
+        for (int col = 0; col < table.getColumnCount(); col++) {
+            TableColumn column = table.getColumnModel().getColumn(col);
+            int saved = ColumnWidthMemory.savedWidth(table, column);
+            if (isIconColumn(table, column)) {
+                fixIconWidth(table, col);
+            } else {
+                column.setPreferredWidth(saved > 0 ? saved : (int) Math.round(column.getPreferredWidth() * grown));
+            }
+        }
     }
 
     public static boolean isIconColumn(JTable table, TableColumn column) {
@@ -245,12 +269,12 @@ public final class TableStyler {
     }
 
     public static void installCellPadding() {
-        UIManager.put("Table.cellNoFocusBorder", new BorderUIResource(BorderFactory.createEmptyBorder(1, 4, 1, 4)));
+        UIManager.put("Table.cellNoFocusBorder", new BorderUIResource(Borders.empty(1, 4, 1, 4)));
         for (String key : new String[]{"Table.focusCellHighlightBorder", "Table.focusSelectedCellHighlightBorder"}) {
             Border focus = UIManager.getBorder(key);
             if (focus != null) {
                 UIManager.put(key, new BorderUIResource(BorderFactory.createCompoundBorder(focus,
-                        BorderFactory.createEmptyBorder(0, 3, 0, 3))));
+                        Borders.empty(0, 3, 0, 3))));
             }
         }
     }
@@ -302,7 +326,7 @@ public final class TableStyler {
                 width = Math.max(width, comp.getPreferredSize().width);
             }
         }
-        return Math.min(width + PACK_MARGIN_PX, PACK_MAX_WIDTH_PX);
+        return Math.min(width + px(PACK_MARGIN), px(PACK_MAX_WIDTH));
     }
 
     public static void sizeColumnsFromSamples(JTable table, Function<Object, String> sampleForKey) {
@@ -346,7 +370,7 @@ public final class TableStyler {
         Component sample = table.getDefaultRenderer(Object.class).getTableCellRendererComponent(
                 table, sampleForKey.apply(column.getIdentifier()), false, false, 0, 0);
         int width = Math.max(header.getPreferredSize().width, sample.getPreferredSize().width);
-        column.setPreferredWidth(Math.min(width + PACK_MARGIN_PX, PACK_MAX_WIDTH_PX));
+        column.setPreferredWidth(Math.min(width + px(PACK_MARGIN), px(PACK_MAX_WIDTH)));
     }
 
     private TableStyler() {

@@ -14,8 +14,9 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -27,7 +28,6 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.util.ArrayList;
@@ -109,7 +109,7 @@ final class RefiningSetupDialog extends JDialog {
         ButtonGroup ways = new ButtonGroup();
         ways.add(fixedRadio);
         ways.add(workedOutRadio);
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         form.setOpaque(false);
         int row = 0;
         wide(form, fixedRadio, row++, 0);
@@ -134,14 +134,14 @@ final class RefiningSetupDialog extends JDialog {
         taxSpinner.setToolTipText("What the station or the structure keeps. An NPC station asks 5%, less with good "
                 + "standing");
 
-        JPanel right = new JPanel(new BorderLayout(0, 8));
+        JPanel right = new JPanel(Layouts.border(0, 8));
         right.setOpaque(false);
         right.add(Titles.section("What you get"), BorderLayout.NORTH);
         right.add(preview, BorderLayout.CENTER);
-        JPanel content = new JPanel(new BorderLayout(28, 0));
+        JPanel content = new JPanel(Layouts.border(28, 0));
         content.add(form, BorderLayout.CENTER);
         content.add(right, BorderLayout.EAST);
-        content.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 8));
+        content.setBorder(Borders.empty(0, 0, 4, 8));
         Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
     }
 
@@ -229,7 +229,7 @@ final class RefiningSetupDialog extends JDialog {
     private static final class YieldsPreview extends JPanel {
 
         YieldsPreview() {
-            super(new GridBagLayout());
+            super(Layouts.gridBag());
             setOpaque(false);
         }
 

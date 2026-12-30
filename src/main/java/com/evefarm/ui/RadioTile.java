@@ -2,8 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JRadioButton;
@@ -22,12 +23,12 @@ final class RadioTile extends Tile {
     };
 
     RadioTile(ButtonGroup group, String name, JComponent content, Runnable onChosen) {
-        super(new BorderLayout(GAP, 0));
+        super(Layouts.border(GAP, 0));
         radio.setOpaque(false);
         radio.getAccessibleContext().setAccessibleName(name);
         radio.addActionListener(e -> onChosen.run());
         group.add(radio);
-        setBorder(BorderFactory.createEmptyBorder(2, TileLine.PADDING, 2, 2 * TileLine.PADDING));
+        setBorder(Borders.empty(2, TileLine.PADDING, 2, 2 * TileLine.PADDING));
         add(radio, BorderLayout.WEST);
         add(content, BorderLayout.CENTER);
         fill(null, pointedInOpened(this), this);

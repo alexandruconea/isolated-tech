@@ -9,8 +9,9 @@ import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -34,7 +35,7 @@ final class MarketHubsPane extends JPanel {
     private Integer shown;
 
     MarketHubsPane(TradeHubService tradeHubService, TableColumnStateDao columns, Consumer<MarketPlace> open) {
-        super(new BorderLayout(0, 4));
+        super(Layouts.border(0, 4));
         this.tradeHubService = tradeHubService;
         SortableTables.withColumnChooser(table, model, "marketHubs", columns);
         ColumnCopySupport.install(table, model);
@@ -42,7 +43,7 @@ final class MarketHubsPane extends JPanel {
         table.setToolTipText("Double-click a trade hub to see its orders");
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)),
                 row -> open.accept(MarketPlace.of(row.hub())));
-        advice.setBorder(BorderFactory.createEmptyBorder(6, 6, 2, 6));
+        advice.setBorder(Borders.empty(6, 6, 2, 6));
         add(advice, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
     }

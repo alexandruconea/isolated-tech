@@ -23,11 +23,11 @@ import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.ColumnVisibilitySupport;
 import com.evefarm.ui.column.TableStyler;
 import com.evefarm.ui.filter.FilterBarPanel;
+import com.evefarm.ui.scale.Borders;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.FlatLaf;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.GroupLayout;
 import javax.swing.JButton;
@@ -529,7 +529,7 @@ public final class LpStorePanel extends TabPanel {
                 + "Selling to buy orders has no broker fee");
         averagePriceLabel = new JLabel(AVERAGE_PRICE_WARNING);
         averagePriceLabel.setForeground(UiColors.danger());
-        averagePriceLabel.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        averagePriceLabel.setBorder(Borders.empty(4, 0, 0, 0));
         averagePriceLabel.setToolTipText("CCP's price is an average over all of EVE. It has no separate sell and buy "
                 + "price and can be far from what you pay or get in Jita 4-4. Right-click an offer and choose Buy "
                 + "Several Times... to see it at the orders in Jita 4-4");

@@ -7,6 +7,7 @@ import com.evefarm.service.SkillCatalogService;
 import com.evefarm.service.SkillCatalogService.ItemRequirements;
 import com.evefarm.service.SkillPlanText;
 import com.evefarm.service.SkillPlanner;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -25,7 +26,7 @@ final class SkillPlanImport {
     static String askForText(Component near, String planName) {
         JTextArea area = new JTextArea(16, 50);
         JScrollPane scroll = new JScrollPane(area);
-        JPanel content = new JPanel(new BorderLayout(0, 6));
+        JPanel content = new JPanel(Layouts.border(0, 6));
         area.setToolTipText("One skill per line, for example Caldari Cruiser 4 or Caldari Cruiser IV, or a ship "
                 + "fit copied from EVE. The skills it needs are added with their prerequisites.");
         content.add(new JLabel("Paste a skill list or a ship fit:"), BorderLayout.NORTH);

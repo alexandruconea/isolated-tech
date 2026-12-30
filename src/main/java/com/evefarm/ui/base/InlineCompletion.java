@@ -94,6 +94,14 @@ public final class InlineCompletion {
         });
         field.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
                 Set.of(AWTKeyStroke.getAWTKeyStroke(KeyEvent.VK_TAB, InputEvent.CTRL_DOWN_MASK)));
+        showInField();
+        field.addPropertyChangeListener("highlighter", e -> showInField());
+    }
+
+    private void showInField() {
+        if (field.getHighlighter() == null) {
+            return;
+        }
         try {
             field.getHighlighter().addHighlight(0, 0, this::paint);
         } catch (BadLocationException e) {

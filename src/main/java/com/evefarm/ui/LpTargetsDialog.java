@@ -11,6 +11,8 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.IskFormatter;
 
 import javax.swing.AbstractAction;
@@ -23,7 +25,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
@@ -99,7 +100,7 @@ final class LpTargetsDialog extends JDialog {
             }
         });
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setPreferredSize(new Dimension(440, 280));
+        Sizes.prefer(scroll, 440, 280);
 
         addButton.setToolTipText("Set the target of another corporation");
         addButton.addActionListener(e -> add());
@@ -112,7 +113,7 @@ final class LpTargetsDialog extends JDialog {
         JButton changeButton = new JButton("Change...");
         changeButton.addActionListener(e -> changeOthers());
 
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(scroll, BorderLayout.CENTER);
         content.add(Rows.of(8, othersLabel, changeButton), BorderLayout.SOUTH);
         Dialogs.fill(this, content, Dialogs.closing(this, addButton, editButton, removeButton, Dialogs.close(this)));

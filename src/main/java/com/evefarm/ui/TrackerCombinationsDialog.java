@@ -7,8 +7,10 @@ import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -21,7 +23,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -75,9 +76,9 @@ final class TrackerCombinationsDialog extends JDialog {
         newButton.addActionListener(e -> addCombination());
         renameButton.addActionListener(e -> renameCombination());
         deleteButton.addActionListener(e -> deleteCombination());
-        JPanel left = new JPanel(new BorderLayout(0, 6));
+        JPanel left = new JPanel(Layouts.border(0, 6));
         JScrollPane listScroll = new JScrollPane(list);
-        listScroll.setPreferredSize(new Dimension(200, 260));
+        Sizes.prefer(listScroll, 200, 260);
         left.add(listScroll, BorderLayout.CENTER);
         left.add(ButtonSizing.row(6, newButton, renameButton, deleteButton), BorderLayout.SOUTH);
 
@@ -89,7 +90,7 @@ final class TrackerCombinationsDialog extends JDialog {
         for (String part : TrackerCombination.SNAPSHOT_PARTS) {
             addPartBox(parts, part, PART_TIPS.get(part));
         }
-        parts.add(Box.createVerticalStrut(8));
+        parts.add(Gaps.down(8));
         JLabel earned = Titles.section("And what you earned");
         earned.setToolTipText(EARNED_TIP);
         parts.add(earned);
@@ -97,7 +98,7 @@ final class TrackerCombinationsDialog extends JDialog {
             addPartBox(parts, source.label(), source.description());
         }
 
-        JPanel content = new JPanel(new BorderLayout(12, 0));
+        JPanel content = new JPanel(Layouts.border(12, 0));
         content.add(left, BorderLayout.CENTER);
         content.add(parts, BorderLayout.EAST);
         Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));

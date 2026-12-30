@@ -5,11 +5,13 @@ import com.evefarm.model.StandingRow;
 import com.evefarm.service.AgentImportService;
 import com.evefarm.service.StandingService;
 import com.evefarm.service.TableServices;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -225,7 +227,7 @@ public final class StandingsPanel extends TabPanel {
                 if (indentCorporations && "name".equals(key) && indented.contains(standing)
                         && c instanceof JComponent component) {
                     component.setBorder(BorderFactory.createCompoundBorder(component.getBorder(),
-                            BorderFactory.createEmptyBorder(0, INDENT, 0, 0)));
+                            Borders.empty(0, INDENT, 0, 0)));
                 }
                 return c;
             });
@@ -250,10 +252,8 @@ public final class StandingsPanel extends TabPanel {
         Titles.bold(factionTitle);
         Titles.bold(agentTitle);
         showAllAgentsButton.putClientProperty("JButton.buttonType", "toolBarButton");
-        int titleHeight = Math.max(agentTitle.getPreferredSize().height,
-                showAllAgentsButton.getPreferredSize().height);
-        SameHeightPanel factionHeader = header(titleRow(titleHeight, factionTitle), factionFilters);
-        SameHeightPanel agentHeader = header(titleRow(titleHeight, agentTitle, showAllAgentsButton), agentFilters);
+        SameHeightPanel factionHeader = header(titleRow(factionTitle), factionFilters);
+        SameHeightPanel agentHeader = header(titleRow(agentTitle, showAllAgentsButton), agentFilters);
         SameHeightPanel.join(factionHeader, agentHeader);
 
         split.setLeftComponent(side(factionHeader, factionTable, factionCount));
@@ -264,10 +264,10 @@ public final class StandingsPanel extends TabPanel {
         add(split, BorderLayout.CENTER);
     }
 
-    private static JPanel titleRow(int height, JComponent... parts) {
+    private JPanel titleRow(JComponent... parts) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        row.setBorder(BorderFactory.createEmptyBorder(0, TITLE_INDENT, 0, 0));
-        row.add(Box.createVerticalStrut(height));
+        row.setBorder(Borders.empty(0, TITLE_INDENT, 0, 0));
+        row.add(Gaps.asHighAs(agentTitle, showAllAgentsButton));
         for (JComponent part : parts) {
             row.add(part);
         }
@@ -275,15 +275,15 @@ public final class StandingsPanel extends TabPanel {
     }
 
     private static SameHeightPanel header(JComponent title, JPanel filters) {
-        JPanel header = new JPanel(new BorderLayout(0, 6));
+        JPanel header = new JPanel(Layouts.border(0, 6));
         header.add(title, BorderLayout.NORTH);
         header.add(filters, BorderLayout.CENTER);
         return new SameHeightPanel(header);
     }
 
     private static JPanel side(JPanel header, JTable table, JLabel count) {
-        JPanel panel = new JPanel(new BorderLayout(0, 6));
-        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        JPanel panel = new JPanel(Layouts.border(0, 6));
+        panel.setBorder(Borders.empty(8, 8, 8, 8));
         panel.add(header, BorderLayout.NORTH);
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
         panel.add(count, BorderLayout.SOUTH);

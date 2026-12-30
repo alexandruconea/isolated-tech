@@ -1,12 +1,9 @@
 package com.evefarm.ui;
 
-import com.formdev.flatlaf.ui.FlatUIUtils;
+import com.evefarm.ui.base.Drawing;
 
-import javax.swing.Icon;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.Arc2D;
@@ -14,7 +11,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
-record PinMark(Color color, Color edge) implements Icon {
+record PinMark(Color color, Color edge) implements Drawing {
 
     static final int WIDTH = 15;
     static final int HEIGHT = 22;
@@ -51,20 +48,17 @@ record PinMark(Color color, Color edge) implements Icon {
     }
 
     @Override
-    public void paintIcon(Component component, Graphics graphics, int x, int y) {
-        Graphics2D g = (Graphics2D) graphics.create();
-        FlatUIUtils.setRenderingHints(g);
-        paint(g, x + getIconWidth() / 2.0, y + (double) MARGIN + HEIGHT);
-        g.dispose();
+    public void draw(Graphics2D g) {
+        paint(g, width() / 2.0, (double) MARGIN + HEIGHT);
     }
 
     @Override
-    public int getIconWidth() {
+    public int width() {
         return WIDTH + 2 * MARGIN;
     }
 
     @Override
-    public int getIconHeight() {
+    public int height() {
         return HEIGHT + 2 * MARGIN;
     }
 }

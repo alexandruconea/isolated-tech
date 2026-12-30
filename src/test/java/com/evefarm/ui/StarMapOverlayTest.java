@@ -12,19 +12,26 @@ import com.evefarm.ui.StarMapOverlaySettings.Dial;
 import com.evefarm.ui.StarMapOverlaySettings.Part;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
 import com.evefarm.ui.StarMapOverlaySettings.When;
+import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.ScaledLook;
+import com.evefarm.ui.scale.Screens;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import javax.swing.AbstractButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -572,6 +579,32 @@ class StarMapOverlayTest {
 
         onScreen(() -> button(dialog, "Close").doClick(0));
         until(() -> free.getLast() == null);
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void allTheSettingsCanBeReachedInALargerApp() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        onScreen(() -> ((AbstractButton) overlay.control().getComponent(1)).doClick(0));
+        JDialog dialog = dialog();
+        untilItFits(dialog);
+        Dimension before = dialog.getContentPane().getSize();
+
+        ScaledLook.scale(AppScale.choices().getLast());
+        untilItFits(dialog);
+        ScaledLook.scale(100);
+        untilItFits(dialog);
+        Parts.until(() -> dialog.getContentPane().getSize().equals(before), () -> dialog.getContentPane().getSize());
+    }
+
+    private static void untilItFits(JDialog dialog) throws Exception {
+        JScrollPane scroll = all(dialog.getContentPane(), JScrollPane.class).findFirst().orElseThrow();
+        JViewport port = scroll.getViewport();
+        Parts.until(() -> {
+            Dimension wanted = port.getView().getPreferredSize();
+            return wanted.width <= port.getWidth() && dialog.getHeight() <= Screens.of(dialog).height
+                    && wanted.height > port.getHeight() == scroll.getVerticalScrollBar().isVisible();
+        }, () -> port.getView().getPreferredSize() + " in " + port.getSize());
     }
 
     @Test

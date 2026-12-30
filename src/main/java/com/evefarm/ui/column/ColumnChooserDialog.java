@@ -4,6 +4,8 @@ import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.CheckList;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -69,14 +71,14 @@ public final class ColumnChooserDialog extends JDialog {
             dispose();
         });
 
-        JPanel content = new JPanel(new BorderLayout(8, 0));
+        JPanel content = new JPanel(Layouts.border(8, 0));
         list.setToolTipText("Tick the columns to show. Drag the column headers in the table to reorder them, or "
                 + "use Move Up and Move Down here.");
         content.add(new JScrollPane(list), BorderLayout.CENTER);
         content.add(sideButtons, BorderLayout.EAST);
 
         Dialogs.fill(this, content, Dialogs.confirming(this, ok, Dialogs.cancel(this)));
-        setSize(420, 460);
+        setSize(Scale.size(420, 460));
         setLocationRelativeTo(owner);
     }
 

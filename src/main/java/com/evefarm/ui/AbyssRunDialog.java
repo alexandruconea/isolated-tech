@@ -25,13 +25,15 @@ import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Completions;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 import com.evefarm.util.TypedNumber;
 
 import javax.swing.AbstractAction;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -52,11 +54,8 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
@@ -188,7 +187,7 @@ final class AbyssRunDialog extends JDialog {
         for (JComponent field : List.of(startedField, durationField, shipField, filamentField, lootField, notesField)) {
             ComboSizing.input(field);
         }
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(3, 0, 3, 8);
@@ -196,7 +195,7 @@ final class AbyssRunDialog extends JDialog {
         addRow(form, c, 1, "Tier:", tierCombo, "Weather:", weatherCombo);
         JPanel shipRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         shipRow.add(shipField);
-        shipRow.add(Box.createHorizontalStrut(10));
+        shipRow.add(Gaps.across(10));
         shipRow.add(lostCheck);
         addRow(form, c, 2, "Fleet:", fleetCombo, "Time (mm:ss):", durationField);
         addRow(form, c, 3, "Ship:", shipRow, "", new JLabel());
@@ -213,7 +212,7 @@ final class AbyssRunDialog extends JDialog {
 
         beforeArea.setLineWrap(false);
         afterArea.setLineWrap(false);
-        JPanel cargo = new JPanel(new GridLayout(1, 2, 10, 0));
+        JPanel cargo = new JPanel(Layouts.grid(1, 2, 10, 0));
         cargo.add(cargoSection("Cargo before the run", beforeArea));
         cargo.add(cargoSection("Cargo after the run", afterArea));
         String cargoTip = "In EVE open the cargo hold, select all items (Ctrl+A), copy (Ctrl+C) and paste here. "
@@ -225,7 +224,7 @@ final class AbyssRunDialog extends JDialog {
         ColumnWidthMemory.install(lootTable, "abyssRunLoot", appContext.tableColumnStateDao);
         EveEntityCells.install(lootTable, appContext.itemIconService);
         JScrollPane lootScroll = new JScrollPane(lootTable);
-        lootScroll.setPreferredSize(new Dimension(760, 170));
+        Sizes.prefer(lootScroll, 760, 170);
 
         installLootMenu();
         EmptyHint.in(lootTable, "Paste the cargo before and after the run above\nand what you gained is listed here.");
@@ -236,16 +235,16 @@ final class AbyssRunDialog extends JDialog {
         lootHeader.add(Titles.section("Loot"), BorderLayout.WEST);
         lootHeader.add(ignoredButton, BorderLayout.EAST);
 
-        JPanel lootPanel = new JPanel(new BorderLayout(0, 4));
+        JPanel lootPanel = new JPanel(Layouts.border(0, 4));
         lootPanel.add(lootHeader, BorderLayout.NORTH);
         lootPanel.add(lootScroll, BorderLayout.CENTER);
         lootPanel.add(lootStatus, BorderLayout.SOUTH);
 
-        JPanel middle = new JPanel(new BorderLayout(0, 10));
+        JPanel middle = new JPanel(Layouts.border(0, 10));
         middle.add(cargo, BorderLayout.NORTH);
         middle.add(lootPanel, BorderLayout.CENTER);
 
-        JPanel content = new JPanel(new BorderLayout(0, 10));
+        JPanel content = new JPanel(Layouts.border(0, 10));
         content.add(Rows.of(0, form), BorderLayout.NORTH);
         content.add(middle, BorderLayout.CENTER);
         Dialogs.fill(this, content, Titles.bold(profitLabel),
@@ -364,10 +363,10 @@ final class AbyssRunDialog extends JDialog {
     }
 
     private static JPanel cargoSection(String title, JTextArea area) {
-        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        JPanel panel = new JPanel(Layouts.border(0, 4));
         panel.add(Titles.section(title), BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(area);
-        scroll.setPreferredSize(new Dimension(370, 150));
+        Sizes.prefer(scroll, 370, 150);
         panel.add(scroll, BorderLayout.CENTER);
         return panel;
     }

@@ -1,10 +1,10 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.scale.Borders;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
@@ -31,6 +31,8 @@ import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class Popover extends JPanel {
 
     private static final int EDGE = 8;
@@ -45,7 +47,7 @@ final class Popover extends JPanel {
         super(new BorderLayout());
         this.anchor = anchor;
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(SHADOW + 1, SHADOW + 1, SHADOW + 1, SHADOW + 1));
+        setBorder(Borders.empty(SHADOW + 1, SHADOW + 1, SHADOW + 1, SHADOW + 1));
         content.setOpaque(false);
         add(content);
         addMouseListener(new MouseAdapter() {
@@ -117,11 +119,12 @@ final class Popover extends JPanel {
 
     private Rectangle fitting() {
         Container window = getParent();
-        Point below = SwingUtilities.convertPoint(anchor, -SHADOW, anchor.getHeight(), window);
+        Point below = SwingUtilities.convertPoint(anchor, -px(SHADOW), anchor.getHeight(), window);
         Dimension wanted = getPreferredSize();
-        int width = Math.min(wanted.width, window.getWidth() - 2 * EDGE);
-        int height = Math.min(wanted.height, window.getHeight() - below.y - EDGE);
-        int x = Math.clamp(below.x, EDGE, Math.max(EDGE, window.getWidth() - width - EDGE));
+        int edge = px(EDGE);
+        int width = Math.min(wanted.width, window.getWidth() - 2 * edge);
+        int height = Math.min(wanted.height, window.getHeight() - below.y - edge);
+        int x = Math.clamp(below.x, edge, Math.max(edge, window.getWidth() - width - edge));
         return new Rectangle(x, below.y, width, height);
     }
 
@@ -138,6 +141,7 @@ final class Popover extends JPanel {
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
         FlatUIUtils.setRenderingHints(g);
+        g.setStroke(Shapes.thinLine());
         g.setColor(SHADE);
         for (int inset = 0; inset < SHADOW; inset++) {
             g.fill(shape(inset, ARC + 2 * (SHADOW - inset)));
@@ -151,6 +155,6 @@ final class Popover extends JPanel {
     }
 
     private Shape shape(int inset, int arc) {
-        return Shapes.box(inset + 0.5, inset + 0.5, getWidth() - 2 * inset - 1, getHeight() - 2 * inset - 1, arc);
+        return Shapes.edge(px(inset), px(inset), getWidth() - 2 * px(inset), getHeight() - 2 * px(inset), arc);
     }
 }

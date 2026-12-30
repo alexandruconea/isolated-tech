@@ -10,10 +10,11 @@ import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Completions;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JList;
@@ -99,11 +100,11 @@ final class MarketBrowser extends JPanel {
         closeButton.setEnabled(false);
         closeButton.addActionListener(e -> treeList.closeAll());
         treeList.addPropertyChangeListener("model", e -> closeButton.setEnabled(treeList.hasOpenGroups()));
-        JPanel searchRow = new JPanel(new BorderLayout(4, 0));
+        JPanel searchRow = new JPanel(Layouts.border(4, 0));
         searchRow.add(searchField, BorderLayout.CENTER);
         searchRow.add(closeButton, BorderLayout.EAST);
-        JPanel browse = new JPanel(new BorderLayout(0, 6));
-        browse.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        JPanel browse = new JPanel(Layouts.border(0, 6));
+        browse.setBorder(Borders.empty(6, 0, 0, 0));
         browse.add(searchRow, BorderLayout.NORTH);
         browse.add(new JScrollPane(treeList), BorderLayout.CENTER);
 
@@ -117,8 +118,8 @@ final class MarketBrowser extends JPanel {
         showMenuOn(quickbarList, point -> PointedRow.thingAt(quickbarList, point));
         allButton.setToolTipText("The prices of everything in the Quickbar, in one table");
         allButton.addActionListener(e -> actions.showQuickbar());
-        JPanel kept = new JPanel(new BorderLayout(0, 6));
-        kept.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        JPanel kept = new JPanel(Layouts.border(0, 6));
+        kept.setBorder(Borders.empty(6, 0, 0, 0));
         kept.add(new JScrollPane(quickbarList), BorderLayout.CENTER);
         kept.add(allButton, BorderLayout.SOUTH);
 

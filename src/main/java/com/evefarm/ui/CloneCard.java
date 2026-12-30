@@ -5,17 +5,18 @@ import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.time.Duration;
 import java.time.Instant;
@@ -80,7 +81,7 @@ final class CloneCard {
             body.stack(muted(new JLabel("No jump clones")), ROW_GAP);
         }
         overview.jumpClones().forEach(clone -> body.stack(jumpClone(overview.characterId(), clone), ROW_GAP));
-        CardPanel card = new CardPanel(new BorderLayout(0, SECTION_GAP));
+        CardPanel card = new CardPanel(Layouts.border(0, SECTION_GAP));
         card.add(body, BorderLayout.NORTH);
         card.add(footer(overview), BorderLayout.SOUTH);
         return new FixedWidth(card, CARD_WIDTH);
@@ -128,7 +129,7 @@ final class CloneCard {
     private JComponent implant(CloneService.Implant implant) {
         JLabel slot = muted(new JLabel(implant.slot() > 0 ? String.valueOf(implant.slot()) : "",
                 SwingConstants.RIGHT));
-        slot.setPreferredSize(new Dimension(SLOT_WIDTH, slot.getPreferredSize().height));
+        Sizes.preferWidth(slot, SLOT_WIDTH);
         JLabel picture = new JLabel(icons.liveImage(EveImage.item(implant.typeId()), ITEM));
         JPanel west = row(slot, picture, null);
         JLabel name = clipped(implant.name());
@@ -150,8 +151,7 @@ final class CloneCard {
         FoldCard card = new FoldCard(header, () -> toggle.accept(key));
         if (open.test(key)) {
             Column details = new Column();
-            details.setBorder(BorderFactory.createEmptyBorder(0, TileLine.PADDING, TileLine.PADDING,
-                    TileLine.PADDING));
+            details.setBorder(Borders.empty(0, TileLine.PADDING, TileLine.PADDING, TileLine.PADDING));
             implants(details, clone.implants());
             card.open(details);
         }
@@ -165,7 +165,7 @@ final class CloneCard {
         JLabel total = muted(new JLabel(worth > 0 ? IskFormatter.format(worth) : ""));
         total.setToolTipText(worth > 0 ? "What all the implants of this character are worth at your prices" : null);
         JPanel footer = row(null, read, total);
-        footer.setBorder(BorderFactory.createEmptyBorder(0, 0, PADDING, 0));
+        footer.setBorder(Borders.empty(0, 0, PADDING, 0));
         return footer;
     }
 }

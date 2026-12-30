@@ -9,6 +9,9 @@ import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.DateUtil;
 
 import javax.swing.BorderFactory;
@@ -73,10 +76,10 @@ final class StarMapIntelPane extends JPanel {
     private int underPointer = -1;
 
     StarMapIntelPane(IntelService intel, Consumer<int[]> onChosen) {
-        super(new BorderLayout(0, GAP));
+        super(Layouts.border(0, GAP));
         this.intel = intel;
         this.onChosen = onChosen;
-        setBorder(BorderFactory.createEmptyBorder(GAP, GAP, 0, GAP));
+        setBorder(Borders.empty(GAP, GAP, 0, GAP));
 
         JButton channels = StarMapSystemPane.button("Channels...", "users", this::chooseChannels);
         channels.setToolTipText("Choose the chat channels that carry your intel");
@@ -84,7 +87,7 @@ final class StarMapIntelPane extends JPanel {
         buttons.add(channels);
         TextAreaStyler.informational(noteArea);
         noteArea.setForeground(UiColors.muted());
-        JPanel top = new JPanel(new BorderLayout(0, 6));
+        JPanel top = new JPanel(Layouts.border(0, 6));
         top.add(buttons, BorderLayout.NORTH);
         top.add(noteArea, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
@@ -245,7 +248,7 @@ final class StarMapIntelPane extends JPanel {
 
     private final class Row implements ListCellRenderer<Entry> {
 
-        private final TileLine line = new TileLine(Swatch.dot(Color.GRAY), " ", " ");
+        private final TileLine line = Scale.drawnElsewhere(new TileLine(Swatch.dot(Color.GRAY), " ", " "));
 
         @Override
         public Component getListCellRendererComponent(JList<? extends Entry> owner, Entry entry, int index,

@@ -12,6 +12,8 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Insets;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class NewEdenButtonBorder extends FlatButtonBorder {
 
     static boolean isFramed(Component component) {
@@ -23,7 +25,7 @@ public final class NewEdenButtonBorder extends FlatButtonBorder {
     public Insets getBorderInsets(Component button, Insets insets) {
         Insets around = super.getBorderInsets(button, insets);
         if (BarLine.carries(button)) {
-            around.bottom += BarLine.ROOM;
+            around.bottom += px(BarLine.ROOM);
         }
         return around;
     }
@@ -43,7 +45,7 @@ public final class NewEdenButtonBorder extends FlatButtonBorder {
         }
         boolean main = button instanceof JButton shown && shown.isDefaultButton();
         Color corner = !button.isEnabled() ? null : main ? line : UiColors.blend(accent, line, 0.45);
-        CutOutline.paint(g, x, y, width, height, getFocusWidth(button), line, corner,
+        CutOutline.paint(g, x, y, width, height, px((float) getFocusWidth(button)), line, corner,
                 isFocused(button) ? accent : null);
     }
 }

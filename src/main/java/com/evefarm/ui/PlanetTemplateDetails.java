@@ -24,6 +24,9 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
@@ -122,7 +125,7 @@ final class PlanetTemplateDetails extends JPanel {
         editButton.setToolTipText("Change its buildings, their links and what they make");
         editButton.addActionListener(e -> actions.edit(shown.option(), spot()));
         Titles.headline(name);
-        name.setMinimumSize(new Dimension(0, name.getPreferredSize().height));
+        Sizes.leastWidth(name, 0);
 
         JPanel texts = CardParts.transparent(new JPanel(new GridLayout(2, 1)));
         texts.add(name);
@@ -133,21 +136,21 @@ final class PlanetTemplateDetails extends JPanel {
         buttons.add(editButton);
         notes.setOpaque(false);
         head.add(new TitleWithButtons(row(picture, texts, null), buttons, LEAST_TITLE), BorderLayout.CENTER);
-        planets.setPreferredSize(new Dimension(PlanetTemplateDrawing.LEAST_WIDTH, PLANETS_HEIGHT));
-        planets.setMinimumSize(planets.getPreferredSize());
+        Sizes.prefer(planets, PlanetTemplateDrawing.LEAST_WIDTH, PLANETS_HEIGHT);
+        Sizes.least(planets, PlanetTemplateDrawing.LEAST_WIDTH, PLANETS_HEIGHT);
         Column about = new Column();
         about.stack(spotsNote, 4);
         about.stack(figures, 4);
         about.stack(notes, 0);
         about.stack(drawing, GAP);
-        FillViewportPanel page = new FillViewportPanel(new BorderLayout(0, 4));
-        page.setBorder(BorderFactory.createEmptyBorder(6, 6, 8, 8));
+        FillViewportPanel page = new FillViewportPanel(Layouts.border(0, 4));
+        page.setBorder(Borders.empty(6, 6, 8, 8));
         page.add(head, BorderLayout.NORTH);
         page.add(planets, BorderLayout.CENTER);
         page.add(about, BorderLayout.SOUTH);
         scroll = new JScrollPane(page);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(24);
+        Sizes.step(scroll, 24);
         hint.setMinimumSize(new Dimension());
         say("");
     }

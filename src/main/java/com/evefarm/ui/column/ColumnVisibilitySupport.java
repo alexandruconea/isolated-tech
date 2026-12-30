@@ -19,7 +19,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class ColumnVisibilitySupport<T> {
+
+    private static final int USUAL_WIDTH = 75;
 
     private final JTable table;
     private final ColumnTableModel<T> model;
@@ -77,7 +81,7 @@ public final class ColumnVisibilitySupport<T> {
                 if (modelIndex == null) {
                     continue;
                 }
-                TableColumn column = new TableColumn(modelIndex);
+                TableColumn column = new TableColumn(modelIndex, px(USUAL_WIDTH));
                 column.setIdentifier(key);
                 column.setHeaderValue(model.columns().get(modelIndex).label());
                 table.addColumn(column);

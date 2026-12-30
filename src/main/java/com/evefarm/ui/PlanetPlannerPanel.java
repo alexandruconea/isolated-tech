@@ -10,8 +10,8 @@ import com.evefarm.service.PlanetPlanService;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
@@ -92,9 +92,9 @@ final class PlanetPlannerPanel extends TabPanel implements Planning {
         second.add(WrapFlowLayout.group(priceTerms.fees()));
         second.add(WrapFlowLayout.group(priceTerms.refresh()));
         status.setForeground(UiColors.muted());
-        status.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
+        status.setBorder(Borders.empty(0, 6, 0, 0));
         JPanel bar = new JPanel(new BorderLayout());
-        bar.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 12));
+        bar.setBorder(Borders.empty(4, 6, 4, 12));
         bar.add(first, BorderLayout.NORTH);
         bar.add(second, BorderLayout.CENTER);
         bar.add(status, BorderLayout.SOUTH);

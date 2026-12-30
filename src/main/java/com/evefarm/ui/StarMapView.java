@@ -8,8 +8,13 @@ import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapPins.Pin;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Enlarged;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Platform;
 import com.formdev.flatlaf.ui.FlatUIUtils;
+import com.formdev.flatlaf.util.UIScale;
 
 import javax.swing.AbstractAction;
 import javax.swing.Icon;
@@ -19,7 +24,6 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import javax.swing.UIManager;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -28,7 +32,6 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
-import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -37,6 +40,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.BitSet;
 import java.util.List;
@@ -45,6 +49,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class StarMapView extends JComponent {
 
@@ -80,6 +86,7 @@ final class StarMapView extends JComponent {
     private static final int EDGE = 10;
     private static final int BACK_BUTTON = Platform.isLinux() ? 6 : 4;
 
+    private final Enlarged sheet = new Enlarged(this);
     private final StarMapCamera camera = new StarMapCamera();
     private final IntFunction<List<Fact>> facts;
     private final Function<Way, StarMapCard> wayCard;
@@ -104,10 +111,10 @@ final class StarMapView extends JComponent {
     private int selected = -1;
     private int hovered = -1;
     private boolean emptyClicked;
-    private Point pointer;
-    private Point pressed;
+    private Point2D pointer;
+    private Point2D pressed;
     private int clicks;
-    private Point dragged;
+    private Point2D dragged;
     private long lastFrame;
     private BufferedImage picture;
     private boolean stale = true;
@@ -118,8 +125,8 @@ final class StarMapView extends JComponent {
         this.listener = listener;
         setFocusable(true);
         setOpaque(true);
-        setMinimumSize(new Dimension(400, 150));
-        setPreferredSize(new Dimension(700, 500));
+        Sizes.least(this, 400, 150);
+        Sizes.prefer(this, 700, 500);
         addZoomButtons();
         zoomButtons.setVisible(false);
         add(notice);
@@ -128,7 +135,11 @@ final class StarMapView extends JComponent {
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
         addMouseWheelListener(mouse);
-        setFont(UIManager.getFont("Label.font"));
+        Fonts.ofLabels(this);
+        Scale.onChange(this, "picture", grown -> {
+            camera.enlarge(grown);
+            refresh();
+        });
     }
 
     private void addZoomButtons() {
@@ -143,7 +154,7 @@ final class StarMapView extends JComponent {
         JButton button = new JButton(FontAwesome.icon(icon, FontAwesome::neutral, 14));
         button.setToolTipText(toolTip);
         button.setFocusable(false);
-        button.setPreferredSize(new Dimension(32, 30));
+        Sizes.prefer(button, 32, 30);
         button.addActionListener(e -> action.run());
         return button;
     }
@@ -174,12 +185,13 @@ final class StarMapView extends JComponent {
 
     @Override
     public void doLayout() {
+        int edge = px(EDGE);
         Dimension size = zoomButtons.getPreferredSize();
-        zoomButtons.setBounds(getWidth() - size.width - EDGE, getHeight() - size.height - EDGE, size.width,
+        zoomButtons.setBounds(getWidth() - size.width - edge, getHeight() - size.height - edge, size.width,
                 size.height);
         Dimension wanted = notice.getPreferredSize();
-        int width = Math.min(wanted.width, getWidth() - 2 * EDGE);
-        notice.setBounds((getWidth() - width) / 2, EDGE, width, wanted.height);
+        int width = Math.min(wanted.width, getWidth() - 2 * edge);
+        notice.setBounds((getWidth() - width) / 2, edge, width, wanted.height);
     }
 
     StarMapNotice notice() {
@@ -263,16 +275,16 @@ final class StarMapView extends JComponent {
     }
 
     StarMapCamera.Spot destination() {
-        return camera.destination();
+        return camera.destination().inPixels();
     }
 
     boolean shows(StarMapCamera.Spot spot, int system) {
-        return camera.shows(spot, map.x(system), map.y(system));
+        return camera.shows(spot.at100(), map.x(system), map.y(system));
     }
 
     void flyTo(StarMapCamera.Spot spot) {
-        camera.resize(getWidth(), getHeight());
-        camera.flyTo(spot);
+        camera.resize(sheet.width(), sheet.height());
+        camera.flyTo(spot.at100());
         startFlying();
     }
 
@@ -280,7 +292,7 @@ final class StarMapView extends JComponent {
         if (systems.length == 0) {
             return;
         }
-        camera.resize(getWidth(), getHeight());
+        camera.resize(sheet.width(), sheet.height());
         double closest = systems.length > 1 ? CLOSE_UP : Math.max(CLOSE_UP, camera.destination().scale());
         camera.flyToArea(IntStream.of(systems).mapToDouble(map::x).min().orElse(0),
                 IntStream.of(systems).mapToDouble(map::y).min().orElse(0),
@@ -295,7 +307,7 @@ final class StarMapView extends JComponent {
     }
 
     private void zoom(double factor) {
-        zoomAt(getWidth() / 2.0, getHeight() / 2.0, factor);
+        zoomAt(sheet.width() / 2, sheet.height() / 2, factor);
     }
 
     private void zoomAt(double x, double y, double factor) {
@@ -329,12 +341,12 @@ final class StarMapView extends JComponent {
         refresh();
     }
 
-    private void moveTo(Point point) {
+    private void moveTo(Point2D point) {
         if (point == null && pointer == null) {
             return;
         }
         pointer = point;
-        Point resting = dragged == null && !camera.isFlying() ? point : null;
+        Point2D resting = dragged == null && !camera.isFlying() ? point : null;
         Way way = wayAt(resting);
         int system = way.isEmpty() ? systemAt(resting) : -1;
         if (!way.isEmpty()) {
@@ -359,7 +371,7 @@ final class StarMapView extends JComponent {
         repaint();
     }
 
-    private Way wayAt(Point point) {
+    private Way wayAt(Point2D point) {
         if (point == null || others.isEmpty()) {
             return Way.NONE;
         }
@@ -369,21 +381,21 @@ final class StarMapView extends JComponent {
                 : others.stream().filter(way -> touches(way, point)).findFirst().orElse(Way.NONE);
     }
 
-    private boolean touches(Way way, Point point) {
+    private boolean touches(Way way, Point2D point) {
         return new BasicStroke((float) (2 * LINE_REACH)).createStrokedShape(StarMapPainter.line(way, this::x, this::y))
                 .contains(point);
     }
 
-    int systemAt(Point point) {
+    int systemAt(Point2D point) {
         if (point == null || message != null) {
             return -1;
         }
         int pinned = pinAt(point);
-        return pinned >= 0 ? pinned : StarMapPainter.nearest(map, camera, point.x, point.y,
+        return pinned >= 0 ? pinned : StarMapPainter.nearest(map, camera, point.getX(), point.getY(),
                 Math.max(REACH, camera.scale() * 0.45));
     }
 
-    private int pinAt(Point point) {
+    private int pinAt(Point2D point) {
         return pins.keySet().stream().filter(system -> PinMark.area(x(system), y(system) - radius(system)
                 - StarMapPainter.PIN_GAP).contains(point)).reduce(-1, (below, above) -> above);
     }
@@ -401,15 +413,16 @@ final class StarMapView extends JComponent {
                 return;
             }
             paintPicture(g);
+            UIScale.scaleGraphics(g);
             FlatUIUtils.setRenderingHints(g);
             hostiles.forEach((system, strength) -> paintHostile(g, system, strength));
             ring(g, selected, StarMapPainter.SELECTED_RING, look.colors().foreground());
             ring(g, hovered, 3, look.colors().accent());
             pilots.forEach((system, here) -> paintPilots(g, system, here));
             Rectangle legend = legendArea();
-            StarMapLegend.paint(g, look, this, legend.x, legend.y);
+            StarMapLegend.paint(g, look, sheet, legend.x, legend.y);
             Rectangle rings = ringsArea();
-            StarMapLegend.paintRings(g, look.colors(), rings(), this, rings.x, rings.y);
+            StarMapLegend.paintRings(g, look.colors(), rings(), sheet, rings.x, rings.y);
             paintCard(g);
         } finally {
             g.dispose();
@@ -431,8 +444,8 @@ final class StarMapView extends JComponent {
     }
 
     private Rectangle legendArea() {
-        Dimension size = StarMapLegend.size(look, this);
-        return new Rectangle(EDGE, getHeight() - size.height - EDGE, size.width, size.height);
+        Dimension size = StarMapLegend.size(look, sheet);
+        return new Rectangle(EDGE, sheet.size().height - size.height - EDGE, size.width, size.height);
     }
 
     private List<StarMapLook.LegendEntry> rings() {
@@ -441,7 +454,7 @@ final class StarMapView extends JComponent {
     }
 
     private Rectangle ringsArea() {
-        Dimension size = StarMapLegend.ringsSize(rings(), this);
+        Dimension size = StarMapLegend.ringsSize(rings(), sheet);
         Rectangle legend = legendArea();
         return new Rectangle(EDGE, legend.y - size.height - (legend.height == 0 ? 0 : 6), size.width, size.height);
     }
@@ -459,11 +472,11 @@ final class StarMapView extends JComponent {
             stale = true;
         }
         if (stale) {
-            camera.resize(getWidth(), getHeight());
+            camera.resize(sheet.width(), sheet.height());
             StarMapPainter.Scene scene = new StarMapPainter.Scene(map, look, route, jumps, stops, others, pointed,
                     avoided, shortcuts, inRange, selected, hovered, pilots.keySet(), pins,
-                    List.of(legendArea(), ringsArea(), zoomButtons.getBounds()));
-            new StarMapPainter(scene, camera, this).paint(picture, pixels);
+                    List.of(legendArea(), ringsArea(), sheet.at(zoomButtons.getBounds())));
+            new StarMapPainter(scene, camera, sheet).paint(picture, pixels * Scale.factor());
             stale = false;
         }
         g.setTransform(AffineTransform.getTranslateInstance(Math.round(transform.getTranslateX()),
@@ -526,8 +539,8 @@ final class StarMapView extends JComponent {
 
     private void paintCard(Graphics2D g) {
         if (!pointed.isEmpty() && pointer != null) {
-            wayCard.apply(pointed).paint(g, this, look.colors(), zoomButtons.getBounds(), pointer.x, pointer.y,
-                    REACH);
+            wayCard.apply(pointed).paint(g, sheet, look.colors(), sheet.at(zoomButtons.getBounds()), pointer.getX(),
+                    pointer.getY(), REACH);
         }
         if (hovered < 0 || dragged != null) {
             return;
@@ -535,7 +548,7 @@ final class StarMapView extends JComponent {
         StarSystem system = map.system(hovered);
         new StarMapCard(system.name(), system.securityText(), look.colors().security(system.security()),
                 system.constellation() + "  ·  " + system.region(), facts.apply(hovered))
-                .paint(g, this, look.colors(), zoomButtons.getBounds(), x(hovered), y(hovered),
+                .paint(g, sheet, look.colors(), sheet.at(zoomButtons.getBounds()), x(hovered), y(hovered),
                         radius(hovered) + 14);
     }
 
@@ -549,7 +562,7 @@ final class StarMapView extends JComponent {
             } else if (e.getButton() == BACK_BUTTON + 1) {
                 listener.forwardWanted();
             } else {
-                pressed = e.getPoint();
+                pressed = sheet.at(e.getPoint());
                 clicks = e.getClickCount();
                 maybeMenu(e);
             }
@@ -565,10 +578,11 @@ final class StarMapView extends JComponent {
             pressed = null;
             dragged = null;
             maybeMenu(e);
-            moveTo(contains(e.getPoint()) ? e.getPoint() : null);
+            Point2D point = sheet.at(e.getPoint());
+            moveTo(contains(e.getPoint()) ? point : null);
             if (click && clicks == 1) {
-                Way way = wayAt(e.getPoint());
-                int system = systemAt(e.getPoint());
+                Way way = wayAt(point);
+                int system = systemAt(point);
                 emptyClicked = way.isEmpty() && system < 0;
                 if (way.isEmpty()) {
                     listener.selected(system);
@@ -576,12 +590,12 @@ final class StarMapView extends JComponent {
                     listener.wayTaken(way);
                 }
             } else if (click && clicks == 2 && emptyClicked) {
-                zoomAt(e.getX(), e.getY(), BUTTON_ZOOM);
+                zoomAt(point.getX(), point.getY(), BUTTON_ZOOM);
             }
         }
 
         private void maybeMenu(MouseEvent e) {
-            int system = systemAt(e.getPoint());
+            int system = systemAt(sheet.at(e.getPoint()));
             if (e.isPopupTrigger() && e.getButton() <= MouseEvent.BUTTON3 && system >= 0) {
                 pressed = null;
                 listener.menuWanted(system, e.getX(), e.getY());
@@ -590,21 +604,22 @@ final class StarMapView extends JComponent {
 
         @Override
         public void mouseDragged(MouseEvent e) {
+            Point2D point = sheet.at(e.getPoint());
             if (pressed == null || !SwingUtilities.isLeftMouseButton(e)
-                    || dragged == null && pressed.distance(e.getPoint()) < DRAG_THRESHOLD) {
+                    || dragged == null && pressed.distance(point) < DRAG_THRESHOLD) {
                 return;
             }
-            Point from = dragged == null ? pressed : dragged;
-            dragged = e.getPoint();
+            Point2D from = dragged == null ? pressed : dragged;
+            dragged = point;
             hovered = -1;
             pointed = Way.NONE;
             setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
-            pan(e.getX() - from.x, e.getY() - from.y);
+            pan(point.getX() - from.getX(), point.getY() - from.getY());
         }
 
         @Override
         public void mouseMoved(MouseEvent e) {
-            moveTo(e.getPoint());
+            moveTo(sheet.at(e.getPoint()));
         }
 
         @Override
@@ -617,7 +632,8 @@ final class StarMapView extends JComponent {
 
         @Override
         public void mouseWheelMoved(MouseWheelEvent e) {
-            zoomAt(e.getX(), e.getY(), Math.pow(WHEEL_ZOOM, -e.getPreciseWheelRotation()));
+            Point2D point = sheet.at(e.getPoint());
+            zoomAt(point.getX(), point.getY(), Math.pow(WHEEL_ZOOM, -e.getPreciseWheelRotation()));
         }
     }
 }

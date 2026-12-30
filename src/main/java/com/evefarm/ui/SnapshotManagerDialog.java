@@ -13,6 +13,7 @@ import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
@@ -25,7 +26,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.AbstractTableModel;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -70,7 +70,7 @@ public final class SnapshotManagerDialog extends JDialog {
         ColumnWidthMemory.install(table, "snapshots", tableServices.columns());
         TableStyler.packColumns(table);
         JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setPreferredSize(new Dimension(520, 320));
+        Sizes.prefer(scrollPane, 520, 320);
 
         JButton deleteButton = new JButton("Delete Selected", Icons.REMOVE);
         deleteButton.setEnabled(false);

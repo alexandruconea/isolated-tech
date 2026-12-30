@@ -1,13 +1,13 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Fonts;
 import com.formdev.flatlaf.FlatLaf;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.axis.ValueAxis;
 import org.jfree.chart.plot.XYPlot;
 import org.jfree.chart.ui.RectangleInsets;
 
-import javax.swing.UIManager;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -27,10 +27,7 @@ record ChartStyle(boolean dark, Color background, Color gridline, Color secondar
     static ChartStyle current(String backgroundKey) {
         boolean dark = FlatLaf.isLafDark();
         Color background = UiColors.themed(backgroundKey, dark ? new Color(43, 43, 43) : Color.WHITE);
-        Font uiFont = UIManager.getFont("Label.font");
-        if (uiFont == null) {
-            uiFont = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
-        }
+        Font uiFont = Fonts.at100();
         return new ChartStyle(dark, background,
                 dark ? UiColors.blend(Color.WHITE, background, 0.14) : new Color(0xe1, 0xe0, 0xd9),
                 dark ? new Color(0xc3, 0xc2, 0xb7) : new Color(0x52, 0x51, 0x4e),

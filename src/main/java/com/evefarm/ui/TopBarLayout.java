@@ -12,6 +12,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class TopBarLayout extends BoxLayout {
 
     static final int ROOM_TO_DRAG = 40;
@@ -34,12 +36,12 @@ final class TopBarLayout extends BoxLayout {
 
     @Override
     public void layoutContainer(Container bar) {
-        int room = bar.getWidth() - ROOM_TO_DRAG - widthOfTheRest(bar);
+        int room = bar.getWidth() - px(ROOM_TO_DRAG) - widthOfTheRest(bar);
         boolean names = tabs.width(true) + notice.width(false) <= room;
         tabs.showNames(names);
         boolean whole = tabs.width(names) + notice.width(true) <= room;
         notice.showWholeText(whole);
-        tabs.squeeze(tabs.width(names) + notice.width(whole) - room - ROOM_TO_DRAG);
+        tabs.squeeze(tabs.width(names) + notice.width(whole) - room - px(ROOM_TO_DRAG));
         int between = Shapes.cutCorners() ? between(bar, room - tabs.width(names) - notice.width(whole)) : 0;
         tabs.spread(between);
         invalidateLayout(bar);
@@ -51,7 +53,7 @@ final class TopBarLayout extends BoxLayout {
 
     private int between(Container bar, int free) {
         int gaps = tabs.gaps() + glueAt(bar) - 1;
-        return gaps <= 0 ? 0 : Math.clamp(free / gaps, 0, WIDEST_GAP);
+        return gaps <= 0 ? 0 : Math.clamp(free / gaps, 0, px(WIDEST_GAP));
     }
 
     private static void spread(Container bar, int between) {

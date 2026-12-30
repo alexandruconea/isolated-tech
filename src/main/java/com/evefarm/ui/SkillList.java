@@ -6,11 +6,12 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.RomanNumerals;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -42,6 +43,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class SkillList extends JList<SkillList.Line> {
 
@@ -250,11 +253,11 @@ final class SkillList extends JList<SkillList.Line> {
     }
 
     private static Rectangle inside(Rectangle skill) {
-        return new Rectangle(skill.x + EDGE, skill.y, skill.width - 2 * EDGE, skill.height);
+        return new Rectangle(skill.x + px(EDGE), skill.y, skill.width - 2 * px(EDGE), skill.height);
     }
 
     private static void paintCard(Graphics graphics, Rectangle place, Color color) {
-        Tile.paint(graphics, color, place.x, place.y + 1, place.width, place.height - 2);
+        Tile.paint(graphics, color, place.x, place.y + px(1), place.width, place.height - 2 * px(1));
     }
 
     private final class Row extends JPanel implements ListCellRenderer<Line> {
@@ -262,16 +265,14 @@ final class SkillList extends JList<SkillList.Line> {
         private final JLabel name = new JLabel();
         private final JLabel detail = new JLabel();
         private final JLabel level = new JLabel();
-        private final Font plain = name.getFont();
-        private final Font bold = plain.deriveFont(Font.BOLD);
 
         private Row() {
-            super(new BorderLayout(8, 0));
+            super(Layouts.border(8, 0));
             setOpaque(false);
             for (JLabel label : List.of(name, detail, level)) {
                 label.putClientProperty("html.disable", Boolean.TRUE);
             }
-            JPanel right = new JPanel(new BorderLayout(6, 0));
+            JPanel right = new JPanel(Layouts.border(6, 0));
             right.setOpaque(false);
             right.add(detail, BorderLayout.WEST);
             right.add(level, BorderLayout.EAST);
@@ -283,13 +284,12 @@ final class SkillList extends JList<SkillList.Line> {
         public Component getListCellRendererComponent(JList<? extends Line> list, Line line, int index,
                                                       boolean selected, boolean focused) {
             int padding = line.isGroup() ? GROUP_PADDING : SKILL_PADDING;
-            setBorder(BorderFactory.createEmptyBorder(padding, SIDE_PADDING + (line.isGroup() ? 0 : INDENT), padding,
-                    SIDE_PADDING));
+            setBorder(Borders.empty(padding, SIDE_PADDING + (line.isGroup() ? 0 : INDENT), padding, SIDE_PADDING));
             name.setText(line.toString());
             if (line.isGroup()) {
                 long known = line.skills().stream().filter(skill -> trained.applyAsInt(skill) > 0).count();
                 detail.setText(known + " of " + line.skills().size());
-                detail.setFont(plain);
+                detail.setFont(name.getFont());
                 detail.setForeground(UiColors.muted());
                 level.setText("");
                 level.setIcon(isOpen(line.group()) ? Icons.DROPDOWN : Icons.EXPAND);
@@ -298,7 +298,7 @@ final class SkillList extends JList<SkillList.Line> {
                 int have = trained.applyAsInt(line.skill());
                 int goal = planned.applyAsInt(line.skill());
                 detail.setText(have > 0 ? RomanNumerals.of(have) : "");
-                detail.setFont(bold);
+                detail.setFont(name.getFont().deriveFont(Font.BOLD));
                 detail.setForeground(list.getForeground());
                 level.setText(goal > have ? "→ " + RomanNumerals.of(goal) : "");
                 level.setForeground(Icons.accent());

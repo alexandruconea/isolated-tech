@@ -7,6 +7,7 @@ import com.evefarm.ui.base.ClipboardText;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.CardTable;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.Text;
 
 import javax.swing.CellRendererPane;
@@ -22,6 +23,9 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class AssetsTable extends CardTable {
 
@@ -50,6 +54,7 @@ final class AssetsTable extends CardTable {
         setRowSorter(stations.headerSorter());
         title.setIconTextGap(PICTURE_GAP);
         title.putClientProperty("html.disable", Boolean.TRUE);
+        Stream.of(title, detail, sum).forEach(Scale::drawnElsewhere);
         add(stamp);
         addMouseListener(new MouseAdapter() {
             @Override
@@ -114,8 +119,8 @@ final class AssetsTable extends CardTable {
         int width = Math.min(title.getPreferredSize().width, room.width());
         stamp(graphics, title, room.left(), row, width);
         int detailWidth = detail.getPreferredSize().width;
-        if (width + GAP + detailWidth <= room.width()) {
-            stamp(graphics, detail, room.left() + width + GAP, row, detailWidth);
+        if (width + px(GAP) + detailWidth <= room.width()) {
+            stamp(graphics, detail, room.left() + width + px(GAP), row, detailWidth);
         }
     }
 
@@ -129,7 +134,7 @@ final class AssetsTable extends CardTable {
     }
 
     private void stamp(Graphics graphics, JLabel label, int x, int row, int width) {
-        stamp.paintComponent(graphics, label, this, x, row * ROW_HEIGHT, width, ROW_HEIGHT);
+        stamp.paintComponent(graphics, label, this, x, row * getRowHeight(), width, getRowHeight());
     }
 
     private List<Sum> sums(int row) {
@@ -139,7 +144,7 @@ final class AssetsTable extends CardTable {
             end += getColumnModel().getColumn(column).getWidth();
             if (AssetCards.hasSum(key(column))) {
                 sum.setText(getValueAt(row, column).toString());
-                int right = end - paddingAfter(column);
+                int right = end - px(paddingAfter(column));
                 sums.add(new Sum(sum.getText(), right - sum.getPreferredSize().width, right));
             }
         }
@@ -147,13 +152,13 @@ final class AssetsTable extends CardTable {
     }
 
     private Span roomForTitle(int row) {
-        Span widest = new Span(CARD_PADDING, 0);
-        int left = CARD_PADDING;
+        Span widest = new Span(px(CARD_PADDING), 0);
+        int left = px(CARD_PADDING);
         for (Sum shown : sums(row)) {
-            widest = wider(widest, new Span(left, shown.left() - GAP - left));
-            left = shown.right() + GAP;
+            widest = wider(widest, new Span(left, shown.left() - px(GAP) - left));
+            left = shown.right() + px(GAP);
         }
-        return wider(widest, new Span(left, getWidth() - paddingAfter(getColumnCount() - 1) - left));
+        return wider(widest, new Span(left, getWidth() - px(paddingAfter(getColumnCount() - 1)) - left));
     }
 
     private static Span wider(Span first, Span second) {

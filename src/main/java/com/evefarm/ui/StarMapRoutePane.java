@@ -13,9 +13,10 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -25,8 +26,6 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,14 +69,14 @@ final class StarMapRoutePane extends JPanel {
     private final JLabel comparisonLabel = UiColors.mutedLabel(" ");
     private final JLabel avoidedLabel = UiColors.mutedLabel(" ");
     private final JButton avoidNothingButton = new JButton("Avoid Nothing");
-    private final JPanel avoidedPanel = new JPanel(new BorderLayout(6, 0));
+    private final JPanel avoidedPanel = new JPanel(Layouts.border(6, 0));
     private final JPanel inGamePanel = new JPanel(new BorderLayout());
     private final StarMapList steps;
     private boolean showing;
 
     StarMapRoutePane(Actions actions) {
-        super(new BorderLayout(0, GAP));
-        setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
+        super(Layouts.border(0, GAP));
+        setBorder(Borders.empty(GAP, GAP, GAP, GAP));
         steps = new StarMapList(actions::choose);
         for (JTextField field : List.of(fromField, toField)) {
             SuggestionPopup.install(field, InlineCompletion.Use.KNOWN_NAME, actions::suggest, StarMap.Place::name,
@@ -95,7 +94,7 @@ final class StarMapRoutePane extends JPanel {
         });
         hubChecks.put(Wormhole.THERA, new JCheckBox("Thera"));
         hubChecks.put(Wormhole.TURNUR, new JCheckBox("Turnur"));
-        JPanel hubs = new JPanel(new GridLayout(1, hubChecks.size(), 6, 0));
+        JPanel hubs = new JPanel(Layouts.grid(1, hubChecks.size(), 6, 0));
         hubChecks.forEach((hub, check) -> {
             check.setToolTipText("Go through the wormholes of " + check.getText() + " where they make the way better. "
                     + "While the map or its overlay is open, they are read from eve-scout.com every 5 minutes.");
@@ -110,7 +109,7 @@ final class StarMapRoutePane extends JPanel {
         avoidNothingButton.addActionListener(e -> actions.stopAvoidingAll());
         Titles.bold(summaryLabel);
 
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         addRow(form, 0, "From:", fromField);
         addRow(form, 1, "To:", toField);
         addRow(form, 2, "Route:", preferenceCombo);
@@ -121,16 +120,16 @@ final class StarMapRoutePane extends JPanel {
         inGameButton.setToolTipText("Send this route to EVE system by system, for the character you choose, so the "
                 + "autopilot flies exactly this way. You fly through the wormholes yourself.");
         inGamePanel.add(inGameButton, BorderLayout.WEST);
-        JPanel words = new JPanel(new BorderLayout(0, 2));
+        JPanel words = new JPanel(Layouts.border(0, 2));
         words.add(summaryLabel, BorderLayout.NORTH);
         words.add(comparisonLabel, BorderLayout.CENTER);
-        JPanel result = new JPanel(new BorderLayout(0, 6));
+        JPanel result = new JPanel(Layouts.border(0, 6));
         result.add(words, BorderLayout.NORTH);
         result.add(inGamePanel, BorderLayout.CENTER);
 
         avoidedPanel.add(avoidedLabel, BorderLayout.CENTER);
         avoidedPanel.add(avoidNothingButton, BorderLayout.EAST);
-        JPanel top = new JPanel(new BorderLayout(0, GAP));
+        JPanel top = new JPanel(Layouts.border(0, GAP));
         top.add(form, BorderLayout.NORTH);
         top.add(avoidedPanel, BorderLayout.CENTER);
         top.add(result, BorderLayout.SOUTH);

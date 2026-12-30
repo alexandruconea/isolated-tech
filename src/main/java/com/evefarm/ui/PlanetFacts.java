@@ -11,10 +11,11 @@ import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -22,7 +23,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.function.IntConsumer;
@@ -49,17 +49,17 @@ final class PlanetFacts extends Tile {
     private int typeId;
 
     PlanetFacts(ItemIconService icons, IntConsumer onPlan, IntConsumer onPriceHistory) {
-        super(new BorderLayout(14, 0));
+        super(Layouts.border(14, 0));
         this.icons = icons;
         fill(opened(this));
-        setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        setBorder(Borders.empty(8, 14, 8, 14));
         traded.setForeground(UiColors.muted());
         planButton.setToolTipText("See how your characters could make it");
         planButton.addActionListener(e -> onPlan.accept(typeId));
         historyButton.setToolTipText("See how its price has changed");
         historyButton.addActionListener(e -> onPriceHistory.accept(typeId));
 
-        JPanel name = transparent(new JPanel(new BorderLayout(10, 0)));
+        JPanel name = transparent(new JPanel(Layouts.border(10, 0)));
         name.add(title, BorderLayout.WEST);
         name.add(kind, BorderLayout.CENTER);
         JPanel texts = transparent(new JPanel(new GridLayout(3, 1)));
@@ -69,7 +69,7 @@ final class PlanetFacts extends Tile {
         JPanel prices = transparent(new JPanel(new GridLayout(2, 1)));
         prices.add(price);
         prices.add(traded);
-        JPanel side = transparent(new JPanel(new GridBagLayout()));
+        JPanel side = transparent(new JPanel(Layouts.gridBag()));
         GridBagConstraints place = new GridBagConstraints();
         side.add(prices, place);
         place.insets = new Insets(0, 14, 0, 0);

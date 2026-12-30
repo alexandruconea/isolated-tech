@@ -4,6 +4,7 @@ import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.WarfareSystem;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService.MyData;
+import com.evefarm.ui.scale.Enlarged;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JPanel;
@@ -29,19 +30,20 @@ class StarMapLegendTest {
                     "Caldari State", 500_003L, "Amarr Empire", 500_004L, "Gallente Federation"), Instant.EPOCH,
                     List.of()), MyData.NONE, StarMapColors.ofTheme());
     private final JPanel map = new JPanel();
+    private final Enlarged sheet = new Enlarged(map);
 
     @Test
     void namesThatDoNotFitNextToEachOtherStandOneBelowTheOther() {
         map.setSize(900, 500);
-        Dimension oneRow = StarMapLegend.size(warfare, map);
+        Dimension oneRow = StarMapLegend.size(warfare, sheet);
         int line = map.getFontMetrics(map.getFont()).getHeight();
         map.setSize(oneRow.width + 40, 500);
-        Dimension stacked = StarMapLegend.size(warfare, map);
+        Dimension stacked = StarMapLegend.size(warfare, sheet);
 
         assertTrue(stacked.width < oneRow.width / 2 && stacked.height == oneRow.height + 2 * line);
         BufferedImage picture = new BufferedImage(900, 500, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = picture.createGraphics();
-        StarMapLegend.paint(g, warfare, map, 10, 10);
+        StarMapLegend.paint(g, warfare, sheet, 10, 10);
         g.dispose();
         for (int i = 0; i < 3; i++) {
             assertEquals(warfare.legend().get(i).color(), new Color(picture.getRGB(10 + 8 + 5,
@@ -51,13 +53,13 @@ class StarMapLegendTest {
 
     @Test
     void theRingsOfTheWormholesAreExplainedOnlyWhenThereAreAny() {
-        assertEquals(new Dimension(), StarMapLegend.ringsSize(List.of(), map));
+        assertEquals(new Dimension(), StarMapLegend.ringsSize(List.of(), sheet));
         List<StarMapLook.LegendEntry> rings = List.of(new StarMapLook.LegendEntry(Color.ORANGE, "Turnur"),
                 new StarMapLook.LegendEntry(Color.MAGENTA, "Thera"));
-        Dimension size = StarMapLegend.ringsSize(rings, map);
+        Dimension size = StarMapLegend.ringsSize(rings, sheet);
         BufferedImage picture = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = picture.createGraphics();
-        StarMapLegend.paintRings(g, StarMapColors.ofTheme(), rings, map, 0, 0);
+        StarMapLegend.paintRings(g, StarMapColors.ofTheme(), rings, sheet, 0, 0);
         g.dispose();
         assertEquals(Color.ORANGE, new Color(picture.getRGB(8, size.height / 2)));
     }

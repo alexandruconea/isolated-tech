@@ -18,9 +18,10 @@ import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
@@ -74,8 +75,8 @@ final class IndustryProductionTabs {
     private final Map<Integer, Boolean> buildChoices = new HashMap<>();
     private final DecryptorOptionsTableModel decryptorModel = new DecryptorOptionsTableModel();
     private final JTable decryptorTable = new JTable(decryptorModel);
-    private final JPanel inventionPanel = new JPanel(new BorderLayout(0, 4));
-    private final JPanel chainPanel = new JPanel(new BorderLayout(0, 4));
+    private final JPanel inventionPanel = new JPanel(Layouts.border(0, 4));
+    private final JPanel chainPanel = new JPanel(Layouts.border(0, 4));
     private final JTabbedPane tabs = new JTabbedPane();
     private final JButton multibuyButton = new JButton("Copy for Multibuy", Icons.CLIPBOARD);
 
@@ -325,7 +326,7 @@ final class IndustryProductionTabs {
                 + "reaction's output");
         multibuyButton.setToolTipText("Copies the shopping list: everything you need to buy");
 
-        JPanel buildHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        JPanel buildHeader = new JPanel(Layouts.flow(FlowLayout.LEFT, 8, 2));
         buildHeader.add(UiColors.mutedLabel("Component blueprints"));
         buildHeader.add(UiColors.mutedLabel("ME"));
         ComboSizing.input(componentMeSpinner);
@@ -336,17 +337,17 @@ final class IndustryProductionTabs {
         buildHeader.add(UiColors.mutedLabel("   Surplus"));
         ComboSizing.options(surplusCombo);
         buildHeader.add(surplusCombo);
-        JPanel buildPanel = new JPanel(new BorderLayout(0, 4));
+        JPanel buildPanel = new JPanel(Layouts.border(0, 4));
         buildPanel.add(buildHeader, BorderLayout.NORTH);
         buildPanel.add(new JScrollPane(buildTable), BorderLayout.CENTER);
         JPanel shoppingHeader = new JPanel(new BorderLayout());
-        shoppingHeader.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 2));
+        shoppingHeader.setBorder(Borders.empty(2, 8, 2, 2));
         shoppingHeader.add(multibuyButton, BorderLayout.EAST);
-        JPanel shoppingPanel = new JPanel(new BorderLayout(0, 4));
+        JPanel shoppingPanel = new JPanel(Layouts.border(0, 4));
         shoppingPanel.add(shoppingHeader, BorderLayout.NORTH);
         shoppingPanel.add(new JScrollPane(shoppingTable), BorderLayout.CENTER);
         inventionPanel.add(new JScrollPane(decryptorTable), BorderLayout.CENTER);
-        JPanel chainHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        JPanel chainHeader = new JPanel(Layouts.flow(FlowLayout.LEFT, 8, 2));
         chainHeader.add(chainTable.openAll("Show what every job uses"));
         chainHeader.add(chainTable.closeAll("Show only the jobs"));
         chainHeader.add(UiColors.mutedLabel("Click a job to see what it uses"));

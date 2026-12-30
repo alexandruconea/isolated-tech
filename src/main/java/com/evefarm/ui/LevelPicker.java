@@ -9,7 +9,6 @@ import com.formdev.flatlaf.ui.FlatUIUtils;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -23,6 +22,9 @@ import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.function.IntConsumer;
+
+import static com.evefarm.ui.scale.Scale.px;
+import static com.evefarm.ui.scale.Scale.thin;
 
 final class LevelPicker extends JComponent {
 
@@ -91,7 +93,7 @@ final class LevelPicker extends JComponent {
     }
 
     private Integer levelAt(Point point) {
-        int square = Math.floorDiv(point.x - EDGE, SQUARE + GAP) + 1;
+        int square = Math.floorDiv(point.x - px(EDGE), px(SQUARE) + px(GAP)) + 1;
         return square >= 1 && square <= most ? square : null;
     }
 
@@ -121,7 +123,7 @@ final class LevelPicker extends JComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(most * (SQUARE + GAP) - GAP + 2 * EDGE, SQUARE + 2 * EDGE);
+        return new Dimension(most * (px(SQUARE) + px(GAP)) - px(GAP) + 2 * px(EDGE), px(SQUARE) + 2 * px(EDGE));
     }
 
     @Override
@@ -136,10 +138,13 @@ final class LevelPicker extends JComponent {
         Color accent = Icons.accent();
         Color back = getParent() == null ? getBackground() : getParent().getBackground();
         int next = pointed == null ? level : afterClick(pointed);
-        double top = (getHeight() - SQUARE) / 2.0;
+        int side = px(SQUARE);
+        int thin = thin(1);
+        double top = (getHeight() - side) / 2.0;
+        g.setStroke(Shapes.thinLine());
         for (int square = 1; square <= most; square++) {
-            double left = EDGE + (square - 1) * (SQUARE + GAP);
-            Shape shape = Shapes.cell(left + 0.5, top + 0.5, SQUARE - 1, SQUARE - 1, ARC);
+            double left = px(EDGE) + (square - 1) * (side + px(GAP));
+            Shape shape = Shapes.cell(left + thin / 2.0, top + thin / 2.0, side - thin, side - thin, ARC);
             boolean had = square <= level;
             boolean gets = square <= next;
             if (had || gets) {
@@ -147,13 +152,12 @@ final class LevelPicker extends JComponent {
                 g.fill(shape);
             }
             g.setColor(had || gets ? accent : UiColors.muted());
-            g.setStroke(new BasicStroke(1));
             g.draw(shape);
         }
         if (isFocusOwner()) {
             g.setColor(UiColors.blend(accent, back, 0.5));
-            g.draw(Shapes.cell(0.5, top - EDGE + 0.5, getPreferredSize().width - 1.0, SQUARE + 2 * EDGE - 1.0,
-                    2 * ARC));
+            g.draw(Shapes.cell(thin / 2.0, top - px(EDGE) + thin / 2.0, getPreferredSize().width - thin,
+                    side + 2 * px(EDGE) - thin, 2 * ARC));
         }
         g.dispose();
     }

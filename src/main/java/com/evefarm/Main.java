@@ -7,6 +7,7 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.BackupRestoreService;
 import com.evefarm.service.SchedulerService;
 import com.evefarm.ui.AdwaitaLaf;
+import com.evefarm.ui.AppScale;
 import com.evefarm.ui.ComboBoxFocus;
 import com.evefarm.ui.CompactMenuItemUI;
 import com.evefarm.ui.CompactToolTips;
@@ -142,6 +143,7 @@ public final class Main {
         AppContext appContext = data.appContext();
 
         installLookAndFeel(appContext.settingsDao.getOrDefault(SettingsDao.LAF_THEME, SettingsDao.DEFAULT_LAF_THEME));
+        AppScale.start(appContext.settingsDao);
         if (appContext.authService.hasLogins()) {
             Threads.start("keyring-preload", TokenCipher::preload);
         }

@@ -3,12 +3,17 @@ package com.evefarm.ui;
 import com.evefarm.model.SkillInfo;
 import com.evefarm.model.SkillRequirement;
 import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.ScaledLook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
 import java.awt.GraphicsEnvironment;
 import java.util.HashMap;
 import java.util.List;
@@ -114,6 +119,38 @@ class SkillBrowserDialogTest {
         assertEquals(5, planned.get(INTERFACING));
         assertShown("Trained to level II  ·  planned to V");
         assertEquals(List.of(), canBePlannedTo());
+    }
+
+    @Test
+    void itsTextsFollowTheDivider() {
+        choose("Fighters");
+        runInTheWindow(dialog::addNotify);
+        JSplitPane split = Parts.all(dialog, JSplitPane.class).getFirst();
+        for (int place : new int[] {200, 500, 320}) {
+            runInTheWindow(() -> {
+                split.setDividerLocation(place);
+                dialog.validate();
+            });
+            assertTheDescriptionFillsItsPlace("divided at " + place);
+        }
+    }
+
+    private void assertTheDescriptionFillsItsPlace(String when) {
+        JTextArea description = Parts.all(dialog, JTextArea.class).getLast();
+        JViewport shown = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, description);
+        assertTrue(shown.getWidth() > 200, when);
+        assertEquals(shown.getWidth(), description.getWidth(), when);
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void itsTextsAreAsWideAsTheirPlaceAfterTheScaleChanged() {
+        choose("Fighters");
+        runInTheWindow(dialog::addNotify);
+        for (int percent : new int[] {150, 100}) {
+            ScaledLook.scale(percent);
+            runInTheWindow(() -> assertTheDescriptionFillsItsPlace(percent + "%"));
+        }
     }
 
     @Test

@@ -1,6 +1,10 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Browser;
 
 import javax.swing.BorderFactory;
@@ -13,13 +17,13 @@ import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class LegalFooter {
 
@@ -53,24 +57,24 @@ final class LegalFooter {
 
         JLabel notice = new JLabel(SHORT_NOTICE);
         notice.putClientProperty("html.disable", Boolean.TRUE);
-        notice.setFont(smaller(notice.getFont()));
+        smaller(notice);
         notice.setForeground(muted);
 
         JLabel signup = link("Free EVE account - supports Isolated Tech", muted, () -> openSignupPage(notice));
         JLabel details = link("Legal notice", muted, () -> showFullNotice(notice));
         JLabel dot = new JLabel("·");
-        dot.setFont(smaller(dot.getFont()));
+        smaller(dot);
         dot.setForeground(muted);
-        JPanel links = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel links = new JPanel(Layouts.flow(FlowLayout.RIGHT, 8, 0));
         links.setOpaque(false);
         links.add(signup);
         links.add(dot);
         links.add(details);
 
-        JPanel footer = new JPanel(new BorderLayout(12, 0));
+        JPanel footer = new JPanel(Layouts.border(12, 0));
         footer.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, UiColors.separator()),
-                BorderFactory.createEmptyBorder(3, 10, 4, 16)));
+                Borders.lines(1, 0, 0, 0, UiColors.separator()),
+                Borders.empty(3, 10, 4, 16)));
         footer.add(notice, BorderLayout.CENTER);
         footer.add(links, BorderLayout.EAST);
         return footer;
@@ -78,7 +82,7 @@ final class LegalFooter {
 
     private static JLabel link(String text, Color muted, Runnable action) {
         JLabel link = new JLabel(text);
-        link.setFont(smaller(link.getFont()));
+        smaller(link);
         link.setForeground(muted);
         link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         link.addMouseListener(new MouseAdapter() {
@@ -112,8 +116,8 @@ final class LegalFooter {
         }
     }
 
-    private static Font smaller(Font font) {
-        return font.deriveFont(font.getSize2D() - 1f);
+    private static void smaller(JLabel label) {
+        Fonts.follow(label, font -> font.deriveFont(font.getSize2D() - px(1f)));
     }
 
     private static void showFullNotice(JLabel owner) {
@@ -122,7 +126,7 @@ final class LegalFooter {
         text.setColumns(52);
         JScrollPane scroll = new JScrollPane(text);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setPreferredSize(new Dimension(520, 230));
+        Sizes.prefer(scroll, 520, 230);
         JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(owner), scroll, "Legal Notice",
                 JOptionPane.PLAIN_MESSAGE);
     }

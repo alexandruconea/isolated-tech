@@ -10,15 +10,15 @@ import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapList.Entry;
 import com.evefarm.ui.base.ButtonSizing;
+import com.evefarm.ui.base.Drawing;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
-import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -26,7 +26,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
@@ -39,6 +38,8 @@ import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class StarMapJumpSteps extends JPanel {
 
@@ -144,8 +145,7 @@ final class StarMapJumpSteps extends JPanel {
 
     private void addGates(List<Integer> gates) {
         JLabel title = UiColors.mutedLabel("Then through " + gates(gates.size() - 1) + ":");
-        title.setBorder(BorderFactory.createEmptyBorder(TileLine.PADDING, FoldCard.EDGE + INDENT, TileLine.PADDING,
-                0));
+        title.setBorder(Borders.empty(TileLine.PADDING, FoldCard.EDGE + INDENT, TileLine.PADDING, 0));
         StarMapSystemPane.add(this, title, 0);
         StarMapList list = new StarMapList(systems -> actions.choose(systems[0]));
         list.show(IntStream.range(1, gates.size()).mapToObj(i -> {
@@ -173,7 +173,7 @@ final class StarMapJumpSteps extends JPanel {
     private static JComponent jumpLine(JumpTrip.Jump jump) {
         JLabel line = UiColors.mutedLabel((jump.refuelFirst() ? "Refuel first  ·  " : "")
                 + JumpText.distance(jump.lightYears()) + "  ·  " + Text.count(jump.fuel()) + " isotopes");
-        line.setBorder(BorderFactory.createEmptyBorder(1, FoldCard.EDGE + INDENT, 1, 0));
+        line.setBorder(Borders.empty(1, FoldCard.EDGE + INDENT, 1, 0));
         return line;
     }
 
@@ -199,8 +199,7 @@ final class StarMapJumpSteps extends JPanel {
     private JComponent details(int number, Stop stop) {
         int system = shown.way().stops().get(number);
         JPanel details = FoldCard.column();
-        details.setBorder(BorderFactory.createEmptyBorder(TileLine.PADDING, INDENT, TileLine.PADDING,
-                TileLine.PADDING));
+        details.setBorder(Borders.empty(TileLine.PADDING, INDENT, TileLine.PADDING, TileLine.PADDING));
         FactRows rows = new FactRows();
         rows.show(Stream.concat(Stream.of(new Fact("Region", stop.system().region())), shown.facts().stream())
                 .toList());
@@ -263,40 +262,38 @@ final class StarMapJumpSteps extends JPanel {
         Graphics2D g = (Graphics2D) graphics.create();
         FlatUIUtils.setRenderingHints(g);
         g.setColor(UiColors.blend(Icons.accent(), getBackground(), 0.6));
-        g.setStroke(new BasicStroke(2));
+        g.setStroke(new BasicStroke(px(2f)));
+        double apart = px(MARK / 2.0 + 1);
         for (int i = 1; i < marked.size(); i++) {
             Point from = markOf(marked.get(i - 1));
             Point to = markOf(marked.get(i));
-            g.draw(new Line2D.Double(from.x, from.y + MARK / 2.0 + 1, to.x, to.y - MARK / 2.0 - 1));
+            g.draw(new Line2D.Double(from.x, from.y + apart, to.x, to.y - apart));
         }
         g.dispose();
     }
 
     private Point markOf(JComponent line) {
-        return SwingUtilities.convertPoint(line, TileLine.PADDING + MARK / 2, line.getHeight() / 2, this);
+        return SwingUtilities.convertPoint(line, px(TileLine.PADDING) + px(MARK) / 2, line.getHeight() / 2, this);
     }
 
-    record Mark(Color dot, Color ring) implements Icon {
+    record Mark(Color dot, Color ring) implements Drawing {
 
         @Override
-        public void paintIcon(Component component, Graphics graphics, int x, int y) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            FlatUIUtils.setRenderingHints(g);
+        public void draw(Graphics2D g) {
             g.setColor(dot);
-            g.fill(new Ellipse2D.Double(x + 3.0, y + 3.0, MARK - 6.0, MARK - 6.0));
+            g.fill(new Ellipse2D.Double(3, 3, MARK - 6.0, MARK - 6.0));
             g.setColor(ring);
             g.setStroke(new BasicStroke(2));
-            g.draw(new Ellipse2D.Double(x + 1.0, y + 1.0, MARK - 2.0, MARK - 2.0));
-            g.dispose();
+            g.draw(new Ellipse2D.Double(1, 1, MARK - 2.0, MARK - 2.0));
         }
 
         @Override
-        public int getIconWidth() {
+        public int width() {
             return MARK;
         }
 
         @Override
-        public int getIconHeight() {
+        public int height() {
             return MARK;
         }
     }

@@ -1,15 +1,12 @@
 package com.evefarm.ui;
 
-import com.formdev.flatlaf.ui.FlatUIUtils;
+import com.evefarm.ui.scale.Borders;
 
-import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
 
 final class StarMapNotice extends JPanel {
 
@@ -21,7 +18,7 @@ final class StarMapNotice extends JPanel {
     StarMapNotice() {
         super(new BorderLayout());
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 12));
+        setBorder(Borders.empty(4, 8, 4, 12));
         add(line);
         leaving.setRepeats(false);
         setVisible(false);
@@ -42,9 +39,6 @@ final class StarMapNotice extends JPanel {
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        Graphics2D g = (Graphics2D) graphics.create();
-        FlatUIUtils.setRenderingHints(g);
-        StarMapCard.paintBox(g, StarMapColors.ofTheme(), new Rectangle(getSize()));
-        g.dispose();
+        StarMapCard.paintUnder(this, graphics);
     }
 }

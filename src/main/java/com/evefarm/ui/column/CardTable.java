@@ -4,9 +4,10 @@ import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -26,6 +27,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 public abstract class CardTable extends JTable {
 
@@ -63,7 +66,7 @@ public abstract class CardTable extends JTable {
     }
 
     public void showAsCards() {
-        setRowHeight(ROW_HEIGHT);
+        Sizes.rows(this, ROW_HEIGHT);
         setShowGrid(false);
         setIntercellSpacing(new Dimension());
     }
@@ -118,11 +121,11 @@ public abstract class CardTable extends JTable {
         if (isOpen(head)) {
             int room = getParent() instanceof JViewport viewport ? viewport.getHeight() : getHeight();
             int end = head + 1;
-            while (end < getRowCount() && !isHead(end) && (end - head) * ROW_HEIGHT < room) {
+            while (end < getRowCount() && !isHead(end) && (end - head) * getRowHeight() < room) {
                 end++;
             }
-            scrollRectToVisible(new Rectangle(getVisibleRect().x, head * ROW_HEIGHT, 1,
-                    Math.min((end - head) * ROW_HEIGHT, room)));
+            scrollRectToVisible(new Rectangle(getVisibleRect().x, head * getRowHeight(), 1,
+                    Math.min((end - head) * getRowHeight(), room)));
         }
     }
 
@@ -131,8 +134,9 @@ public abstract class CardTable extends JTable {
         Rectangle clip = graphics.getClipBounds();
         graphics.setColor(getBackground());
         graphics.fillRect(clip.x, clip.y, clip.width, clip.height);
-        int first = clip.y / ROW_HEIGHT;
-        int end = Math.min(getRowCount(), (clip.y + clip.height + ROW_HEIGHT - 1) / ROW_HEIGHT);
+        int high = getRowHeight();
+        int first = clip.y / high;
+        int end = Math.min(getRowCount(), Math.ceilDiv(clip.y + clip.height, high));
         paintCards(graphics, first, end);
         paintPointed(graphics, PointedRow.of(this));
         paintPointed(graphics, isFocusOwner() ? getSelectionModel().getLeadSelectionIndex() : -1);
@@ -143,8 +147,8 @@ public abstract class CardTable extends JTable {
             if (isHead(row)) {
                 paintHead(graphics, row);
                 Icon chevron = isOpen(row) ? Icons.DROPDOWN : Icons.EXPAND;
-                chevron.paintIcon(this, graphics, getWidth() - CARD_PADDING - chevron.getIconWidth(),
-                        row * ROW_HEIGHT + (ROW_HEIGHT - chevron.getIconHeight()) / 2);
+                chevron.paintIcon(this, graphics, getWidth() - px(CARD_PADDING) - chevron.getIconWidth(),
+                        row * high + (high - chevron.getIconHeight()) / 2);
             }
         }
     }
@@ -159,9 +163,9 @@ public abstract class CardTable extends JTable {
             }
             if (isOpen(row)) {
                 boolean goesOn = next == end && next < getRowCount() && !isHead(next);
-                int top = head ? row * ROW_HEIGHT + 1 : row * ROW_HEIGHT - Tile.ARC;
-                int bottom = goesOn ? next * ROW_HEIGHT + Tile.ARC : next * ROW_HEIGHT - 1;
-                Tile.paint(graphics, Tile.opened(this), 1, top, getWidth() - 2, bottom - top);
+                int top = row * getRowHeight() + (head ? px(1) : -px(Tile.ARC));
+                int bottom = next * getRowHeight() + (goesOn ? px(Tile.ARC) : -px(1));
+                Tile.paint(graphics, Tile.opened(this), px(1), top, getWidth() - 2 * px(1), bottom - top);
             }
             row = next;
         }
@@ -171,9 +175,9 @@ public abstract class CardTable extends JTable {
         if (row < 0 || row >= getRowCount() || isHead(row) && isOpen(row)) {
             return;
         }
-        int side = isHead(row) ? 1 : EDGE;
+        int side = px(isHead(row) ? 1 : EDGE);
         Tile.paint(graphics, isHead(row) ? Tile.pointed(this) : Tile.pointedInOpened(this), side,
-                row * ROW_HEIGHT + 1, getWidth() - 2 * side, ROW_HEIGHT - 2);
+                row * getRowHeight() + px(1), getWidth() - 2 * side, getRowHeight() - 2 * px(1));
     }
 
     @Override
@@ -190,12 +194,11 @@ public abstract class CardTable extends JTable {
     }
 
     private Border padding(boolean head, int column) {
-        return BorderFactory.createEmptyBorder(0, paddingBefore(column) + indent(head, column), 0,
-                paddingAfter(column));
+        return Borders.empty(0, paddingBefore(column) + indent(head, column), 0, paddingAfter(column));
     }
 
     Insets titleInsets(Insets own, int column) {
-        return new Insets(own.top, paddingBefore(column), own.bottom, paddingAfter(column));
+        return new Insets(own.top, px(paddingBefore(column)), own.bottom, px(paddingAfter(column)));
     }
 
     private static int paddingBefore(int column) {

@@ -13,13 +13,15 @@ import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Completions;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
@@ -37,7 +39,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.time.Duration;
 import java.time.Instant;
@@ -107,7 +108,7 @@ public final class OfficersPanel extends TabPanel {
         setLayout(new BorderLayout());
 
         scanButton.addActionListener(e -> scanGamelogs());
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
+        JPanel toolbar = new JPanel(Layouts.flow(FlowLayout.LEFT, 8, 6));
         toolbar.add(scanButton);
         toolbar.add(summaryLabel);
         add(toolbar, BorderLayout.NORTH);
@@ -130,8 +131,15 @@ public final class OfficersPanel extends TabPanel {
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
                 new JScrollPane(officersTable), buildDetailPanel());
         split.setResizeWeight(0.4);
-        split.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
+        split.setBorder(Borders.empty(0, 8, 8, 8));
         add(split, BorderLayout.CENTER);
+    }
+
+    private void completeBelts() {
+        if (beltCombo.getEditor() != null && beltCombo.getEditor().getEditorComponent() instanceof JTextField field) {
+            InlineCompletion.install(field, InlineCompletion.Use.FREE_TEXT,
+                    typed -> Completions.ofName(typed, belts()));
+        }
     }
 
     private JPanel buildDetailPanel() {
@@ -140,25 +148,25 @@ public final class OfficersPanel extends TabPanel {
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         addLeftAligned(header, headerLabel);
-        header.add(Box.createVerticalStrut(4));
+        header.add(Gaps.down(4));
         addLeftAligned(header, timingText);
-        header.add(Box.createVerticalStrut(2));
+        header.add(Gaps.down(2));
         addLeftAligned(header, payoutText);
 
         beltCombo.setEditable(true);
-        InlineCompletion.install((JTextField) beltCombo.getEditor().getEditorComponent(),
-                InlineCompletion.Use.FREE_TEXT, typed -> Completions.ofName(typed, belts()));
+        completeBelts();
+        beltCombo.addPropertyChangeListener("editor", e -> completeBelts());
         ComboSizing.fix(beltCombo, 280);
-        ComboSizing.fix(notesField, notesField.getPreferredSize().width);
+        ComboSizing.input(notesField);
         saveButton.addActionListener(e -> saveDetails());
-        JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        JPanel form = new JPanel(Layouts.flow(FlowLayout.LEFT, 6, 4));
         form.add(new JLabel("Belt:"));
         form.add(beltCombo);
         form.add(new JLabel("Notes:"));
         form.add(notesField);
         form.add(saveButton);
 
-        JPanel spawnPanel = new JPanel(new BorderLayout(0, 4));
+        JPanel spawnPanel = new JPanel(Layouts.border(0, 4));
         spawnPanel.add(sectionHeader("Spawn"), BorderLayout.NORTH);
         spawnPanel.add(new JScrollPane(spawnTable), BorderLayout.CENTER);
 
@@ -166,8 +174,8 @@ public final class OfficersPanel extends TabPanel {
         spawnAndDrops.setResizeWeight(0.7);
         spawnAndDrops.setBorder(null);
 
-        JPanel detail = new JPanel(new BorderLayout(0, 6));
-        detail.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+        JPanel detail = new JPanel(Layouts.border(0, 6));
+        detail.setBorder(Borders.empty(8, 0, 0, 0));
         detail.add(header, BorderLayout.NORTH);
         detail.add(spawnAndDrops, BorderLayout.CENTER);
         detail.add(form, BorderLayout.SOUTH);
@@ -184,7 +192,7 @@ public final class OfficersPanel extends TabPanel {
         addDropButton.setToolTipText("Record an item this officer dropped");
         removeDropButton.setToolTipText("Remove the selected drop");
 
-        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        JPanel panel = new JPanel(Layouts.border(0, 4));
         panel.add(sectionHeader("Drops", dropsTotalLabel, addDropButton, removeDropButton), BorderLayout.NORTH);
         panel.add(new JScrollPane(dropsTable), BorderLayout.CENTER);
         return panel;
@@ -192,14 +200,14 @@ public final class OfficersPanel extends TabPanel {
 
     private static JPanel sectionHeader(String title, JComponent... trailing) {
         JLabel label = Titles.section(title);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        JPanel right = new JPanel(Layouts.flow(FlowLayout.RIGHT, 4, 0));
         for (JComponent component : trailing) {
             right.add(component);
         }
-        JPanel header = new JPanel(new BorderLayout(8, 0));
+        JPanel header = new JPanel(Layouts.border(8, 0));
         header.add(label, BorderLayout.WEST);
         header.add(right, BorderLayout.EAST);
-        header.setPreferredSize(new Dimension(10, 28));
+        Sizes.prefer(header, 10, 28);
         return header;
     }
 

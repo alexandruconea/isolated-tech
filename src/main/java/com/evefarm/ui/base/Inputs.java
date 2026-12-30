@@ -1,10 +1,11 @@
 package com.evefarm.ui.base;
 
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.TypedNumber;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLaf;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
@@ -34,6 +35,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class Inputs {
 
     private static final String AMOUNT_PATTERN = "#,##0.##";
@@ -60,17 +63,18 @@ public final class Inputs {
         field.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON,
                 FontAwesome.icon("magnifying-glass", UiColors::muted, SEARCH_ICON_SIZE));
         if (embedsIcons() && field.getColumns() > 0) {
-            widenFor(field, placeholder);
-            field.addHierarchyListener(e -> widenFor(field, placeholder));
+            int columns = field.getColumns();
+            Scale.follow(field, "columns", () -> widenFor(field, placeholder, columns));
+            field.addHierarchyListener(e -> widenFor(field, placeholder, columns));
         }
         return embedsIcons();
     }
 
-    private static void widenFor(JTextField field, String placeholder) {
+    private static void widenFor(JTextField field, String placeholder, int least) {
         FontMetrics letters = field.getFontMetrics(field.getFont());
-        int columns = Math.ceilDiv(letters.stringWidth(placeholder) + SEARCH_ICON_SIZE + SEARCH_ICON_GAP,
+        int columns = Math.ceilDiv(letters.stringWidth(placeholder) + px(SEARCH_ICON_SIZE + SEARCH_ICON_GAP),
                 letters.charWidth('m'));
-        field.setColumns(Math.max(field.getColumns(), columns));
+        field.setColumns(Math.max(least, columns));
     }
 
     public static void hint(JTextField field, String placeholder) {
@@ -81,7 +85,7 @@ public final class Inputs {
         field.setHorizontalAlignment(SwingConstants.RIGHT);
         if (embedsIcons()) {
             JLabel label = UiColors.mutedLabel(unit);
-            label.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
+            label.setBorder(Borders.empty(0, 2, 0, 2));
             field.putClientProperty(FlatClientProperties.TEXT_FIELD_TRAILING_COMPONENT, label);
         }
     }
@@ -97,11 +101,13 @@ public final class Inputs {
     }
 
     private static void removeArrows(JSpinner spinner) {
-        for (Component child : spinner.getComponents()) {
-            if (child.getName() != null && ARROW_BUTTONS.contains(child.getName())) {
-                spinner.remove(child);
+        Scale.follow(spinner, "arrows", () -> {
+            for (Component child : spinner.getComponents()) {
+                if (child.getName() != null && ARROW_BUTTONS.contains(child.getName())) {
+                    spinner.remove(child);
+                }
             }
-        }
+        });
     }
 
     public static JSpinner whole(SpinnerNumberModel model) {
@@ -221,7 +227,7 @@ public final class Inputs {
         JToolTip tip = field.createToolTip();
         tip.setTipText(message);
         Point at = field.getLocationOnScreen();
-        Popup popup = PopupFactory.getSharedInstance().getPopup(field, tip, at.x, at.y + field.getHeight() + 2);
+        Popup popup = PopupFactory.getSharedInstance().getPopup(field, tip, at.x, at.y + field.getHeight() + px(2));
         Timer timer = new Timer(BALLOON_MILLIS, e -> hideBalloon(field));
         timer.setRepeats(false);
         field.putClientProperty(BALLOON, new Balloon(popup, timer));

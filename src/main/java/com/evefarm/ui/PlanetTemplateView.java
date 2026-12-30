@@ -7,6 +7,8 @@ import java.awt.geom.Point2D;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 // the part of the planet that is seen while a template is edited, north up
 final class PlanetTemplateView {
 
@@ -20,7 +22,7 @@ final class PlanetTemplateView {
     private double latitude = Math.PI / 2;
     private double longitude = Math.PI / 2;
     private double narrower = 1;
-    private double scale = USUAL_STEP / GAP;
+    private double scale = px(USUAL_STEP) / GAP;
     private double width;
     private double height;
 
@@ -62,16 +64,21 @@ final class PlanetTemplateView {
         latitude = (top + bottom) / 2;
         longitude = first + (left + right) / 2;
         narrower = Math.sin(Math.clamp(latitude, NEAREST_TO_THE_POLE, Math.PI - NEAREST_TO_THE_POLE));
-        scale = Math.min(USUAL_STEP / GAP, Math.min(
+        scale = Math.min(px(USUAL_STEP) / GAP, Math.min(
                 Math.max(1, width - 2 * edge) / Math.max((right - left) * narrower, 1e-9),
                 Math.max(1, height - 2 * edge) / Math.max(bottom - top, 1e-9)));
     }
 
     void zoom(Point2D on, double factor) {
         Place kept = place(on);
-        scale = Math.clamp(scale * factor, Math.min(scale, LEAST_STEP / GAP), MOST_STEP / GAP);
+        scale = Math.clamp(scale * factor, Math.min(scale, px(LEAST_STEP) / GAP),
+                px(MOST_STEP) / GAP);
         Point2D moved = screen(kept);
         pan(on.getX() - moved.getX(), on.getY() - moved.getY());
+    }
+
+    void grow(double grown) {
+        scale *= grown;
     }
 
     void pan(double dx, double dy) {

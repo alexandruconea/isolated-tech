@@ -37,7 +37,8 @@ final class RoundedEdge extends AbstractBorder {
         g.setColor(component.getParent().getBackground());
         g.fill(corners);
         g.setColor(line);
-        g.draw(Shapes.box(x + 0.5, y + 0.5, width - 1, height - 1, Tile.ARC));
+        g.setStroke(Shapes.thinLine());
+        g.draw(Shapes.edge(x, y, width, height, Tile.ARC));
         g.dispose();
     }
 }

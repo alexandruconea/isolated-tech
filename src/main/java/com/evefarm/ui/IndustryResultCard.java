@@ -3,6 +3,9 @@ package com.evefarm.ui;
 import com.evefarm.service.BuildPlanner;
 import com.evefarm.service.IndustryService;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.IskFormatter;
 import com.formdev.flatlaf.FlatLaf;
 
@@ -18,8 +21,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
@@ -41,7 +42,7 @@ final class IndustryResultCard {
     private static final int SPENDING = 2;
     private static final int COLUMN_GAP = 32;
 
-    private final CardPanel card = new CardPanel(new GridBagLayout());
+    private final CardPanel card = new CardPanel(Layouts.gridBag());
     private Line makes;
     private List<List<Line>> groups;
     private int twoColumnWidth;
@@ -56,6 +57,11 @@ final class IndustryResultCard {
                 if (groups != null && fitsTwoColumns() != twoColumns) {
                     render();
                 }
+            }
+        });
+        Scale.onChange(card, "columns", grown -> {
+            if (groups != null) {
+                render();
             }
         });
     }
@@ -100,7 +106,7 @@ final class IndustryResultCard {
         for (int i = 0; i < Math.max(first.size(), second.size()); i++) {
             gaps.add(startsGroup(first, i) || startsGroup(second, i));
         }
-        JPanel columns = new JPanel(new GridLayout(1, inTwo ? 2 : 1, COLUMN_GAP, 0));
+        JPanel columns = new JPanel(Layouts.grid(1, inTwo ? 2 : 1, COLUMN_GAP, 0));
         columns.setOpaque(false);
         columns.add(column(first, gaps));
         if (inTwo) {
@@ -130,7 +136,7 @@ final class IndustryResultCard {
     }
 
     private static JPanel column(List<Cell> cells, List<Boolean> gaps) {
-        JPanel column = new JPanel(new GridBagLayout());
+        JPanel column = new JPanel(Layouts.gridBag());
         column.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
         c.weightx = 1;
@@ -228,15 +234,14 @@ final class IndustryResultCard {
         label.setToolTipText(line.detail());
         value.setToolTipText(line.detail());
 
-        JPanel panel = new JPanel(new BorderLayout(16, 0));
+        JPanel panel = new JPanel(Layouts.border(16, 0));
         panel.setOpaque(false);
-        Border padding = BorderFactory.createEmptyBorder(5, 0, 5, 0);
+        Border padding = Borders.empty(5, 0, 5, 0);
         if (ruled) {
-            padding = BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(1, 0, 0, 0, faintLine()), padding);
+            padding = BorderFactory.createCompoundBorder(Borders.lines(1, 0, 0, 0, faintLine()), padding);
         }
         if (startsGroup) {
-            padding = BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0), padding);
+            padding = BorderFactory.createCompoundBorder(Borders.empty(6, 0, 0, 0), padding);
         }
         panel.setBorder(padding);
         panel.add(label, BorderLayout.WEST);

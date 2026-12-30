@@ -8,6 +8,7 @@ import com.evefarm.ui.base.BackgroundSaver;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -15,7 +16,6 @@ import javax.swing.JDialog;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +61,7 @@ final class AbyssIgnoredItemsDialog extends JDialog {
         EmptyHint.in(list, "Nothing is ignored.\nTo ignore an item, right-click it in the loot\nof a run and choose "
                 + "Always Ignore.");
         JScrollPane scroll = new JScrollPane(list);
-        scroll.setPreferredSize(new Dimension(380, 220));
+        Sizes.prefer(scroll, 380, 220);
 
         stopButton.setEnabled(false);
         stopButton.addActionListener(e -> stopIgnoring());

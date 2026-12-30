@@ -1,6 +1,8 @@
 package com.evefarm.ui.base;
 
-import javax.swing.BorderFactory;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -9,7 +11,6 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.GridBagLayout;
 import java.awt.event.KeyEvent;
 
 public final class Dialogs {
@@ -23,13 +24,13 @@ public final class Dialogs {
     }
 
     public static void fill(JDialog dialog, JComponent content, JComponent note, JPanel buttons) {
-        JPanel bottom = new JPanel(new BorderLayout(MARGIN, 0));
+        JPanel bottom = new JPanel(Layouts.border(MARGIN, 0));
         if (note != null) {
             bottom.add(note, BorderLayout.CENTER);
         }
         bottom.add(buttons, BorderLayout.EAST);
-        JPanel all = new JPanel(new BorderLayout(0, MARGIN));
-        all.setBorder(BorderFactory.createEmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
+        JPanel all = new JPanel(Layouts.border(0, MARGIN));
+        all.setBorder(Borders.empty(MARGIN, MARGIN, MARGIN, MARGIN));
         all.add(content, BorderLayout.CENTER);
         all.add(bottom, BorderLayout.SOUTH);
         dialog.setContentPane(all);
@@ -48,7 +49,7 @@ public final class Dialogs {
         JButton last = buttons[buttons.length - 1];
         dialog.getRootPane().registerKeyboardAction(e -> last.doClick(0),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
-        JPanel right = new JPanel(new GridBagLayout());
+        JPanel right = new JPanel(Layouts.gridBag());
         right.setOpaque(false);
         right.add(ButtonSizing.row(BUTTON_GAP, buttons));
         return right;

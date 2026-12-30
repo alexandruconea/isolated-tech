@@ -8,8 +8,11 @@ import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.ui.base.Mouse;
 import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.ScaledLook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import javax.swing.Icon;
 import javax.swing.JLabel;
@@ -38,6 +41,7 @@ import static com.evefarm.model.MarketTreeFixture.RIFTER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.SHIPS;
 import static com.evefarm.model.MarketTreeFixture.SLASHER_ITEM;
 import static com.evefarm.model.MarketTreeFixture.VARGUR_ITEM;
+import static com.evefarm.util.Elsewhere.inTheWindow;
 import static com.evefarm.util.Elsewhere.runInTheWindow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -100,6 +104,29 @@ class MarketTreeListTest {
     private Icon picture(String name) {
         return labels(name).stream().filter(label -> name.equals(label.getText())).findFirst().orElseThrow()
                 .getIcon();
+    }
+
+    private List<Integer> placeOf(String name) {
+        return inTheWindow(() -> {
+            List<JLabel> labels = labels(name);
+            Container row = labels.getFirst().getParent();
+            row.setSize(list.getWidth(), list.getFixedCellHeight());
+            row.doLayout();
+            return List.of(list.getFixedCellHeight(), labels.get(0).getX(), labels.get(1).getX());
+        });
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void itsRowsAreTwiceAsLargeInAnAppThatIs() {
+        Scale.drawnElsewhere(list);
+        runInTheWindow(() -> click("Ships"));
+        List<Integer> before = placeOf("Frigates");
+
+        ScaledLook.scale(200);
+        assertEquals(before.stream().map(place -> 2 * place).toList(), placeOf("Frigates"));
+        ScaledLook.scale(100);
+        assertEquals(before, placeOf("Frigates"));
     }
 
     @Test

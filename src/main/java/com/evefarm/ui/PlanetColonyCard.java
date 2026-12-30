@@ -11,15 +11,15 @@ import com.evefarm.service.PlanetPlan.Colony;
 import com.evefarm.ui.CardParts.Column;
 import com.evefarm.ui.CardParts.FixedWidth;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.List;
@@ -61,7 +61,7 @@ final class PlanetColonyCard {
         section(body, "Bring " + everyVisit(), design.brought(), this::carried);
         section(body, "Take " + everyVisit(), design.takenAway(), this::carried);
 
-        CardPanel card = new CardPanel(new BorderLayout(0, SECTION_GAP));
+        CardPanel card = new CardPanel(Layouts.border(0, SECTION_GAP));
         card.add(body, BorderLayout.NORTH);
         card.add(footer(design), BorderLayout.SOUTH);
         return new FixedWidth(card, WIDTH);
@@ -134,12 +134,12 @@ final class PlanetColonyCard {
         Column footer = new Column();
         footer.stack(buildings, 0);
         footer.stack(loads(design), 0);
-        footer.setBorder(BorderFactory.createEmptyBorder(0, 0, PADDING, 0));
+        footer.setBorder(Borders.empty(0, 0, PADDING, 0));
         return footer;
     }
 
     private static JComponent loads(ColonyDesign design) {
-        JPanel loads = transparent(new JPanel(new GridBagLayout()));
+        JPanel loads = transparent(new JPanel(Layouts.gridBag()));
         addLoad(loads, "CPU", design.cpu(), design.site().commandCenter().cpu(), "tf");
         addLoad(loads, "Power", design.power(), design.site().commandCenter().power(), "MW");
         return loads;

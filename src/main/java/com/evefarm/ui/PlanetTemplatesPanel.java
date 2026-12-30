@@ -21,6 +21,8 @@ import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Browser;
 import com.evefarm.util.Text;
 
@@ -274,14 +276,14 @@ final class PlanetTemplatesPanel extends TabPanel {
         second.add(OreTermsBar.part("Built by", builderCombo));
         second.add(OreTermsBar.part("Show", shownCombo));
         second.add(WrapFlowLayout.group(onlyFittingBox));
-        JPanel notes = new JPanel(new BorderLayout(0, 2));
-        notes.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
+        JPanel notes = new JPanel(Layouts.border(0, 2));
+        notes.setBorder(Borders.empty(0, 6, 0, 0));
         status.setForeground(UiColors.muted());
         folderLabel.setForeground(UiColors.muted());
         notes.add(folderLabel, BorderLayout.NORTH);
         notes.add(status, BorderLayout.SOUTH);
         JPanel bar = new JPanel(new BorderLayout());
-        bar.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 12));
+        bar.setBorder(Borders.empty(4, 6, 4, 12));
         bar.add(first, BorderLayout.NORTH);
         bar.add(second, BorderLayout.CENTER);
         bar.add(notes, BorderLayout.SOUTH);

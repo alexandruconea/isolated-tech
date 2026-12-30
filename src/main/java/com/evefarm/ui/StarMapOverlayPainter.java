@@ -243,7 +243,7 @@ final class StarMapOverlayPainter {
 
     void paint(BufferedImage image, double pixels) {
         Color shade = UiColors.withAlpha(SHADE, 255 * settings.get(size, Dial.DARKNESS) / 100);
-        Shape box = Shapes.box(0.5, 0.5, width - 1.0, height - 1.0, CORNER);
+        Shape box = Shapes.boxAt100(0.5, 0.5, width - 1.0, height - 1.0, CORNER);
         Graphics2D g = image.createGraphics();
         g.setComposite(AlphaComposite.Src);
         g.setColor(soft ? shade : NO_COLOR);

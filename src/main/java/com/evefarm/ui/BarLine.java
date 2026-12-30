@@ -14,6 +14,9 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 
+import static com.evefarm.ui.scale.Scale.px;
+import static com.evefarm.ui.scale.Scale.thin;
+
 final class BarLine {
 
     static final int ABOVE = 36;
@@ -32,16 +35,17 @@ final class BarLine {
 
     static void paint(Graphics g, int y, int width) {
         g.setColor(color());
-        g.fillRect(0, y, width, 1);
+        g.fillRect(0, y, width, thin(1));
     }
 
     static void paintAlong(JComponent bar, Graphics g) {
-        paint(g, bar.getHeight() - ROOM, bar.getWidth());
+        paint(g, bar.getHeight() - px(ROOM), bar.getWidth());
     }
 
     static void paintBetweenGroups(JComponent gap, Graphics g) {
         g.setColor(color());
-        g.fillRect(gap.getWidth() / 2, (gap.getHeight() - ROOM - BETWEEN_GROUPS) / 2 + 1, 1, BETWEEN_GROUPS);
+        int tall = px(BETWEEN_GROUPS);
+        g.fillRect(gap.getWidth() / 2, (gap.getHeight() - px(ROOM) - tall) / 2 + 1, thin(1), tall);
     }
 
     private static Color color() {
@@ -53,17 +57,17 @@ final class BarLine {
     }
 
     static void lightUnder(JComponent part, Graphics g, float level) {
-        int line = part.getHeight() - (carries(part) ? ROOM : ROOM_OF_A_BUTTON);
-        int side = Math.clamp((part.getWidth() - NARROWEST_LIGHT) / 2, 0, SIDE);
+        int line = part.getHeight() - px(carries(part) ? ROOM : ROOM_OF_A_BUTTON);
+        int side = Math.clamp((part.getWidth() - px(NARROWEST_LIGHT)) / 2, 0, px(SIDE));
         light(g, side, line, part.getWidth() - 2 * side, level);
     }
 
     static void mark(Graphics g, int x, int y, int width) {
-        Glow.line((Graphics2D) g, Icons.accent(), x, y - 1, width, 1);
+        Glow.line((Graphics2D) g, Icons.accent(), x, y - thin(1), width, 1);
     }
 
     static void markUnder(JComponent part, Graphics g) {
-        mark(g, SIDE, part.getHeight() - ROOM, part.getWidth() - 2 * SIDE);
+        mark(g, px(SIDE), part.getHeight() - px(ROOM), part.getWidth() - 2 * px(SIDE));
     }
 
     static Color nameAt(float level) {

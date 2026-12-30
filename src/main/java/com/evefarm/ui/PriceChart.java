@@ -5,11 +5,11 @@ import com.evefarm.model.PriceDay;
 import com.evefarm.service.PriceCurve;
 import com.evefarm.service.PriceTrend.ForecastPoint;
 import com.evefarm.service.PriceTrend.Point;
+import com.evefarm.ui.base.Drawing;
 import com.evefarm.ui.base.IconRow;
 import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
-import com.formdev.flatlaf.ui.FlatUIUtils;
 import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.panel.AbstractOverlay;
@@ -17,15 +17,12 @@ import org.jfree.chart.panel.Overlay;
 import org.jfree.chart.ui.RectangleInsets;
 import org.jfree.data.Range;
 
-import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
@@ -289,43 +286,40 @@ final class PriceChart extends CardPanel {
         }
     }
 
-    private record Key(PriceLayer layer) implements Icon {
+    private record Key(PriceLayer layer) implements Drawing {
 
         private static final int WIDTH = 18;
         private static final int HEIGHT = 12;
         private static final int[] BARS = {5, 9, 7, 12};
 
         @Override
-        public void paintIcon(Component component, Graphics graphics, int x, int y) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            FlatUIUtils.setRenderingHints(g);
+        public void draw(Graphics2D g) {
             g.setColor(layer.color());
             switch (layer) {
-                case RANGE -> g.fill(new Rectangle2D.Double(x, y + 1.0, WIDTH, HEIGHT - 2.0));
+                case RANGE -> g.fill(new Rectangle2D.Double(0, 1, WIDTH, HEIGHT - 2.0));
                 case VOLUME -> {
                     for (int i = 0; i < BARS.length; i++) {
-                        g.fill(new Rectangle2D.Double(x + i * 5.0, y + HEIGHT - BARS[i], 3, BARS[i]));
+                        g.fill(new Rectangle2D.Double(i * 5.0, HEIGHT - BARS[i], 3, BARS[i]));
                     }
                 }
-                case FORECAST -> line(g, x, y, new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0f,
+                case FORECAST -> line(g, new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0f,
                         new float[]{1f, 5f}, 0f));
-                default -> line(g, x, y, new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                default -> line(g, new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             }
-            g.dispose();
         }
 
-        private static void line(Graphics2D g, int x, int y, BasicStroke stroke) {
+        private static void line(Graphics2D g, BasicStroke stroke) {
             g.setStroke(stroke);
-            g.draw(new Line2D.Double(x + 1.5, y + HEIGHT / 2.0, x + WIDTH - 1.5, y + HEIGHT / 2.0));
+            g.draw(new Line2D.Double(1.5, HEIGHT / 2.0, WIDTH - 1.5, HEIGHT / 2.0));
         }
 
         @Override
-        public int getIconWidth() {
+        public int width() {
             return WIDTH;
         }
 
         @Override
-        public int getIconHeight() {
+        public int height() {
             return HEIGHT;
         }
     }

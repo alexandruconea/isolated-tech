@@ -14,10 +14,11 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -26,7 +27,6 @@ import javax.swing.JPanel;
 import javax.swing.JSlider;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -140,7 +140,7 @@ public final class PlanetaryPanel extends TabPanel {
         marks.put(FAST_FORWARD_HOURS, new JLabel("+14d"));
         forwardSlider.setLabelTable(marks);
         forwardSlider.setPaintLabels(true);
-        forwardSlider.setPreferredSize(new Dimension(280, forwardSlider.getPreferredSize().height));
+        Sizes.preferWidth(forwardSlider, 280);
         forwardSlider.setToolTipText("See your colonies as they will be later, if you change nothing: what stops, "
                 + "what fills up and when");
         forwardSlider.getAccessibleContext().setAccessibleName("Fast-forward");
@@ -165,7 +165,7 @@ public final class PlanetaryPanel extends TabPanel {
         scopeLabel.setVisible(false);
 
         JPanel top = new JPanel(new BorderLayout());
-        top.setBorder(BorderFactory.createEmptyBorder(4, 6, 0, 10));
+        top.setBorder(Borders.empty(4, 6, 0, 10));
         top.add(filters, BorderLayout.NORTH);
         top.add(forward, BorderLayout.CENTER);
         top.add(notes, BorderLayout.SOUTH);

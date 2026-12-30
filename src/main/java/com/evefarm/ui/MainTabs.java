@@ -3,8 +3,10 @@ package com.evefarm.ui;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Shapes;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JComponent;
@@ -23,7 +25,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -31,6 +32,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class MainTabs {
 
@@ -96,8 +99,8 @@ final class MainTabs {
     }
 
     void squeeze(int missing) {
-        int needed = buttons.isEmpty() ? 0 : Math.clamp(Math.ceilDiv(missing, 2 * buttons.size()), 0,
-                SIDE_PADDING - LEAST_SIDE_PADDING);
+        int needed = buttons.isEmpty() ? 0 : (int) Math.clamp(Math.ceil(Scale.at100((double) missing)
+                / (2 * buttons.size())), 0, SIDE_PADDING - LEAST_SIDE_PADDING);
         if (needed != squeezed) {
             squeezed = needed;
             buttons.forEach(TabButton::pad);
@@ -176,7 +179,7 @@ final class MainTabs {
             public void popupMenuCanceled(PopupMenuEvent event) {
             }
         });
-        menu.show(button, 0, button.getHeight() - (Shapes.cutCorners() ? BarLine.BELOW : 0));
+        menu.show(button, 0, button.getHeight() - (Shapes.cutCorners() ? px(BarLine.BELOW) : 0));
     }
 
     private final class StripLayout extends BoxLayout {
@@ -220,14 +223,11 @@ final class MainTabs {
         private boolean named = true;
 
         TabButton(Tab tab) {
-            super(new BorderLayout(ARROW_GAP, 0));
+            super(Layouts.border(ARROW_GAP, 0));
             this.tab = tab;
             title = new JLabel(tab.label(), tab.icon(), SwingConstants.LEADING);
             title.setIconTextGap(ICON_TEXT_GAP);
-            Font font = UIManager.getFont("Menu.font");
-            if (font != null) {
-                title.setFont(font);
-            }
+            Scale.follow(title, "font", () -> title.setFont(UIManager.getFont("Menu.font")));
             title.setForeground(UiColors.themed("Menu.foreground", title.getForeground()));
             setOpaque(false);
             pad();
@@ -273,7 +273,7 @@ final class MainTabs {
 
         private void pad() {
             int side = SIDE_PADDING - squeezed;
-            setBorder(BorderFactory.createEmptyBorder(0, side, Shapes.cutCorners() ? BarLine.ROOM : 0, side));
+            setBorder(Borders.empty(0, side, Shapes.cutCorners() ? BarLine.ROOM : 0, side));
         }
 
         private void point(boolean pointed) {
@@ -304,20 +304,20 @@ final class MainTabs {
         }
 
         int width(boolean withName) {
-            int width = 2 * SIDE_PADDING + tab.icon().getIconWidth();
+            int width = 2 * px(SIDE_PADDING) + tab.icon().getIconWidth();
             if (withName) {
-                width += ICON_TEXT_GAP + title.getFontMetrics(title.getFont()).stringWidth(tab.label());
+                width += px(ICON_TEXT_GAP) + title.getFontMetrics(title.getFont()).stringWidth(tab.label());
             }
             if (hasPages()) {
-                width += ARROW_GAP + Icons.TAB_DROPDOWN.getIconWidth();
+                width += px(ARROW_GAP) + Icons.TAB_DROPDOWN.getIconWidth();
             }
             return width;
         }
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(width(named) - 2 * squeezed,
-                    Shapes.cutCorners() ? BarLine.ABOVE + BarLine.ROOM : TAB_HEIGHT);
+            return new Dimension(width(named) - 2 * (px(SIDE_PADDING) - px(SIDE_PADDING - squeezed)),
+                    Shapes.cutCorners() ? px(BarLine.ABOVE) + px(BarLine.ROOM) : px(TAB_HEIGHT));
         }
 
         @Override
@@ -356,7 +356,8 @@ final class MainTabs {
             TabBox.paint(g, 0, 0, getWidth(), getHeight(), this == buttons.getFirst());
             if (isSelected) {
                 g.setColor(accent);
-                g.fillRect(2, getHeight() - UNDERLINE_HEIGHT, getWidth() - 4, UNDERLINE_HEIGHT);
+                int tall = px(UNDERLINE_HEIGHT);
+                g.fillRect(px(2), getHeight() - tall, getWidth() - 2 * px(2), tall);
             }
         }
     }

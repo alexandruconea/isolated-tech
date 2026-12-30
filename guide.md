@@ -1000,6 +1000,7 @@ Open **Options > Settings...**.
 <img src="docs/images/settings.png" width="450" alt="The Settings window">
 
 - **Theme:** Light, in the style of Windows 11, Dark, EVE, New Eden, which looks like the windows of the game and uses its icons, Adwaita, the dark look of GNOME apps such as Files, or Denk, almost black with thin grey lines, where white shows what you chose. On Windows, **Windows Classic** brings back the older Windows look. Restart Isolated Tech to see the new theme.
+- **Scale:** how large everything in Isolated Tech is, from 100% to 200%. It changes as soon as you click **Save**, without a restart. The keys work in every window: **Ctrl** and **+** make everything larger, **Ctrl** and **−** make it smaller, and **Ctrl** and **0** bring back 100%. Only the scales at which the app fits on your screen are listed. The overlay of the [map](#map) keeps its own size, and with **Windows Classic** everything has the size Windows gives it.
 - **Price provider:** where prices come from:
   - **CCP (ESI, global average)**: EVE's own average price across all markets;
   - **Fuzzwork (Jita 4-4 sell price)**: prices from the Jita 4-4 market;

@@ -11,6 +11,8 @@ import java.awt.Graphics;
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class NewEdenTabbedPaneUI extends FlatTabbedPaneUI {
 
     private static final int SIDE = 12;
@@ -54,18 +56,18 @@ public final class NewEdenTabbedPaneUI extends FlatTabbedPaneUI {
 
     @Override
     protected void paintContentBorder(Graphics g, int tabPlacement, int selectedIndex) {
-        BarLine.paint(g, bottomOfTheTabs() - BarLine.ROOM, tabPane.getWidth());
+        BarLine.paint(g, bottomOfTheTabs() - px(BarLine.ROOM), tabPane.getWidth());
     }
 
     @Override
     protected void paintTabBorder(Graphics g, int tabPlacement, int tab, int x, int y, int width, int height,
                                   boolean isSelected) {
         boolean inUse = isSelected && FlatUIUtils.isPermanentFocusOwner(tabPane);
-        BarLine.light(g, x + SIDE, y + height - BarLine.ROOM, width - 2 * SIDE, inUse ? 1 : level(tab));
+        BarLine.light(g, x + px(SIDE), y + height - px(BarLine.ROOM), width - 2 * px(SIDE), inUse ? 1 : level(tab));
     }
 
     @Override
     protected void paintTabSelection(Graphics g, int tabPlacement, int tab, int x, int y, int width, int height) {
-        BarLine.mark(g, x + SIDE, y + height - BarLine.ROOM, width - 2 * SIDE);
+        BarLine.mark(g, x + px(SIDE), y + height - px(BarLine.ROOM), width - 2 * px(SIDE));
     }
 }

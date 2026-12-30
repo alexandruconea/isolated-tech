@@ -166,6 +166,7 @@ class StarMapPanelTest {
         when(jumpService.savedShips()).thenAnswer(call -> ships.call());
         when(jumpService.pilots()).thenAnswer(call -> pilots);
         when(icons.liveImage(any(), anyInt())).thenReturn(Swatch.dot(Color.RED));
+        when(icons.drawnImage(any(), anyInt())).thenReturn(Swatch.dot(Color.RED));
         when(autopilotService.send(anyLong(), any(), anyBoolean()))
                 .thenAnswer(call -> call.<List<Long>>getArgument(1).size());
     }

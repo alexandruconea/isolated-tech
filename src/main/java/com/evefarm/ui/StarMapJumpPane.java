@@ -19,6 +19,9 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
@@ -33,7 +36,6 @@ import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -134,7 +136,7 @@ final class StarMapJumpPane extends JPanel {
         clearButton.addActionListener(e -> actions.change(this::clear));
         copyButton.setToolTipText("Copy the stops of this way");
 
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         addRow(form, 0, "From:", fromField);
         addRow(form, 1, "To:", toField);
         addRow(form, 2, "Through:", throughField);
@@ -144,7 +146,7 @@ final class StarMapJumpPane extends JPanel {
 
         JPanel content = new ScrolledPanel(null);
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
+        content.setBorder(Borders.empty(GAP, GAP, GAP, GAP));
         StarMapSystemPane.add(content, form, 0);
         StarMapSystemPane.add(content, ButtonSizing.row(6, swapButton, clearButton, copyButton), GAP);
         StarMapSystemPane.add(content, settings, GAP);
@@ -157,7 +159,7 @@ final class StarMapJumpPane extends JPanel {
         JScrollPane scroll = new JScrollPane(content, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        Sizes.step(scroll, 16);
         add(scroll);
     }
 

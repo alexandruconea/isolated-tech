@@ -10,11 +10,12 @@ import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.DateUtil;
 import com.formdev.flatlaf.FlatLaf;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -152,13 +153,13 @@ public final class AbyssPanel extends TabPanel {
 
         JPanel runButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         runButtons.add(ButtonSizing.row(6, addButton, editButton, deleteButton));
-        runButtons.add(Box.createHorizontalStrut(6));
+        runButtons.add(Gaps.across(6));
         runButtons.add(ignoredButton);
-        JPanel runsTop = new JPanel(new BorderLayout(0, 6));
+        JPanel runsTop = new JPanel(Layouts.border(0, 6));
         runsTop.add(runButtons, BorderLayout.NORTH);
         runsTop.add(filterBarContainer, BorderLayout.CENTER);
-        JPanel runsPanel = new JPanel(new BorderLayout(0, 6));
-        runsPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
+        JPanel runsPanel = new JPanel(Layouts.border(0, 6));
+        runsPanel.setBorder(Borders.empty(8, 8, 4, 8));
         runsPanel.add(runsTop, BorderLayout.NORTH);
         runsPanel.add(new JScrollPane(table), BorderLayout.CENTER);
         runsPanel.add(countLabel, BorderLayout.SOUTH);

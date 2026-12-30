@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class IconRow implements Icon {
 
     private static final int GAP = 4;
@@ -31,13 +33,13 @@ public final class IconRow implements Icon {
         int left = x;
         for (Icon icon : icons) {
             icon.paintIcon(component, graphics, left, y + (height - icon.getIconHeight()) / 2);
-            left += icon.getIconWidth() + GAP;
+            left += icon.getIconWidth() + px(GAP);
         }
     }
 
     @Override
     public int getIconWidth() {
-        return icons.stream().mapToInt(Icon::getIconWidth).sum() + GAP * (icons.size() - 1);
+        return icons.stream().mapToInt(Icon::getIconWidth).sum() + px(GAP) * (icons.size() - 1);
     }
 
     @Override

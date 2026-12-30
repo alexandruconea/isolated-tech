@@ -2,8 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -22,8 +23,8 @@ final class TileLine extends Tile {
     private final JPanel texts = new JPanel(new GridLayout(0, 1));
 
     TileLine(Icon icon, String title, String below) {
-        super(new BorderLayout(GAP, 0));
-        setBorder(BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING));
+        super(Layouts.border(GAP, 0));
+        setBorder(Borders.empty(PADDING, PADDING, PADDING, PADDING));
         for (JLabel label : List.of(name, detail)) {
             label.putClientProperty("html.disable", Boolean.TRUE);
         }

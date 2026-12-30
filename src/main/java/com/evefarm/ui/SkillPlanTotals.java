@@ -6,12 +6,12 @@ import com.evefarm.service.InjectorCalculator;
 import com.evefarm.service.PlanCosts;
 import com.evefarm.service.PriceService;
 import com.evefarm.ui.base.BackgroundLoader;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.IskFormatter;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import java.awt.GridLayout;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,8 +32,8 @@ final class SkillPlanTotals {
     }
 
     JPanel lines() {
-        JPanel lines = new JPanel(new GridLayout(0, 1, 0, 2));
-        lines.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        JPanel lines = new JPanel(Layouts.grid(0, 1, 0, 2));
+        lines.setBorder(Borders.empty(4, 0, 0, 0));
         lines.add(totalsLabel);
         lines.add(booksLabel);
         lines.add(injectorsLabel);

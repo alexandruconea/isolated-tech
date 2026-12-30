@@ -6,6 +6,8 @@ import javax.swing.SwingConstants;
 import java.awt.Dimension;
 import java.awt.Graphics;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class FoldButton extends JToggleButton {
 
     private static final int GAP = 6;
@@ -18,7 +20,7 @@ public final class FoldButton extends JToggleButton {
     @Override
     public Dimension getPreferredSize() {
         Dimension size = super.getPreferredSize();
-        return new Dimension(size.width + GAP + Icons.DROPDOWN.getIconWidth(), size.height);
+        return new Dimension(size.width + px(GAP) + Icons.DROPDOWN.getIconWidth(), size.height);
     }
 
     @Override

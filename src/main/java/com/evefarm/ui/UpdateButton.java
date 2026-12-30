@@ -1,7 +1,10 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Drawing;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Sizes;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.Icon;
@@ -11,8 +14,6 @@ import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -22,11 +23,12 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.time.Instant;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class UpdateButton extends JButton {
 
     private static final int ICON_SIZE = 20;
     private static final Icon IDLE = FontAwesome.bar("arrows-rotate", ICON_SIZE);
-    private static final Dimension SIZE = new Dimension(34, 30);
 
     private final DataUpdater updater;
     private final Timer spin = new Timer(40, e -> turn());
@@ -35,9 +37,7 @@ final class UpdateButton extends JButton {
 
     UpdateButton(DataUpdater updater) {
         this.updater = updater;
-        Icon icon = new StateIcon();
-        setIcon(icon);
-        setDisabledIcon(icon);
+        show(IDLE);
         setForeground(UIManager.getColor("Menu.foreground"));
         setFocusable(false);
         setRolloverEnabled(true);
@@ -46,9 +46,7 @@ final class UpdateButton extends JButton {
             setContentAreaFilled(false);
             setBorderPainted(false);
         }
-        setPreferredSize(SIZE);
-        setMinimumSize(SIZE);
-        setMaximumSize(SIZE);
+        Sizes.fix(this, 34, 30);
         addActionListener(e -> updater.update(updater.readyKeys(Instant.now()), false));
         updater.addListener(this::refresh);
         countdown.start();
@@ -61,10 +59,15 @@ final class UpdateButton extends JButton {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(new Color(0, 0, 0, getModel().isPressed() ? 34 : 18));
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), px(8), px(8));
             g2.dispose();
         }
         super.paintComponent(g);
+    }
+
+    private void show(Icon icon) {
+        setIcon(icon);
+        setDisabledIcon(icon);
     }
 
     private void turn() {
@@ -78,11 +81,12 @@ final class UpdateButton extends JButton {
         if (busy != spin.isRunning()) {
             if (busy) {
                 spin.start();
+                show(new Turning());
             } else {
                 spin.stop();
                 angle = 0;
+                show(IDLE);
             }
-            repaint();
         }
         setEnabled(!busy && !updater.readyKeys(now).isEmpty());
         String tip = updater.status(now);
@@ -96,34 +100,26 @@ final class UpdateButton extends JButton {
         }
     }
 
-    private final class StateIcon implements Icon {
+    private final class Turning implements Drawing {
 
         @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g2.translate(x, y);
-            if (updater.busy()) {
-                Color accent = Icons.accent();
-                g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g2.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 60));
-                g2.draw(new Ellipse2D.Double(2.5, 2.5, 15, 15));
-                g2.setColor(accent);
-                g2.draw(new Arc2D.Double(2.5, 2.5, 15, 15, 90 - angle, 110, Arc2D.OPEN));
-            } else {
-                IDLE.paintIcon(c, g2, 0, 0);
-            }
-            g2.dispose();
+        public void draw(Graphics2D g) {
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            Color accent = Icons.accent();
+            g.setColor(UiColors.withAlpha(accent, 60));
+            g.draw(new Ellipse2D.Double(2.5, 2.5, 15, 15));
+            g.setColor(accent);
+            g.draw(new Arc2D.Double(2.5, 2.5, 15, 15, 90 - angle, 110, Arc2D.OPEN));
         }
 
         @Override
-        public int getIconWidth() {
+        public int width() {
             return ICON_SIZE;
         }
 
         @Override
-        public int getIconHeight() {
+        public int height() {
             return ICON_SIZE;
         }
     }

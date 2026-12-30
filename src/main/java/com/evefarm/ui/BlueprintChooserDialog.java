@@ -11,6 +11,8 @@ import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.TileList;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.Completions;
 import com.evefarm.util.Text;
 
@@ -26,7 +28,6 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.List;
 import java.util.Locale;
@@ -51,7 +52,7 @@ final class BlueprintChooserDialog extends JDialog {
                 choice.groupName()));
         buildUi();
         filter();
-        setSize(new Dimension(560, 600));
+        setSize(Scale.size(560, 600));
         setLocationRelativeTo(owner);
     }
 
@@ -94,7 +95,7 @@ final class BlueprintChooserDialog extends JDialog {
 
         chooseButton.setEnabled(false);
         chooseButton.addActionListener(e -> accept());
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(searchField, BorderLayout.NORTH);
         content.add(new JScrollPane(list), BorderLayout.CENTER);
         Dialogs.fill(this, content, countLabel, Dialogs.confirming(this, chooseButton, Dialogs.cancel(this)));

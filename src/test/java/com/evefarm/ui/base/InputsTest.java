@@ -1,14 +1,17 @@
 package com.evefarm.ui.base;
 
+import com.evefarm.ui.scale.ScaledLook;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatDarkLaf;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import javax.swing.JFormattedTextField;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.LookAndFeel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -54,6 +57,39 @@ class InputsTest {
             assertEquals(2_500.0, typed(spinner, "2,500"), tag);
             assertNull(typed(spinner, "2.5"), tag);
         });
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void amountsAndSearchFieldsAreTheSameInALargerApp() {
+        JSpinner spinner = new JSpinner(new SpinnerNumberModel(1_234_567.5, 0.0, 1e15, 1_000.0));
+        Inputs.amount(spinner, "ISK");
+        JTextField search = new JTextField(4);
+        Inputs.search(search, HINT);
+        int columns = search.getColumns();
+
+        ScaledLook.scale(150);
+        assertFalse(Arrays.stream(spinner.getComponents()).anyMatch(c -> c.getName() != null
+                && c.getName().startsWith("Spinner.") && c.getName().endsWith("Button")));
+        assertEquals(SwingConstants.RIGHT, field(spinner).getHorizontalAlignment());
+        assertEquals("1,234,567.5", field(spinner).getText());
+        assertTrue(search.getPreferredSize().width > search.getFontMetrics(search.getFont()).stringWidth(HINT));
+
+        ScaledLook.scale(100);
+        assertEquals(columns, search.getColumns());
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void aSearchFieldHasTheColumnsOfOneMadeAtThatScale() {
+        JTextField field = new JTextField(4);
+        Inputs.search(field, HINT);
+        for (int percent : new int[]{110, 125, 150, 175, 200, 100}) {
+            ScaledLook.scale(percent);
+            JTextField made = new JTextField(4);
+            Inputs.search(made, HINT);
+            assertEquals(made.getColumns(), field.getColumns(), percent + "%");
+        }
     }
 
     @Test

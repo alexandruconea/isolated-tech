@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -8,15 +10,16 @@ import javax.swing.JPanel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class CardParts {
 
     static final int GAP = 8;
 
     static JPanel row(JComponent west, JComponent center, JComponent east) {
-        JPanel row = transparent(new JPanel(new BorderLayout(GAP, 0)));
+        JPanel row = transparent(new JPanel(Layouts.border(GAP, 0)));
         if (west != null) {
             row.add(west, BorderLayout.WEST);
         }
@@ -35,7 +38,7 @@ final class CardParts {
     }
 
     static void shrinkable(JLabel label) {
-        label.setMinimumSize(new Dimension(0, label.getPreferredSize().height));
+        Sizes.leastWidth(label, 0);
     }
 
     static JLabel muted(JLabel label) {
@@ -53,7 +56,7 @@ final class CardParts {
         private final GridBagConstraints constraints = new GridBagConstraints();
 
         Column() {
-            super(new GridBagLayout());
+            super(Layouts.gridBag());
             setOpaque(false);
             constraints.gridx = 0;
             constraints.weightx = 1;
@@ -79,7 +82,7 @@ final class CardParts {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(width, super.getPreferredSize().height);
+            return new Dimension(px(width), super.getPreferredSize().height);
         }
     }
 

@@ -7,6 +7,7 @@ import com.evefarm.service.MarketOrderService;
 import com.evefarm.service.TableServices;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
@@ -126,7 +127,7 @@ public final class MarketOrdersPanel extends TabPanel {
         table = new JTable();
         orderCountLabel = UiColors.mutedLabel("0 orders");
         showClosedCheckBox = new JCheckBox("Show closed orders");
-        bottomBar = new JPanel(new BorderLayout(12, 0));
+        bottomBar = new JPanel(Layouts.border(12, 0));
         bottomBar.add(orderCountLabel, BorderLayout.CENTER);
         bottomBar.add(showClosedCheckBox, BorderLayout.EAST);
 

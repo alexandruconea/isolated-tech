@@ -15,6 +15,9 @@ import java.awt.Insets;
 import java.awt.Shape;
 import java.awt.geom.Line2D;
 
+import static com.evefarm.ui.scale.Scale.px;
+import static com.evefarm.ui.scale.Scale.thin;
+
 final class NewEdenCardBorder extends EmptyBorder {
 
     private static final int CORNER = 14;
@@ -26,10 +29,17 @@ final class NewEdenCardBorder extends EmptyBorder {
     }
 
     @Override
+    public Insets getBorderInsets(Component card, Insets insets) {
+        insets.set(px(top), px(left), px(bottom), px(right));
+        return insets;
+    }
+
+    @Override
     public void paintBorder(Component card, Graphics graphics, int x, int y, int width, int height) {
         Graphics2D g = (Graphics2D) graphics.create();
         FlatUIUtils.setRenderingHints(g);
-        Shape box = Shapes.cutBox(x + 0.5, y + 0.5, width - 1, height - 1, CORNER);
+        Shape box = Shapes.edge(x, y, width, height, CORNER);
+        g.setStroke(Shapes.thinLine());
         Color accent = Icons.accent();
         g.setColor(UiColors.withAlpha(Color.WHITE, GLASS));
         g.fill(box);
@@ -37,10 +47,11 @@ final class NewEdenCardBorder extends EmptyBorder {
         g.draw(box);
         g.setPaint(new GradientPaint(x, 0, UiColors.withAlpha(accent, LIT), x + Math.max(1, width * 0.7f), 0,
                 UiColors.withAlpha(accent, 0)));
-        g.fillRect(x, y, width, 1);
+        g.fillRect(x, y, width, thin(1));
         g.setColor(UiColors.withAlpha(accent, LIT));
-        g.draw(new Line2D.Double(x + width - 0.5, y + height - 0.5 - CORNER, x + width - 0.5 - CORNER,
-                y + height - 0.5));
+        double right = x + width - thin(1) / 2.0;
+        double bottom = y + height - thin(1) / 2.0;
+        g.draw(new Line2D.Double(right, bottom - px(CORNER), right - px(CORNER), bottom));
         g.dispose();
     }
 }

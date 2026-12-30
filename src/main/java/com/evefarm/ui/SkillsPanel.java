@@ -24,6 +24,8 @@ import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.ColumnVisibilitySupport;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -459,8 +461,8 @@ public final class SkillsPanel extends TabPanel {
                 importButton, queueButton, exportButton)) {
             planToolbar.add(button);
         }
-        JPanel right = new JPanel(new BorderLayout(0, 2));
-        right.setBorder(BorderFactory.createEmptyBorder(0, 4, 8, 8));
+        JPanel right = new JPanel(Layouts.border(0, 2));
+        right.setBorder(Borders.empty(0, 4, 8, 8));
         right.add(planToolbar, BorderLayout.NORTH);
         right.add(new JScrollPane(table), BorderLayout.CENTER);
         right.add(totals.lines(), BorderLayout.SOUTH);

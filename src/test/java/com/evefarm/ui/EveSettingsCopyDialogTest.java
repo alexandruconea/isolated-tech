@@ -7,9 +7,11 @@ import com.evefarm.model.EveCharacter;
 import com.evefarm.service.EntityNameCacheService;
 import com.evefarm.service.EveSettingsService;
 import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.ScaledLook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
@@ -17,6 +19,7 @@ import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,6 +31,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.IntStream;
 
+import static com.evefarm.util.Elsewhere.inTheWindow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -99,7 +103,7 @@ class EveSettingsCopyDialogTest {
     }
 
     private String status() {
-        return Parts.all(dialog, JTextArea.class).getFirst().getText();
+        return Parts.all(dialog, JTextArea.class).getLast().getText();
     }
 
     private List<String> choices(int combo) {
@@ -161,6 +165,39 @@ class EveSettingsCopyDialogTest {
         assertEquals(List.of("Aurelia Vex (1)"), choices(1));
         assertEquals(folder.toString(), settings.get(SettingsDao.EVE_SETTINGS_DIRECTORY).orElseThrow());
         Parts.until(() -> Parts.button(dialog, "Copy Settings").isEnabled(), this::status);
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void theAccountsAndTheHintCanBeReadAtEveryScale() throws Exception {
+        Path root = folder("eve", 1, 2);
+        for (long account : ACCOUNTS.keySet()) {
+            Files.writeString(root.resolve("settings_Default/core_user_" + account + ".dat"), "keys");
+        }
+        open(root);
+        until("Select a source and a target.");
+        Dimension before = inTheWindow(dialog::getSize);
+        assertReadable();
+
+        for (int percent : AppScale.choices()) {
+            ScaledLook.scale(percent);
+            assertReadable();
+        }
+        ScaledLook.scale(100);
+        assertReadable();
+        assertEquals(before, inTheWindow(dialog::getSize));
+    }
+
+    private void assertReadable() {
+        List<JComboBox> boxes = Parts.all(dialog, JComboBox.class);
+        for (JComboBox<?> accounts : List.of(boxes.get(4), boxes.get(5))) {
+            int needs = inTheWindow(() -> accounts.getUI().getPreferredSize(accounts)).width;
+            assertEquals(ACCOUNTS.size(), accounts.getItemCount());
+            assertTrue(accounts.getWidth() >= needs, () -> accounts.getWidth() + " of " + needs);
+        }
+        JTextArea hint = Parts.all(dialog, JTextArea.class).getFirst();
+        assertTrue(hint.getText().startsWith("Keyboard shortcuts are saved per account. Pick"), hint.getText());
+        assertTrue(hint.getHeight() >= inTheWindow(hint::getPreferredSize).height);
     }
 
     @Test

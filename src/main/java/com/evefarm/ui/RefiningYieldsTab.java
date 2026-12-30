@@ -6,8 +6,8 @@ import com.evefarm.service.RefiningService;
 import com.evefarm.service.RefiningService.Refiner;
 import com.evefarm.service.TableServices;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -35,7 +35,7 @@ final class RefiningYieldsTab extends JPanel {
         support.setEmptyText("Your characters' skills show up here once you run Update > Skills.");
         support.init();
         refinery.setForeground(UiColors.muted());
-        refinery.setBorder(BorderFactory.createEmptyBorder(8, 8, 2, 8));
+        refinery.setBorder(Borders.empty(8, 8, 2, 8));
         add(refinery, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
         reload();

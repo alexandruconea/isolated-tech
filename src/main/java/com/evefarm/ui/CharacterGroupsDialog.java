@@ -7,6 +7,9 @@ import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -21,7 +24,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -67,8 +69,8 @@ final class CharacterGroupsDialog extends JDialog {
         renameButton.addActionListener(e -> renameGroup());
         deleteButton.addActionListener(e -> deleteGroup());
         JScrollPane listScroll = new JScrollPane(list);
-        listScroll.setPreferredSize(new Dimension(200, 260));
-        JPanel left = new JPanel(new BorderLayout(0, 6));
+        Sizes.prefer(listScroll, 200, 260);
+        JPanel left = new JPanel(Layouts.border(0, 6));
         left.add(listScroll, BorderLayout.CENTER);
         left.add(ButtonSizing.row(6, newButton, renameButton, deleteButton), BorderLayout.SOUTH);
 
@@ -83,7 +85,7 @@ final class CharacterGroupsDialog extends JDialog {
         }
         if (!corporations.isEmpty()) {
             JLabel heading = Titles.section("Corporations");
-            heading.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
+            heading.setBorder(Borders.empty(10, 0, 4, 0));
             members.add(heading);
         }
         for (Corporation corporation : corporations) {
@@ -96,14 +98,14 @@ final class CharacterGroupsDialog extends JDialog {
             members.add(box);
         }
         JScrollPane membersScroll = new JScrollPane(members);
-        membersScroll.setPreferredSize(new Dimension(240, 260));
+        Sizes.prefer(membersScroll, 240, 260);
         membersScroll.setBorder(BorderFactory.createEmptyBorder());
-        JPanel right = new JPanel(new BorderLayout(0, 6));
+        JPanel right = new JPanel(Layouts.border(0, 6));
         right.add(Titles.section(corporations.isEmpty() ? "Characters in the group" : "In the group"),
                 BorderLayout.NORTH);
         right.add(membersScroll, BorderLayout.CENTER);
 
-        JPanel content = new JPanel(new BorderLayout(12, 0));
+        JPanel content = new JPanel(Layouts.border(12, 0));
         content.add(left, BorderLayout.CENTER);
         content.add(right, BorderLayout.EAST);
         Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));

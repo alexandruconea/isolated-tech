@@ -12,6 +12,8 @@ import com.evefarm.ui.StarMapOverlaySettings.Size;
 import com.evefarm.ui.StarMapOverlaySettings.When;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Text;
 
 import javax.swing.ButtonGroup;
@@ -25,11 +27,9 @@ import javax.swing.JRadioButton;
 import javax.swing.JSlider;
 import javax.swing.KeyStroke;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -76,7 +76,7 @@ final class StarMapOverlayPane extends ScrolledPanel {
     private boolean filling;
 
     StarMapOverlayPane(StarMapOverlaySettings settings, Actions actions) {
-        super(new GridBagLayout());
+        super(Layouts.gridBag());
         this.settings = settings;
         this.actions = actions;
         GridBagConstraints c = new GridBagConstraints();
@@ -208,14 +208,14 @@ final class StarMapOverlayPane extends ScrolledPanel {
                 + "stays as it is");
         clear.addActionListener(e -> actions.clearWay());
         shown.add(() -> clear.setEnabled(actions.hasWay()));
-        JPanel both = new JPanel(new BorderLayout(2 * GAP, 0));
+        JPanel both = new JPanel(Layouts.border(2 * GAP, 0));
         both.add(check("The way to your destination", Part.WAY), BorderLayout.CENTER);
         both.add(clear, BorderLayout.EAST);
         return both;
     }
 
     private JComponent sizes() {
-        JPanel both = new JPanel(new BorderLayout(GAP, 0));
+        JPanel both = new JPanel(Layouts.border(GAP, 0));
         ButtonGroup group = new ButtonGroup();
         for (Size size : Size.values()) {
             JRadioButton radio = new JRadioButton(size.toString());
@@ -240,7 +240,7 @@ final class StarMapOverlayPane extends ScrolledPanel {
         JButton move = new JButton("Move by Hand");
         move.setToolTipText("Drag the map and the text with the mouse, or an edge of the map to resize it");
         move.addActionListener(e -> actions.move());
-        JPanel both = new JPanel(new BorderLayout(GAP, 0));
+        JPanel both = new JPanel(Layouts.border(GAP, 0));
         both.add(combo, BorderLayout.CENTER);
         both.add(move, BorderLayout.EAST);
         return both;
@@ -294,7 +294,7 @@ final class StarMapOverlayPane extends ScrolledPanel {
 
     private JComponent slider(int least, int most, IntSupplier value, IntConsumer change, IntFunction<String> text) {
         JSlider slider = new JSlider(least, most);
-        slider.setPreferredSize(new Dimension(SLIDER_WIDTH, slider.getPreferredSize().height));
+        Sizes.preferWidth(slider, SLIDER_WIDTH);
         JLabel label = new SteadyLabel(WIDEST_VALUE);
         label.setHorizontalAlignment(JLabel.TRAILING);
         slider.addChangeListener(e -> changed(() -> change.accept(slider.getValue())));
@@ -302,7 +302,7 @@ final class StarMapOverlayPane extends ScrolledPanel {
             slider.setValue(value.getAsInt());
             label.setText(text.apply(value.getAsInt()));
         });
-        JPanel both = new JPanel(new BorderLayout(GAP, 0));
+        JPanel both = new JPanel(Layouts.border(GAP, 0));
         both.add(slider, BorderLayout.CENTER);
         both.add(label, BorderLayout.EAST);
         return both;
@@ -316,7 +316,7 @@ final class StarMapOverlayPane extends ScrolledPanel {
             field.show(settings.keys(action));
             taken.setVisible(settings.keys(action) != null && actions.isRefused(settings.keys(action)));
         });
-        JPanel both = new JPanel(new BorderLayout(GAP, 0));
+        JPanel both = new JPanel(Layouts.border(GAP, 0));
         both.add(field, BorderLayout.CENTER);
         both.add(taken, BorderLayout.EAST);
         return both;
@@ -327,7 +327,7 @@ final class StarMapOverlayPane extends ScrolledPanel {
         private int row;
 
         Column() {
-            super(new GridBagLayout());
+            super(Layouts.gridBag());
         }
 
         void title(String text) {

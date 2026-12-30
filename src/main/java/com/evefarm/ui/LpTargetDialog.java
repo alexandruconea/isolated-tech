@@ -8,6 +8,7 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -17,7 +18,6 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.util.List;
@@ -32,7 +32,7 @@ final class LpTargetDialog extends JDialog {
     private static final String HELP = "Offers at or above this are shown in green in the ISK/LP columns; offers below "
             + "it are shown in red. Set it to 0 to turn the coloring off and to value the LP at nothing";
 
-    private final JPanel form = new JPanel(new GridBagLayout());
+    private final JPanel form = new JPanel(Layouts.gridBag());
     private final GridBagConstraints place = new GridBagConstraints();
     private final JSpinner targetSpinner;
 

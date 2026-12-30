@@ -22,6 +22,8 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -32,7 +34,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.Comparator;
 import java.util.List;
@@ -117,7 +118,7 @@ final class ConstellationsDialog extends JDialog {
             support.reload();
         });
         status.setForeground(UiColors.muted());
-        JPanel below = new JPanel(new BorderLayout(16, 0));
+        JPanel below = new JPanel(Layouts.border(16, 0));
         below.add(Rows.of(6, UiColors.mutedLabel("Jumps from"), fromField, UiColors.mutedLabel("Show"), spaceCombo),
                 BorderLayout.WEST);
         below.add(status, BorderLayout.CENTER);
@@ -130,7 +131,7 @@ final class ConstellationsDialog extends JDialog {
         chooseButton.addActionListener(e -> choose(selected()));
         table.getSelectionModel().addListSelectionListener(e -> chooseButton.setEnabled(selected() != null));
         Dialogs.fill(this, content, Dialogs.confirming(this, chooseButton, Dialogs.cancel(this)));
-        setPreferredSize(new Dimension(980, 600));
+        Sizes.prefer(this, 980, 600);
         pack();
         setLocationRelativeTo(owner);
         if (productId != null) {

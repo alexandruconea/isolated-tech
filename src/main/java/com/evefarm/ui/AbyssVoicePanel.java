@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.AggroWatchService;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
@@ -10,9 +12,7 @@ import javax.swing.JPanel;
 import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -30,7 +30,7 @@ final class AbyssVoicePanel extends JPanel {
     private final Timer volumeSample = new Timer(400, e -> volumeChosen());
 
     AbyssVoicePanel(AppContext appContext) {
-        super(new GridBagLayout());
+        super(Layouts.gridBag());
         this.appContext = appContext;
         buildRows();
 
@@ -68,10 +68,10 @@ final class AbyssVoicePanel extends JPanel {
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(3, 0, 3, 16);
-        aggroLabel.setPreferredSize(new Dimension(340, aggroLabel.getPreferredSize().height));
+        Sizes.preferWidth(aggroLabel, 340);
         AbyssTracking.addStatusRow(this, c, 0, "Aggro voice", aggroCheck, aggroLabel);
-        volumeSlider.setPreferredSize(new Dimension(180, volumeSlider.getPreferredSize().height));
-        volumeSlider.setMinimumSize(new Dimension(120, volumeSlider.getPreferredSize().height));
+        Sizes.preferWidth(volumeSlider, 180);
+        Sizes.leastWidth(volumeSlider, 120);
         AbyssTracking.addStatusRow(this, c, 1, "Volume", volumeSlider, volumeLabel);
     }
 

@@ -8,6 +8,8 @@ import javax.swing.JRootPane;
 import javax.swing.plaf.ComponentUI;
 import java.awt.Graphics;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class NewEdenRootPaneUI extends FlatRootPaneUI {
 
     private static final int EDGE = 12;
@@ -36,7 +38,7 @@ public final class NewEdenRootPaneUI extends FlatRootPaneUI {
             @Override
             protected void activeChanged(boolean active) {
                 super.activeChanged(active);
-                rootPane.repaint(0, 0, rootPane.getWidth(), EDGE);
+                rootPane.repaint(0, 0, rootPane.getWidth(), px(EDGE));
             }
         };
     }

@@ -20,6 +20,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static com.evefarm.ui.scale.Scale.px;
+import static com.evefarm.ui.scale.Scale.thin;
+
 final class WindowGround {
 
     private static final String GROUND = "Panel.background";
@@ -29,7 +32,10 @@ final class WindowGround {
     private static final double[] AT_MOST = {0.29, 0.72, 0.93, 0.988};
     private static final int SEED = 30000142;
 
-    private static final Map<Integer, BufferedImage> TILES = new ConcurrentHashMap<>();
+    private static final Map<Pattern, BufferedImage> TILES = new ConcurrentHashMap<>();
+
+    record Pattern(int size, int dot) {
+    }
 
     static boolean isShown() {
         return Shapes.cutCorners();
@@ -78,7 +84,8 @@ final class WindowGround {
         Graphics2D shown = (Graphics2D) graphics.create(0, 0, component.getWidth(), component.getHeight());
         HiDPIUtils.paintAtScale1x(shown, 0, 0, component.getWidth(), component.getHeight(),
                 (g, x, y, width, height, scale) -> {
-                    BufferedImage tile = TILES.computeIfAbsent((int) Math.round(TILE * scale), WindowGround::tile);
+                    BufferedImage tile = TILES.computeIfAbsent(new Pattern(
+                            (int) Math.round(px((double) TILE) * scale), thin(1)), WindowGround::drawn);
                     int size = tile.getWidth();
                     Rectangle clip = g.getClipBounds();
                     int left = firstTile(clip.x, (int) Math.round(place.x * scale), size);
@@ -96,7 +103,9 @@ final class WindowGround {
         return shownFrom - Math.floorMod(shownFrom + place, size);
     }
 
-    static BufferedImage tile(int size) {
+    static BufferedImage drawn(Pattern wanted) {
+        int size = wanted.size();
+        int dot = wanted.dot();
         Color ground = UiColors.themed(GROUND, Color.BLACK);
         float[] grain = grain(size);
         float[] sorted = grain.clone();
@@ -116,8 +125,10 @@ final class WindowGround {
             for (int column = 0; column < dots; column++) {
                 int x = (2 * column + 1) * size / (2 * dots);
                 int y = (2 * row + 1) * size / (2 * dots);
-                for (int i = 0; i < DOT.length; i++) {
-                    tile.setRGB(x + i % 2, y + i / 2, lighter(ground, DOT[i]));
+                for (int i = 0; i < DOT.length * dot * dot; i++) {
+                    int across = i % (2 * dot);
+                    int down = i / (2 * dot);
+                    tile.setRGB(x + across, y + down, lighter(ground, DOT[down / dot * 2 + across / dot]));
                 }
             }
         }

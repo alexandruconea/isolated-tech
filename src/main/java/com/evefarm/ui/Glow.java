@@ -12,6 +12,9 @@ import java.awt.LinearGradientPaint;
 import java.awt.RadialGradientPaint;
 import java.awt.geom.Rectangle2D;
 
+import static com.evefarm.ui.scale.Scale.px;
+import static com.evefarm.ui.scale.Scale.thin;
+
 final class Glow {
 
     private static final int MILLIS = 160;
@@ -65,24 +68,25 @@ final class Glow {
         if (level <= 0 || width <= 0) {
             return;
         }
-        for (int far = 1; far <= HALO.length; far++) {
-            int alpha = Math.round(255 * HALO[far - 1] * level);
-            g.setPaint(fading(color, x - ENDS, width + 2 * ENDS, alpha));
-            g.fillRect(x - ENDS, y - far, width + 2 * ENDS, 1);
-            g.fillRect(x - ENDS, y + LINE - 1 + far, width + 2 * ENDS, 1);
+        int from = x - px(ENDS);
+        int wide = width + 2 * px(ENDS);
+        for (int far = 1; far <= reach(); far++) {
+            g.setPaint(fading(color, from, wide, Math.round(255 * halo(far) * level)));
+            g.fillRect(from, y - far, wide, 1);
+            g.fillRect(from, y + px(LINE) - 1 + far, wide, 1);
         }
         g.setColor(UiColors.withAlpha(UiColors.blend(Color.WHITE, color, 0.25), Math.round(255 * level)));
-        g.fillRect(x, y, width, LINE);
+        g.fillRect(x, y, width, px(LINE));
     }
 
     static void rise(Graphics2D graphics, Color color, int x, int y, int width, float level) {
         if (level <= 0 || width <= 0) {
             return;
         }
-        int tall = Math.min(RISE, width * 3 / 5);
-        Graphics2D g = (Graphics2D) graphics.create(x, y - tall, width, tall + 1);
+        int tall = Math.min(px(RISE), width * 3 / 5);
+        Graphics2D g = (Graphics2D) graphics.create(x, y - tall, width, tall + thin(1));
         g.setPaint(fading(color, 0, width, Math.min(255, Math.round(THIN * level))));
-        g.fillRect(0, tall, width, 1);
+        g.fillRect(0, tall, width, thin(1));
         g.translate(width / 2.0, tall);
         g.scale(width / 2.0, tall);
         g.setPaint(new RadialGradientPaint(0, 0, 1, new float[]{0, 1},
@@ -92,15 +96,15 @@ final class Glow {
     }
 
     static void edge(Graphics2D g, Color color, int y, int width) {
-        if (y < -HALO.length) {
+        if (y < -reach()) {
             return;
         }
-        for (int far = 1; far <= HALO.length; far++) {
-            g.setColor(UiColors.withAlpha(color, Math.round(200 * HALO[far - 1])));
-            g.fillRect(0, y + far, width, 1);
+        for (int far = 1; far <= reach(); far++) {
+            g.setColor(UiColors.withAlpha(color, Math.round(200 * halo(far))));
+            g.fillRect(0, y + thin(1) - 1 + far, width, 1);
         }
         g.setColor(color);
-        g.fillRect(0, y, width, 1);
+        g.fillRect(0, y, width, thin(1));
     }
 
     static void bar(Graphics2D g, Color color, double y, double width, double height) {
@@ -108,15 +112,23 @@ final class Glow {
             return;
         }
         g.setColor(UiColors.withAlpha(color, 38));
-        g.fill(new Rectangle2D.Double(0, y - 1, width + 1, height + 2));
+        g.fill(new Rectangle2D.Double(0, y - thin(1), width + thin(1), height + 2 * thin(1)));
         g.setPaint(new GradientPaint(0, 0, UiColors.withAlpha(color, 110), (float) Math.max(1, width), 0, color));
         g.fill(new Rectangle2D.Double(0, y, width, height));
         g.setColor(UiColors.blend(Color.WHITE, color, 0.6));
-        g.fill(new Rectangle2D.Double(width - TIP, y, TIP, height));
+        g.fill(new Rectangle2D.Double(width - px(TIP), y, px(TIP), height));
+    }
+
+    private static int reach() {
+        return px(HALO.length);
+    }
+
+    private static float halo(int far) {
+        return HALO[(far - 1) * HALO.length / reach()];
     }
 
     private static LinearGradientPaint fading(Color color, int x, int width, int alpha) {
-        float end = Math.min(0.49f, 2f * ENDS / width);
+        float end = Math.min(0.49f, 2f * px(ENDS) / width);
         Color none = UiColors.withAlpha(color, 0);
         Color lit = UiColors.withAlpha(color, alpha);
         return new LinearGradientPaint(x, 0, x + width, 0, new float[]{0, end, 1 - end, 1},

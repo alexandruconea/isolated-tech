@@ -15,10 +15,11 @@ import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.RomanNumerals;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -94,12 +95,12 @@ final class PlanetAdviceList extends JPanel {
     }
 
     private static Tile tile(Icon icon, String what, String detail) {
-        Tile tile = Tile.open(new BorderLayout(8, 2));
-        tile.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        Tile tile = Tile.open(Layouts.border(8, 2));
+        tile.setBorder(Borders.empty(6, 10, 6, 10));
         JLabel title = new JLabel("<html>" + Text.escapeHtml(what) + "</html>", icon, JLabel.LEADING);
         title.setIconTextGap(8);
         JLabel note = UiColors.mutedLabel("<html>" + Text.escapeHtml(detail) + "</html>");
-        note.setBorder(BorderFactory.createEmptyBorder(0, ICON + 8, 0, 0));
+        note.setBorder(Borders.empty(0, ICON + 8, 0, 0));
         tile.add(title, BorderLayout.NORTH);
         tile.add(note, BorderLayout.CENTER);
         return tile;

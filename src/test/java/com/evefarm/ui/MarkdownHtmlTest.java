@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -80,5 +81,19 @@ class MarkdownHtmlTest {
         assertTrue(page.contains("h1 { font-size: 19pt; }"));
         assertTrue(page.contains("a { color: #5fc9c2; }"));
         assertTrue(page.endsWith("<body><h1>Title</h1></body></html>"));
+    }
+
+    @Test
+    void theStyleIsWrittenTheSameInEveryLanguage() {
+        Locale system = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag("ar-EG"));
+
+            String page = MarkdownHtml.page("# Title", new Font("Dialog", Font.PLAIN, 12), Color.BLUE);
+
+            assertTrue(page.chars().allMatch(letter -> letter < 128), page);
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, system);
+        }
     }
 }

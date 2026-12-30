@@ -5,6 +5,7 @@ import com.evefarm.service.LpProduction.Day;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Shapes;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Fonts;
 
 import javax.swing.JComponent;
 import javax.swing.UIManager;
@@ -34,12 +35,14 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import static com.evefarm.ui.scale.Scale.px;
+import static com.evefarm.ui.scale.Scale.thin;
+
 final class LpHeatmap extends JComponent {
 
     static final int WEEKS = 53;
     private static final int CELL = 13;
     private static final int GAP = 3;
-    private static final int STEP = CELL + GAP;
     private static final int MARKER = 5;
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMM", Locale.US);
     private static final List<DayOfWeek> LABELED_DAYS = List.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY,
@@ -57,7 +60,7 @@ final class LpHeatmap extends JComponent {
 
     LpHeatmap(DayOfWeek firstDayOfWeek) {
         this.firstDayOfWeek = firstDayOfWeek;
-        setFont(UIManager.getFont("Label.font"));
+        Fonts.ofLabels(this);
         setForeground(UIManager.getColor("Label.foreground"));
         setOpaque(false);
         setToolTipText("");
@@ -105,7 +108,8 @@ final class LpHeatmap extends JComponent {
     @Override
     public Dimension getPreferredSize() {
         FontMetrics metrics = getFontMetrics(getFont());
-        return new Dimension(left(metrics) + WEEKS * STEP - GAP + 2, gridBottom(metrics) + metrics.getHeight() + 10);
+        return new Dimension(left(metrics) + WEEKS * step() - px(GAP) + px(2),
+                gridBottom(metrics) + metrics.getHeight() + px(10));
     }
 
     @Override
@@ -124,15 +128,19 @@ final class LpHeatmap extends JComponent {
         for (DayOfWeek day : LABELED_DAYS) {
             widest = Math.max(widest, metrics.stringWidth(label(day)));
         }
-        return widest + 8;
+        return widest + px(8);
     }
 
     private static int top(FontMetrics metrics) {
-        return metrics.getHeight() + 4;
+        return metrics.getHeight() + px(4);
     }
 
     private static int gridBottom(FontMetrics metrics) {
-        return top(metrics) + 7 * STEP - GAP;
+        return top(metrics) + 7 * step() - px(GAP);
+    }
+
+    private static int step() {
+        return px(CELL) + px(GAP);
     }
 
     private static String label(DayOfWeek day) {
@@ -141,19 +149,19 @@ final class LpHeatmap extends JComponent {
 
     private Rectangle cellBounds(LocalDate date, FontMetrics metrics) {
         long index = ChronoUnit.DAYS.between(firstShownDay(), date);
-        return new Rectangle(left(metrics) + (int) (index / 7) * STEP, top(metrics) + (int) (index % 7) * STEP,
-                CELL, CELL);
+        return new Rectangle(left(metrics) + (int) (index / 7) * step(),
+                top(metrics) + (int) (index % 7) * step(), px(CELL), px(CELL));
     }
 
     LocalDate dateAt(Point point) {
         FontMetrics metrics = getFontMetrics(getFont());
         int x = point.x - left(metrics);
         int y = point.y - top(metrics);
-        if (x < 0 || y < 0 || x % STEP >= CELL || y % STEP >= CELL) {
+        if (x < 0 || y < 0 || x % step() >= px(CELL) || y % step() >= px(CELL)) {
             return null;
         }
-        int column = x / STEP;
-        int row = y / STEP;
+        int column = x / step();
+        int row = y / step();
         if (column >= WEEKS || row >= 7) {
             return null;
         }
@@ -173,12 +181,13 @@ final class LpHeatmap extends JComponent {
         Color[] levels = levelColors(Icons.accent(), foreground, background);
         Color outline = UiColors.blend(foreground, background, 0.22);
         paintLabels(g, metrics);
+        g.setStroke(Shapes.thinLine());
         LocalDate first = firstShownDay();
         for (LocalDate date = first; !date.isAfter(today); date = date.plusDays(1)) {
             Rectangle cell = cellBounds(date, metrics);
             if (trackedFrom == null || date.isBefore(trackedFrom)) {
                 g.setColor(outline);
-                g.draw(Shapes.cell(cell.x + 0.5, cell.y + 0.5, cell.width - 1, cell.height - 1, 3));
+                g.draw(outline(cell.x, cell.y));
                 continue;
             }
             Day day = days.get(date);
@@ -191,9 +200,11 @@ final class LpHeatmap extends JComponent {
             }
             if (date.equals(selected)) {
                 g.setColor(foreground);
-                g.setStroke(new BasicStroke(1.5f));
-                g.draw(Shapes.cell(cell.x - 1.5, cell.y - 1.5, cell.width + 3, cell.height + 3, 4));
-                g.setStroke(new BasicStroke(1f));
+                double around = px(1.5);
+                g.setStroke(new BasicStroke(px(1.5f)));
+                g.draw(Shapes.cell(cell.x - around, cell.y - around, cell.width + 2 * around, cell.height + 2 * around,
+                        4));
+                g.setStroke(Shapes.thinLine());
             }
         }
         paintLegend(g, metrics, levels, outline, foreground);
@@ -206,7 +217,8 @@ final class LpHeatmap extends JComponent {
         for (int row = 0; row < 7; row++) {
             DayOfWeek day = firstDayOfWeek.plus(row);
             if (LABELED_DAYS.contains(day)) {
-                g.drawString(label(day), 0, top + row * STEP + (CELL + metrics.getAscent() - metrics.getDescent()) / 2);
+                g.drawString(label(day), 0, top + row * step()
+                        + (px(CELL) + metrics.getAscent() - metrics.getDescent()) / 2);
             }
         }
         int lastEnd = Integer.MIN_VALUE;
@@ -223,8 +235,9 @@ final class LpHeatmap extends JComponent {
                 continue;
             }
             String text = MONTH.format(monthStart == null ? weekStart : monthStart);
-            int x = left(metrics) + column * STEP;
-            if (x > lastEnd + 6 && x + metrics.stringWidth(text) <= left(metrics) + WEEKS * STEP) {
+            int x = left(metrics) + column * step();
+            if (x > lastEnd + px(6)
+                    && x + metrics.stringWidth(text) <= left(metrics) + WEEKS * step()) {
                 g.drawString(text, x, metrics.getAscent());
                 lastEnd = x + metrics.stringWidth(text);
             }
@@ -232,41 +245,47 @@ final class LpHeatmap extends JComponent {
     }
 
     private void paintLegend(Graphics2D g, FontMetrics metrics, Color[] levels, Color outline, Color foreground) {
-        int y = gridBottom(metrics) + 8;
-        int baseline = y + (CELL + metrics.getAscent() - metrics.getDescent()) / 2;
+        int cell = px(CELL);
+        int y = gridBottom(metrics) + px(8);
+        int baseline = y + (cell + metrics.getAscent() - metrics.getDescent()) / 2;
         int x = left(metrics);
         g.setColor(outline);
-        g.draw(Shapes.cell(x + 0.5, y + 0.5, CELL - 1, CELL - 1, 3));
-        x += CELL + 5;
+        g.draw(outline(x, y));
+        x += cell + px(5);
         g.setColor(UiColors.muted());
         g.drawString("Not saved yet", x, baseline);
-        x += metrics.stringWidth("Not saved yet") + 16;
+        x += metrics.stringWidth("Not saved yet") + px(16);
         g.setColor(levels[2]);
-        g.fill(Shapes.cell(x, y, CELL, CELL, 3));
+        g.fill(Shapes.cell(x, y, cell, cell, 3));
         g.setColor(foreground);
-        g.fill(marker(x, y, CELL));
-        x += CELL + 5;
+        g.fill(marker(x, y, cell));
+        x += cell + px(5);
         g.setColor(UiColors.muted());
         g.drawString("Includes earlier days", x, baseline);
 
-        int right = left(metrics) + WEEKS * STEP - GAP;
+        int right = left(metrics) + WEEKS * step() - px(GAP);
         int more = metrics.stringWidth("More");
         g.drawString("More", right - more, baseline);
-        int cellX = right - more - 6 - CELL;
+        int cellX = right - more - px(6) - cell;
         for (int level = levels.length - 1; level >= 0; level--) {
             g.setColor(levels[level]);
-            g.fill(Shapes.cell(cellX, y, CELL, CELL, 3));
-            cellX -= STEP;
+            g.fill(Shapes.cell(cellX, y, cell, cell, 3));
+            cellX -= step();
         }
         g.setColor(UiColors.muted());
-        g.drawString("Less", cellX + STEP - 6 - metrics.stringWidth("Less"), baseline);
+        g.drawString("Less", cellX + step() - px(6) - metrics.stringWidth("Less"), baseline);
+    }
+
+    private static Shape outline(int x, int y) {
+        double thin = thin(1);
+        return Shapes.cell(x + thin / 2, y + thin / 2, px(CELL) - thin, px(CELL) - thin, 3);
     }
 
     private static Shape marker(int x, int y, int size) {
         Path2D triangle = new Path2D.Double();
-        triangle.moveTo(x + size - MARKER, y);
+        triangle.moveTo(x + size - px(MARKER), y);
         triangle.lineTo(x + size, y);
-        triangle.lineTo(x + size, y + MARKER);
+        triangle.lineTo(x + size, y + px(MARKER));
         triangle.closePath();
         return triangle;
     }

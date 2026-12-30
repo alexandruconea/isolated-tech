@@ -7,13 +7,15 @@ import java.awt.Graphics;
 import java.awt.Point;
 import java.awt.Rectangle;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class ChosenRows {
 
     static final int MARK = 2;
 
     static void mark(JTable table, Graphics g) {
         Rectangle shown = g.getClipBounds();
-        int first = shown == null || shown.x >= MARK ? -1 : table.rowAtPoint(new Point(0, Math.max(0, shown.y)));
+        int first = shown == null || shown.x >= px(MARK) ? -1 : table.rowAtPoint(new Point(0, Math.max(0, shown.y)));
         if (first < 0) {
             return;
         }
@@ -24,7 +26,7 @@ final class ChosenRows {
                 return;
             }
             if (table.isRowSelected(row)) {
-                g.fillRect(0, place.y, MARK, place.height);
+                g.fillRect(0, place.y, px(MARK), place.height);
             }
         }
     }

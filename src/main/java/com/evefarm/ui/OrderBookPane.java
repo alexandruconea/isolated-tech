@@ -8,6 +8,7 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
@@ -62,14 +63,14 @@ final class OrderBookPane extends JPanel {
         private final transient EmptyHint hint;
 
         Side(String name, OrderBookTableModel model, String key, TableServices tableServices) {
-            super(new BorderLayout(0, 2));
+            super(Layouts.border(0, 2));
             this.model = model;
             table = new Orders(model);
             SortableTables.withColumnChooser(table, model, key, tableServices.columns());
             SecurityCells.install(table);
             ColumnCopySupport.install(table, model);
             hint = EmptyHint.in(table);
-            JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+            JPanel head = new JPanel(Layouts.flow(FlowLayout.LEFT, 6, 2));
             head.add(Titles.section(name));
             head.add(amount);
             add(head, BorderLayout.NORTH);

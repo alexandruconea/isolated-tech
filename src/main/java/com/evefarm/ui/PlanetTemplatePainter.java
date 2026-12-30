@@ -21,6 +21,8 @@ import java.util.Set;
 import java.util.function.IntFunction;
 import java.util.function.ToDoubleFunction;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 // how the buildings and the links of a template look, wherever they are drawn
 final class PlanetTemplatePainter {
 
@@ -55,13 +57,13 @@ final class PlanetTemplatePainter {
     static Link linkAt(PlanetTemplate template, IntFunction<Point2D> middle, Point2D point) {
         ToDoubleFunction<Link> distance = link -> new Line2D.Double(middle.apply(link.from()),
                 middle.apply(link.to())).ptSegDist(point);
-        return template.links().stream().filter(link -> distance.applyAsDouble(link) <= NEAR_A_LINK)
+        return template.links().stream().filter(link -> distance.applyAsDouble(link) <= px(NEAR_A_LINK))
                 .min(Comparator.comparingDouble(distance)).orElse(null);
     }
 
     void link(Graphics2D g, Point2D from, Point2D to, boolean lit) {
         g.setColor(lit ? colors.accent() : UiColors.withAlpha(colors.foreground(), LINK_ALPHA));
-        g.setStroke(new BasicStroke(lit ? 3f : 1.5f));
+        g.setStroke(new BasicStroke(px(lit ? 3f : 1.5f)));
         g.draw(new Line2D.Double(from, to));
     }
 
@@ -75,11 +77,11 @@ final class PlanetTemplatePainter {
     }
 
     void halo(Graphics2D g, Point2D middle, double size) {
-        double wide = size + 2 * HALO;
+        double wide = size + 2 * px(HALO);
         g.setColor(UiColors.blend(colors.accent(), colors.card(), 0.45));
         g.fill(new Ellipse2D.Double(middle.getX() - wide / 2, middle.getY() - wide / 2, wide, wide));
         g.setColor(colors.accent());
-        g.setStroke(new BasicStroke(1.5f));
+        g.setStroke(new BasicStroke(px(1.5f)));
         g.draw(new Ellipse2D.Double(middle.getX() - wide / 2, middle.getY() - wide / 2, wide, wide));
     }
 
@@ -89,10 +91,11 @@ final class PlanetTemplatePainter {
         g.setColor(UiColors.blend(hue, colors.card(), 0.25));
         g.fill(circle);
         g.setColor(marked ? colors.foreground() : hue);
-        g.setStroke(new BasicStroke(marked ? 2.5f : 1.8f));
+        g.setStroke(new BasicStroke(px(marked ? 2.5f : 1.8f)));
         g.draw(circle);
         icons.liveImage(EveImage.item(picture), PICTURE).paintIcon(on, g,
-                (int) Math.round(middle.getX() - PICTURE / 2.0), (int) Math.round(middle.getY() - PICTURE / 2.0));
+                (int) Math.round(middle.getX() - px(PICTURE) / 2.0),
+                (int) Math.round(middle.getY() - px(PICTURE) / 2.0));
     }
 
     Color hue(PlanetBuilding kind) {

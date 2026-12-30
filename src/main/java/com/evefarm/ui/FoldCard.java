@@ -3,8 +3,9 @@ package com.evefarm.ui;
 import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -23,7 +24,7 @@ final class FoldCard extends Tile {
     static final int EDGE = 2;
 
     private final TileLine header;
-    private final JPanel aside = new JPanel(new BorderLayout(6, 0));
+    private final JPanel aside = new JPanel(Layouts.border(6, 0));
     private final JLabel chevron = new JLabel();
     private JComponent details;
     private boolean pointed;
@@ -31,7 +32,7 @@ final class FoldCard extends Tile {
     FoldCard(TileLine header, Runnable toggle) {
         super(new BorderLayout());
         this.header = header;
-        setBorder(BorderFactory.createEmptyBorder(EDGE, EDGE, EDGE, EDGE));
+        setBorder(Borders.empty(EDGE, EDGE, EDGE, EDGE));
         aside.setOpaque(false);
         aside.add(chevron, BorderLayout.EAST);
         header.add(aside, BorderLayout.EAST);
@@ -64,8 +65,7 @@ final class FoldCard extends Tile {
     static JPanel plain(LayoutManager layout) {
         JPanel panel = new JPanel(layout);
         panel.setOpaque(false);
-        panel.setBorder(BorderFactory.createEmptyBorder(TileLine.PADDING, TileLine.PADDING, TileLine.PADDING,
-                TileLine.PADDING));
+        panel.setBorder(Borders.empty(TileLine.PADDING, TileLine.PADDING, TileLine.PADDING, TileLine.PADDING));
         return panel;
     }
 

@@ -9,11 +9,11 @@ import com.evefarm.service.ItemIconService;
 import com.evefarm.service.PlanetChains;
 import com.evefarm.service.PlanetTemplateLinks;
 import com.evefarm.service.PlanetTemplateWork;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.JComponent;
-import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.MouseAdapter;
@@ -25,6 +25,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class PlanetTemplateDrawing extends JComponent {
 
@@ -46,8 +48,8 @@ final class PlanetTemplateDrawing extends JComponent {
 
     PlanetTemplateDrawing(ItemIconService icons) {
         painter = new PlanetTemplatePainter(this, icons);
-        setPreferredSize(new Dimension(LEAST_WIDTH, HEIGHT));
-        setMinimumSize(getPreferredSize());
+        Sizes.prefer(this, LEAST_WIDTH, HEIGHT);
+        Sizes.least(this, LEAST_WIDTH, HEIGHT);
         setToolTipText("");
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -95,11 +97,11 @@ final class PlanetTemplateDrawing extends JComponent {
         double top = flat.stream().mapToDouble(Point2D::getY).min().orElse(0);
         double bottom = flat.stream().mapToDouble(Point2D::getY).max().orElse(0);
         double gap = work.template().links().stream().mapToDouble(work.template()::angle).min().orElse(1);
-        double room = SIZE + 2 * EDGE;
-        double scale = Math.min(MOST_STEP / Math.max(gap, 1e-9), Math.min(
+        double room = px(SIZE) + 2 * px(EDGE);
+        double scale = Math.min(px(MOST_STEP) / Math.max(gap, 1e-9), Math.min(
                 (getWidth() - room) / Math.max(right - left, 1e-9),
                 (getHeight() - room) / Math.max(bottom - top, 1e-9)));
-        double size = Math.clamp(gap * scale * SHARE_OF_THE_GAP, SMALLEST, SIZE);
+        double size = Math.clamp(gap * scale * SHARE_OF_THE_GAP, px(SMALLEST), px(SIZE));
         return new Places(flat.stream().<Point2D>map(place -> new Point2D.Double(
                 getWidth() / 2.0 + (place.getX() - (left + right) / 2) * scale,
                 getHeight() / 2.0 + (place.getY() - (top + bottom) / 2) * scale)).toList(), size);

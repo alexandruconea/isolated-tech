@@ -7,9 +7,10 @@ import com.evefarm.service.Refining;
 import com.evefarm.service.RefiningService;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -41,20 +42,20 @@ final class OreTermsBar extends JPanel {
         JPanel controls = new JPanel(new BorderLayout());
         controls.add(first, BorderLayout.NORTH);
         controls.add(second, BorderLayout.SOUTH);
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        JPanel actions = new JPanel(Layouts.flow(FlowLayout.RIGHT, 8, 4));
         actions.add(priceTerms.refresh());
         JPanel top = new JPanel(new BorderLayout());
         top.add(controls, BorderLayout.CENTER);
         top.add(actions, BorderLayout.EAST);
         status.setForeground(UiColors.muted());
-        status.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
-        setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 12));
+        status.setBorder(Borders.empty(0, 6, 0, 0));
+        setBorder(Borders.empty(4, 6, 4, 12));
         add(top, BorderLayout.NORTH);
         add(status, BorderLayout.SOUTH);
     }
 
     static JComponent part(String name, Component input) {
-        return WrapFlowLayout.group(UiColors.mutedLabel(name), input, Box.createHorizontalStrut(4));
+        return WrapFlowLayout.group(UiColors.mutedLabel(name), input, Gaps.across(4));
     }
 
     void addPart(JComponent part) {

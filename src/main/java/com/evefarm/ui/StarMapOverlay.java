@@ -23,6 +23,9 @@ import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Screens;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -36,6 +39,7 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ComponentAdapter;
@@ -52,6 +56,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class StarMapOverlay {
 
@@ -118,7 +124,7 @@ final class StarMapOverlay {
     private final JToggleButton button = new JToggleButton("Overlay",
             FontAwesome.icon("layer-group", FontAwesome::neutral, 14));
     private final JButton gearButton = new JButton(FontAwesome.icon("gear", FontAwesome::neutral, 14));
-    private final JPanel control = new JPanel(new BorderLayout(2, 0));
+    private final JPanel control = new JPanel(Layouts.border(2, 0));
     private final Timer eveCheck = new Timer(EVE_CHECK_MILLIS, e -> lookForEve());
     private final Set<KeyStroke> refused = new HashSet<>();
     private List<KeyStroke> heard = List.of();
@@ -138,7 +144,7 @@ final class StarMapOverlay {
     static StarMapOverlay of(SettingsDao settingsDao, ItemIconService icons, Surroundings around) {
         StarMapOverlaySettings settings = new StarMapOverlaySettings(settingsDao);
         StarMapOverlayWindow window = new StarMapOverlayWindow(settings,
-                (pilot, size) -> icons.liveImage(EveImage.portrait(pilot), size));
+                (pilot, size) -> icons.drawnImage(EveImage.portrait(pilot), size));
         return new StarMapOverlay(settings, window, around, GlobalKeys::listen, new FrontWindow()::title);
     }
 
@@ -428,14 +434,19 @@ final class StarMapOverlay {
         update();
         dialog.setResizable(false);
         dialog.pack();
-        Rectangle screen = WindowChrome.usableScreenBounds(dialog);
-        if (dialog.getHeight() > screen.height) {
-            dialog.setSize(dialog.getWidth() + scroll.getVerticalScrollBar().getPreferredSize().width
-                    + 2 * SCROLL_BAR_GAP, screen.height);
-        }
+        JDialog opened = dialog;
+        fit(opened, scroll);
+        Scale.onChange(opened.getRootPane(), "fit", grown -> SwingUtilities.invokeLater(() -> fit(opened, scroll)));
         dialog.setLocationRelativeTo(dialog.getOwner());
-        dialog.setLocation(beside(window.bounds(), dialog.getBounds(), screen));
+        dialog.setLocation(beside(window.bounds(), dialog.getBounds(), Screens.of(dialog)));
         dialog.setVisible(true);
+    }
+
+    private static void fit(JDialog dialog, JScrollPane scroll) {
+        Dimension wanted = dialog.getPreferredSize();
+        int height = Screens.of(dialog).height;
+        Screens.resize(dialog, wanted.height <= height ? wanted : new Dimension(wanted.width
+                + scroll.getVerticalScrollBar().getPreferredSize().width + 2 * px(SCROLL_BAR_GAP), height));
     }
 
     static Point beside(Rectangle overlay, Rectangle dialog, Rectangle screen) {

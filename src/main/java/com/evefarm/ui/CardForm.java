@@ -2,6 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -14,13 +17,12 @@ import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 
 final class CardForm extends JPanel {
 
     CardForm() {
-        super(new GridBagLayout());
+        super(Layouts.gridBag());
         setOpaque(false);
     }
 
@@ -29,12 +31,12 @@ final class CardForm extends JPanel {
         heading.setLayout(new BoxLayout(heading, BoxLayout.X_AXIS));
         heading.setOpaque(false);
         heading.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0),
-                        BorderFactory.createMatteBorder(1, 0, 0, 0, IndustryResultCard.faintLine())),
-                BorderFactory.createEmptyBorder(8, 0, 0, 0)));
+                BorderFactory.createCompoundBorder(Borders.empty(4, 0, 0, 0),
+                        Borders.lines(1, 0, 0, 0, IndustryResultCard.faintLine())),
+                Borders.empty(8, 0, 0, 0)));
         heading.add(Titles.section(title));
         for (JComponent component : after) {
-            heading.add(Box.createHorizontalStrut(8));
+            heading.add(Gaps.across(8));
             heading.add(component);
         }
         heading.add(Box.createHorizontalGlue());
@@ -76,7 +78,7 @@ final class CardForm extends JPanel {
         add(Box.createHorizontalGlue(), rest);
         CardPanel card = new CardPanel(new BorderLayout());
         card.add(this, BorderLayout.NORTH);
-        JPanel section = new JPanel(new BorderLayout(0, 6)) {
+        JPanel section = new JPanel(Layouts.border(0, 6)) {
             @Override
             public Dimension getMinimumSize() {
                 return getPreferredSize();

@@ -15,9 +15,13 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -29,10 +33,8 @@ import javax.swing.Timer;
 import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.time.Duration;
 import java.time.Instant;
@@ -103,7 +105,7 @@ final class AbyssTracking {
     }
 
     JPanel pane() {
-        timerLabel.setFont(timerLabel.getFont().deriveFont(Font.BOLD, timerLabel.getFont().getSize2D() * 1.8f));
+        Fonts.follow(timerLabel, font -> font.deriveFont(Font.BOLD, font.getSize2D() * 1.8f));
         ComboSizing.options(tierCombo);
         ComboSizing.options(weatherCombo);
         ComboSizing.options(fleetCombo);
@@ -114,7 +116,7 @@ final class AbyssTracking {
         controls.add(WrapFlowLayout.group(trackButton, gap()));
         controls.add(WrapFlowLayout.group(lootPromptCheck));
 
-        JPanel statusRows = new JPanel(new GridBagLayout());
+        JPanel statusRows = new JPanel(Layouts.gridBag());
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(3, 0, 3, 16);
@@ -122,9 +124,9 @@ final class AbyssTracking {
         cargo.addRow(statusRows, c, 1);
 
         voicePanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 1, 0, 0, UiColors.separator()),
-                BorderFactory.createEmptyBorder(0, 16, 0, 0)));
-        JPanel status = new JPanel(new GridBagLayout());
+                Borders.lines(0, 1, 0, 0, UiColors.separator()),
+                Borders.empty(0, 16, 0, 0)));
+        JPanel status = new JPanel(Layouts.gridBag());
         GridBagConstraints half = new GridBagConstraints();
         half.fill = GridBagConstraints.BOTH;
         half.weighty = 1;
@@ -133,10 +135,10 @@ final class AbyssTracking {
         half.weightx = 0;
         status.add(topAligned(voicePanel), half);
 
-        JPanel pane = new JPanel(new BorderLayout(0, 2));
+        JPanel pane = new JPanel(Layouts.border(0, 2));
         pane.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.separator()),
-                BorderFactory.createEmptyBorder(2, 8, 10, 8)));
+                Borders.lines(0, 0, 1, 0, UiColors.separator()),
+                Borders.empty(2, 8, 10, 8)));
         pane.add(controls, BorderLayout.NORTH);
         pane.add(status, BorderLayout.CENTER);
         return pane;
@@ -161,12 +163,12 @@ final class AbyssTracking {
         c.gridx = 2;
         c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
-        text.setMinimumSize(new Dimension(SHORTEST_STATUS, text.getPreferredSize().height));
+        Sizes.leastWidth(text, SHORTEST_STATUS);
         panel.add(text, c);
     }
 
     private static Component gap() {
-        return Box.createHorizontalStrut(2);
+        return Gaps.across(2);
     }
 
     void reloadVoice() {

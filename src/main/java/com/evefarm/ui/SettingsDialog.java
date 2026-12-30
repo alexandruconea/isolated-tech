@@ -7,6 +7,8 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.FileChoice;
 import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Browser;
 import com.evefarm.util.Platform;
@@ -26,7 +28,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Frame;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.List;
@@ -42,6 +43,9 @@ public final class SettingsDialog extends JDialog {
     private final SettingsDao settingsDao;
     private static final List<String> THEME_KEYS = themeKeys(Platform.isWindows());
     private final JComboBox<String> themeCombo = new JComboBox<>(themeNames(Platform.isWindows()));
+    private final AppScale scale;
+    private final JComboBox<String> scaleCombo = new JComboBox<>(
+            AppScale.choices().stream().map(SettingsDialog::percent).toArray(String[]::new));
     private final JComboBox<String> priceProviderCombo = new JComboBox<>(new String[]{
             "CCP (ESI, global average)", "Fuzzwork (Jita 4-4 sell price)", "Janice (Jita 4-4, requires API key)"});
     private final JPasswordField janiceApiKeyField = new JPasswordField();
@@ -66,6 +70,10 @@ public final class SettingsDialog extends JDialog {
     private final JCheckBox soundsBox = new JCheckBox("Play a sound when the mouse moves over or clicks a button");
     private final JSlider volumeSlider = new JSlider(0, 100, UiSounds.DEFAULT_VOLUME);
 
+    private static String percent(int scale) {
+        return scale + "%";
+    }
+
     static List<String> themeKeys(boolean windows) {
         return windows ? List.of(SettingsDao.DEFAULT_LAF_THEME, "flatlaf-dark", "eve", "new-eden", "adwaita",
                 "denk", SettingsDao.WINDOWS_CLASSIC_THEME)
@@ -77,9 +85,10 @@ public final class SettingsDialog extends JDialog {
                 : new String[]{"Light", "Dark", "EVE", "New Eden", "Adwaita", "Denk"};
     }
 
-    public SettingsDialog(Frame owner, SettingsDao settingsDao) {
+    public SettingsDialog(Frame owner, SettingsDao settingsDao, AppScale scale) {
         super(owner, "Settings", true);
         this.settingsDao = settingsDao;
+        this.scale = scale;
 
         Dialogs.fill(this, buildForm(), Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
         loadCurrentValues();
@@ -100,19 +109,26 @@ public final class SettingsDialog extends JDialog {
 
     private JPanel buildForm() {
         ComboSizing.fix(themeCombo, FIELD_WIDTH);
+        ComboSizing.fix(scaleCombo, FIELD_WIDTH);
         ComboSizing.fix(priceProviderCombo, FIELD_WIDTH);
         ComboSizing.fix(defaultPriceCombo, FIELD_WIDTH);
 
-        JPanel panel = new JPanel(new GridBagLayout());
+        JPanel panel = new JPanel(Layouts.gridBag());
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
 
         int row = 0;
 
         addRow(panel, c, row++, "Theme:", themeCombo);
+        scaleCombo.setEnabled(AppScale.isPossible());
+        scaleCombo.setToolTipText(scaleCombo.isEnabled() ? "How large everything in the app is. Ctrl and + or − "
+                + "change it from any window, Ctrl and 0 goes back to 100%"
+                : "Windows Classic always has the size Windows gives it");
+        Scale.follow(scaleCombo, "chosen", () -> scaleCombo.setSelectedItem(percent(AppScale.current())));
+        addRow(panel, c, row++, "Scale:", scaleCombo);
         addRow(panel, c, row++, "Price provider:", priceProviderCombo);
 
-        JPanel janiceKeyPanel = new JPanel(new BorderLayout(4, 0));
+        JPanel janiceKeyPanel = new JPanel(Layouts.border(4, 0));
         ComboSizing.fix(janiceKeyPanel, FIELD_WIDTH);
         janiceKeyPanel.add(janiceApiKeyField, BorderLayout.CENTER);
         janiceKeyPanel.add(janiceGetApiKeyButton, BorderLayout.EAST);
@@ -120,7 +136,7 @@ public final class SettingsDialog extends JDialog {
 
         addRow(panel, c, row++, "Default price:", defaultPriceCombo);
 
-        JPanel gameLogPanel = new JPanel(new BorderLayout(4, 0));
+        JPanel gameLogPanel = new JPanel(Layouts.border(4, 0));
         ComboSizing.fix(gameLogPanel, FIELD_WIDTH);
         gameLogPanel.add(gameLogDirectoryField, BorderLayout.CENTER);
         gameLogPanel.add(gameLogDirectoryBrowseButton, BorderLayout.EAST);
@@ -130,7 +146,7 @@ public final class SettingsDialog extends JDialog {
         gameLogDirectoryBrowseButton.setToolTipText(gameLogTip);
         addRow(panel, c, row++, "Gamelogs folder:", gameLogPanel);
 
-        JPanel backupCopyPanel = new JPanel(new BorderLayout(4, 0));
+        JPanel backupCopyPanel = new JPanel(Layouts.border(4, 0));
         ComboSizing.fix(backupCopyPanel, FIELD_WIDTH);
         backupCopyPanel.add(backupCopyDirectoryField, BorderLayout.CENTER);
         backupCopyPanel.add(backupCopyDirectoryBrowseButton, BorderLayout.EAST);
@@ -171,10 +187,10 @@ public final class SettingsDialog extends JDialog {
         soundsBox.setToolTipText("A short tick when the mouse moves over a button, a tab or a menu, and a click "
                 + "when you press it");
         volumeSlider.setToolTipText("How loud the sounds are. Moving it plays the click");
-        JPanel volumeRow = new JPanel(new BorderLayout(8, 0));
+        JPanel volumeRow = new JPanel(Layouts.border(8, 0));
         volumeRow.add(new JLabel("Volume:"), BorderLayout.WEST);
         volumeRow.add(volumeSlider, BorderLayout.CENTER);
-        JPanel soundsPanel = new JPanel(new GridLayout(0, 1, 0, 2));
+        JPanel soundsPanel = new JPanel(Layouts.grid(0, 1, 0, 2));
         soundsPanel.add(soundsBox);
         soundsPanel.add(volumeRow);
         addRow(panel, c, row, "Sounds:", soundsPanel);
@@ -350,6 +366,9 @@ public final class SettingsDialog extends JDialog {
         settingsDao.set(SettingsDao.UI_SOUNDS, String.valueOf(soundsBox.isSelected()));
         settingsDao.set(SettingsDao.UI_SOUND_VOLUME, String.valueOf(volumeSlider.getValue()));
         UiSounds.apply(soundsBox.isSelected(), volumeSlider.getValue());
+        if (scaleCombo.isEnabled()) {
+            scale.choose(Integer.parseInt(scaleCombo.getSelectedItem().toString().replace("%", "")));
+        }
 
         JOptionPane.showMessageDialog(this,
                 "Saved. Restart Isolated Tech for theme changes to take effect. For price provider or "

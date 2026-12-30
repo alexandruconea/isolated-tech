@@ -17,6 +17,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.List;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class OreFoundCells extends JComponent implements TableCellRenderer {
 
     private static final int EDGE = 4;
@@ -45,11 +47,11 @@ final class OreFoundCells extends JComponent implements TableCellRenderer {
     @Override
     public Dimension getPreferredSize() {
         FontMetrics metrics = getFontMetrics(getFont());
-        int width = 2 * EDGE;
+        int width = 2 * px(EDGE);
         for (Space space : found.spaces()) {
-            width += metrics.stringWidth(found.mark(space)) + 2 * PADDING + GAP;
+            width += metrics.stringWidth(found.mark(space)) + 2 * px(PADDING) + px(GAP);
         }
-        return new Dimension(width, metrics.getHeight() + 4);
+        return new Dimension(width, metrics.getHeight() + px(4));
     }
 
     @Override
@@ -60,18 +62,18 @@ final class OreFoundCells extends JComponent implements TableCellRenderer {
         FlatUIUtils.setRenderingHints(g);
         FontMetrics metrics = g.getFontMetrics(getFont());
         g.setFont(getFont());
-        int height = metrics.getHeight() + 2;
+        int height = metrics.getHeight() + px(2);
         int top = (getHeight() - height) / 2;
-        int x = EDGE;
+        int x = px(EDGE);
         for (Space space : found.spaces()) {
             String mark = found.mark(space);
-            int width = metrics.stringWidth(mark) + 2 * PADDING;
+            int width = metrics.stringWidth(mark) + 2 * px(PADDING);
             Color color = colorOf(space);
             g.setColor(UiColors.blend(color, getBackground(), FILL));
             g.fill(Shapes.box(x, top, width, height, ARC));
             g.setColor(UiColors.blend(color, getForeground(), 0.75));
-            g.drawString(mark, x + PADDING, top + 1 + metrics.getAscent());
-            x += width + GAP;
+            g.drawString(mark, x + px(PADDING), top + px(1) + metrics.getAscent());
+            x += width + px(GAP);
         }
         g.dispose();
     }

@@ -5,6 +5,7 @@ import com.evefarm.ui.StarMapPins.Tone;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -16,7 +17,6 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.util.function.Consumer;
@@ -42,7 +42,7 @@ final class StarMapPinDialog extends JDialog {
 
         JLabel heading = Titles.headline(new JLabel(name));
         heading.putClientProperty("html.disable", Boolean.TRUE);
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         place(form, heading, 0, 0);
         place(form, new JLabel("Note:"), 0, 1);
         place(form, noteField, 1, 1);

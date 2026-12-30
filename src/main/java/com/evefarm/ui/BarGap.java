@@ -6,13 +6,15 @@ import javax.swing.JComponent;
 import java.awt.Dimension;
 import java.awt.Graphics;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class BarGap extends JComponent {
 
     private static final int WIDTH = 12;
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(WIDTH, 0);
+        return new Dimension(px(WIDTH), 0);
     }
 
     @Override
@@ -22,7 +24,7 @@ final class BarGap extends JComponent {
 
     @Override
     public Dimension getMaximumSize() {
-        return new Dimension(WIDTH, Short.MAX_VALUE);
+        return new Dimension(px(WIDTH), Short.MAX_VALUE);
     }
 
     @Override

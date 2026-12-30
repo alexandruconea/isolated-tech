@@ -16,18 +16,17 @@ import com.evefarm.service.TradeHubService;
 import com.evefarm.ui.Figures.Figure;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import java.awt.BorderLayout;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -35,7 +34,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class MarketItemPane extends JPanel {
 
     private static final int ICON = 32;
-    private static final int ROOMY = 640;
 
     private final transient ItemIconService icons;
     private final transient OrderBookService orderBookService;
@@ -55,7 +53,7 @@ final class MarketItemPane extends JPanel {
 
     MarketItemPane(TableServices tableServices, SettingsDao settings, OrderBookService orderBookService,
                    PriceHistoryService priceHistoryService, TradeHubService tradeHubService, MarketActions actions) {
-        super(new BorderLayout(0, 6));
+        super(Layouts.border(0, 6));
         this.icons = tableServices.icons();
         this.orderBookService = orderBookService;
         this.actions = actions;
@@ -73,31 +71,27 @@ final class MarketItemPane extends JPanel {
     private void buildUi() {
         title.setIconTextGap(10);
         title.putClientProperty("html.disable", Boolean.TRUE);
-        JPanel head = new JPanel(new BorderLayout(8, 2));
-        head.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
+        JPanel head = new JPanel(Layouts.border(8, 2));
+        head.setBorder(Borders.empty(0, 6, 0, 0));
         head.add(within, BorderLayout.NORTH);
         head.add(title, BorderLayout.CENTER);
         head.add(quickbarButton, BorderLayout.EAST);
-        JPanel data = new JPanel(new BorderLayout(0, 6));
-        data.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        JPanel data = new JPanel(Layouts.border(0, 6));
+        data.setBorder(Borders.empty(6, 0, 0, 0));
         data.add(figures, BorderLayout.NORTH);
         data.add(orders, BorderLayout.CENTER);
-        history.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        history.setBorder(Borders.empty(6, 0, 0, 0));
         tabs.addTab("Market Data", data);
         tabs.addTab("Price History", null, history, "What was traded in the whole region. EVE counts the trades by "
                 + "region, not by station");
         tabs.addTab("Trade Hubs", hubs);
         tabs.addChangeListener(e -> readOpenedTab(false));
-        setBorder(BorderFactory.createEmptyBorder(8, 4, 8, 8));
+        setBorder(Borders.empty(8, 4, 8, 8));
         add(head, BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
-        addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                boolean compact = getHeight() < ROOMY || getWidth() < ROOMY;
-                figures.setCompact(compact);
-                history.setCompact(compact);
-            }
+        LittleRoom.tell(this, compact -> {
+            figures.setCompact(compact);
+            history.setCompact(compact);
         });
     }
 

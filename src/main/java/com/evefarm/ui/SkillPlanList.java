@@ -6,8 +6,9 @@ import com.evefarm.service.SkillService;
 import com.evefarm.ui.base.BackgroundSaver;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JList;
@@ -17,7 +18,6 @@ import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.GridLayout;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -57,13 +57,13 @@ final class SkillPlanList {
     }
 
     JPanel pane() {
-        JPanel buttons = new JPanel(new GridLayout(2, 2, 4, 4));
+        JPanel buttons = new JPanel(Layouts.grid(2, 2, 4, 4));
         buttons.add(newButton);
         buttons.add(renameButton);
         buttons.add(copyButton);
         buttons.add(deleteButton);
-        JPanel pane = new JPanel(new BorderLayout(0, 6));
-        pane.setBorder(BorderFactory.createEmptyBorder(4, 8, 8, 4));
+        JPanel pane = new JPanel(Layouts.border(0, 6));
+        pane.setBorder(Borders.empty(4, 8, 8, 4));
         pane.add(Titles.section("Plans"), BorderLayout.NORTH);
         pane.add(new JScrollPane(planList), BorderLayout.CENTER);
         pane.add(buttons, BorderLayout.SOUTH);

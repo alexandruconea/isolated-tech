@@ -10,11 +10,12 @@ import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -184,25 +185,25 @@ public final class MiningPanel extends TabPanel {
     private void buildUi() {
         setLayout(new BorderLayout());
 
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        controls.setBorder(BorderFactory.createEmptyBorder(8, 2, 0, 8));
+        JPanel controls = new JPanel(Layouts.flow(FlowLayout.LEFT, 6, 0));
+        controls.setBorder(Borders.empty(8, 2, 0, 8));
         controls.add(new JLabel("Show:"));
         ComboSizing.options(periodCombo);
         controls.add(periodCombo);
-        controls.add(Box.createHorizontalStrut(8));
+        controls.add(Gaps.across(8));
         controls.add(new JLabel("Value:"));
         ComboSizing.options(valuationCombo);
         controls.add(valuationCombo);
-        controls.add(Box.createHorizontalStrut(8));
+        controls.add(Gaps.across(8));
         controls.add(rateLabel);
         ComboSizing.fix(rateSpinner, 70);
         controls.add(rateSpinner);
 
-        JPanel ledgerTop = new JPanel(new BorderLayout(0, 6));
+        JPanel ledgerTop = new JPanel(Layouts.border(0, 6));
         ledgerTop.add(controls, BorderLayout.NORTH);
         ledgerTop.add(filterBarContainer, BorderLayout.CENTER);
-        JPanel ledgerPanel = new JPanel(new BorderLayout(0, 6));
-        ledgerPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 8));
+        JPanel ledgerPanel = new JPanel(Layouts.border(0, 6));
+        ledgerPanel.setBorder(Borders.empty(0, 8, 4, 8));
         ledgerPanel.add(ledgerTop, BorderLayout.NORTH);
         ledgerPanel.add(new JScrollPane(table), BorderLayout.CENTER);
         ledgerPanel.add(countLabel, BorderLayout.SOUTH);

@@ -1,8 +1,12 @@
 package com.evefarm.ui.base;
 
+import com.evefarm.ui.scale.Scale;
+
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import java.awt.Dimension;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 public final class ComboSizing {
 
@@ -15,15 +19,26 @@ public final class ComboSizing {
     }
 
     public static void options(JComboBox<?> combo) {
-        fix(combo, combo.getPreferredSize().width + SLACK);
+        if (combo.isPreferredSizeSet()) {
+            fix(combo, Scale.at100(combo.getPreferredSize().width) + SLACK);
+            return;
+        }
+        Scale.follow(combo, "size", () -> {
+            combo.setPreferredSize(null);
+            set(combo, combo.getPreferredSize().width + px(SLACK));
+        });
     }
 
     public static void input(JComponent component) {
-        fix(component, component.getPreferredSize().width);
+        fix(component, Scale.at100(component.getPreferredSize().width));
     }
 
     public static void fix(JComponent component, int width) {
-        Dimension size = new Dimension(width, height());
+        Scale.follow(component, "size", () -> set(component, px(width)));
+    }
+
+    private static void set(JComponent component, int pixels) {
+        Dimension size = new Dimension(pixels, height());
         component.setPreferredSize(size);
         component.setMaximumSize(size);
     }

@@ -14,6 +14,8 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.geom.Rectangle2D;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class ChartTimeNavigator extends MouseAdapter {
 
     private static final double ZOOM_STEP = 1.2;
@@ -136,7 +138,7 @@ final class ChartTimeNavigator extends MouseAdapter {
             return;
         }
         Range full = fullRange();
-        boolean stayed = Math.abs(e.getX() - pressedX) < CLICK_SLACK;
+        boolean stayed = Math.abs(e.getX() - pressedX) < px(CLICK_SLACK);
         pressedX = -1;
         chartView.setCursor(null);
         if (pressedTwice && stayed && full != null) {

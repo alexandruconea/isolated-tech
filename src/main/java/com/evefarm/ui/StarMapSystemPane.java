@@ -7,10 +7,13 @@ import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -22,7 +25,6 @@ import javax.swing.ScrollPaneConstants;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.Arrays;
 import java.util.List;
@@ -78,7 +80,7 @@ final class StarMapSystemPane extends JPanel {
     private final JLabel stationsTitle = Titles.section("Stations");
     private final StarMapList gates;
     private final StarMapList wormholes;
-    private final JPanel wormholesPanel = new JPanel(new BorderLayout(0, 4));
+    private final JPanel wormholesPanel = new JPanel(Layouts.border(0, 4));
     private final JScrollPane scroll;
     private int system = -1;
 
@@ -104,7 +106,7 @@ final class StarMapSystemPane extends JPanel {
         dotlan.setToolTipText("Open this system on evemaps.dotlan.net");
         pinButton.setToolTipText("Mark this system on the map with a pin of your own, in any color and with a note");
         Titles.headline(nameLabel);
-        securityLabel.setFont(nameLabel.getFont());
+        Titles.headline(securityLabel);
         for (JLabel label : List.of(nameLabel, placeLabel)) {
             label.putClientProperty("html.disable", Boolean.TRUE);
         }
@@ -114,8 +116,8 @@ final class StarMapSystemPane extends JPanel {
 
         JPanel content = new ScrolledPanel(null);
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
-        JPanel header = new JPanel(new BorderLayout(8, 0));
+        content.setBorder(Borders.empty(GAP, GAP, GAP, GAP));
+        JPanel header = new JPanel(Layouts.border(8, 0));
         header.add(nameLabel, BorderLayout.CENTER);
         header.add(securityLabel, BorderLayout.EAST);
         add(content, header, 0);
@@ -129,7 +131,7 @@ final class StarMapSystemPane extends JPanel {
         add(content, Titles.section("Jump range"), GAP);
         add(content, rangeCombo, 4);
         add(content, rangeLabel, 4);
-        wormholesPanel.setBorder(BorderFactory.createEmptyBorder(GAP, 0, 0, 0));
+        wormholesPanel.setBorder(Borders.empty(GAP, 0, 0, 0));
         wormholesPanel.add(Titles.section("Wormholes"), BorderLayout.NORTH);
         wormholesPanel.add(wormholes, BorderLayout.CENTER);
         add(content, wormholesPanel, 0);
@@ -141,8 +143,8 @@ final class StarMapSystemPane extends JPanel {
         scroll = new JScrollPane(content, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        JPanel hint = new JPanel(new GridBagLayout());
+        Sizes.step(scroll, 16);
+        JPanel hint = new JPanel(Layouts.gridBag());
         hint.add(UiColors.mutedLabel("<html><center>Click a system on the map to see<br>who holds it, what is "
                 + "happening there,<br>and what you own in it.</center></html>"));
         add(hint, HINT);
@@ -167,7 +169,7 @@ final class StarMapSystemPane extends JPanel {
 
     static void add(JPanel column, JComponent component, int gap) {
         if (gap > 0) {
-            column.add(Box.createVerticalStrut(gap));
+            column.add(Gaps.down(gap));
         }
         component.setAlignmentX(Component.LEFT_ALIGNMENT);
         column.add(component);

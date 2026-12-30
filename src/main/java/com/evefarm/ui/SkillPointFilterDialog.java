@@ -11,6 +11,8 @@ import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.MainCharacterMarks;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 
 import javax.swing.BorderFactory;
 import javax.swing.JCheckBox;
@@ -26,12 +28,13 @@ import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 public final class SkillPointFilterDialog extends JDialog {
 
@@ -64,7 +67,7 @@ public final class SkillPointFilterDialog extends JDialog {
 
     private void buildUi(Map<Long, SkillPointFilter> filters) {
         Long mainCharacterId = characterService.mainCharacterId().orElse(null);
-        JPanel rows = new JPanel(new GridBagLayout());
+        JPanel rows = new JPanel(Layouts.gridBag());
         JLabel extraHeader = UiColors.mutedLabel("Extra SP kept");
         extraHeader.setToolTipText("Skill points above 5,000,000 that you never want to extract");
         addRow(rows, 0, UiColors.mutedLabel("Character"), UiColors.mutedLabel("Tracked"), extraHeader);
@@ -90,8 +93,11 @@ public final class SkillPointFilterDialog extends JDialog {
         JScrollPane scroll = new JScrollPane(top, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        Dimension size = rows.getPreferredSize();
-        scroll.setPreferredSize(new Dimension(size.width + SCROLL_BAR_ROOM, Math.clamp(size.height, 120, 420)));
+        Scale.follow(scroll, "preferred", () -> {
+            Dimension size = rows.getPreferredSize();
+            scroll.setPreferredSize(new Dimension(size.width + px(SCROLL_BAR_ROOM),
+                    Math.clamp(size.height, px(120), px(420))));
+        });
 
         Dialogs.fill(this, scroll, Dialogs.confirming(this, Dialogs.save(this::onSave), Dialogs.cancel(this)));
     }

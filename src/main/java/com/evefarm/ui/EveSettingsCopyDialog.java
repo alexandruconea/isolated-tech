@@ -15,6 +15,9 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.FileChoice;
 import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Platform;
 
 import javax.swing.BorderFactory;
@@ -29,6 +32,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -37,7 +41,6 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GraphicsConfiguration;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
@@ -60,6 +63,8 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 public final class EveSettingsCopyDialog extends JDialog {
 
@@ -86,7 +91,7 @@ public final class EveSettingsCopyDialog extends JDialog {
     private final JCheckBox includeAccount = new JCheckBox("Also copy keyboard shortcuts");
     private final JComboBox<AccountChoice> sourceAccount = new JComboBox<>();
     private final JComboBox<AccountChoice> targetAccount = new JComboBox<>();
-    private final JLabel accountHint = new JLabel(" ");
+    private final JTextArea accountHint = new JTextArea(2, 0);
     private final JTextArea status = new JTextArea();
     private final JButton copyButton = new JButton("Copy Settings", Icons.SWAP);
     private final JButton browseButton = new JButton("Browse...");
@@ -110,7 +115,9 @@ public final class EveSettingsCopyDialog extends JDialog {
         buildUi();
         loadProfiles(HOW_IT_WORKS);
         pack();
-        setMinimumSize(new Dimension(690, getHeight()));
+        Scale.follow(getRootPane(), "least",
+                () -> setMinimumSize(new Dimension(px(690), getPreferredSize().height)));
+        Scale.onChange(getRootPane(), "accounts", grown -> SwingUtilities.invokeLater(this::fitAccountChoices));
         setLocationRelativeTo(owner);
     }
 
@@ -147,7 +154,7 @@ public final class EveSettingsCopyDialog extends JDialog {
     private void buildUi() {
         directoryField.setEditable(false);
 
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         GridBagConstraints constraints = new GridBagConstraints();
         constraints.insets = new Insets(4, 0, 4, 8);
         constraints.fill = GridBagConstraints.HORIZONTAL;
@@ -174,7 +181,7 @@ public final class EveSettingsCopyDialog extends JDialog {
         constraints.gridx = 1;
         constraints.gridy = 8;
         constraints.gridwidth = 2;
-        accountHint.putClientProperty("html.disable", Boolean.TRUE);
+        TextAreaStyler.informational(accountHint);
         form.add(accountHint, constraints);
         constraints.gridwidth = 1;
 
@@ -183,9 +190,9 @@ public final class EveSettingsCopyDialog extends JDialog {
         status.setBorder(BorderFactory.createEmptyBorder());
         JScrollPane statusScroll = new JScrollPane(status);
         statusScroll.setBorder(null);
-        statusScroll.setPreferredSize(new Dimension(650, 100));
+        Sizes.prefer(statusScroll, 650, 100);
 
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(form, BorderLayout.CENTER);
         content.add(statusScroll, BorderLayout.SOUTH);
         Dialogs.fill(this, content, Dialogs.confirming(this, copyButton, closeButton));
@@ -421,7 +428,7 @@ public final class EveSettingsCopyDialog extends JDialog {
         boolean toListed = to != null && selectAccount(targetAccount, to);
         boolean sameProfile = sourceProfile.getSelectedItem() == targetProfile.getSelectedItem();
         if (source == null || target == null) {
-            accountHint.setText(" ");
+            accountHint.setText("");
         } else if (from != null && from.equals(to) && sameProfile) {
             includeAccount.setSelected(false);
             accountHint.setText("Both characters are on account " + from

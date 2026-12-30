@@ -1,13 +1,15 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.scale.Borders;
 import com.formdev.flatlaf.FlatClientProperties;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JTabbedPane;
 import javax.swing.UIManager;
 import java.awt.Color;
 import java.awt.Graphics;
+
+import static com.evefarm.ui.scale.Scale.thin;
 
 final class TabBox {
 
@@ -16,7 +18,7 @@ final class TabBox {
 
     static void spaceAround(JComponent strip) {
         if (UIManager.getColor(LINE) != null) {
-            strip.setBorder(BorderFactory.createEmptyBorder(SPACE, 0, SPACE, 0));
+            strip.setBorder(Borders.empty(SPACE, 0, SPACE, 0));
         }
     }
 
@@ -30,11 +32,12 @@ final class TabBox {
             return;
         }
         g.setColor(line);
-        g.fillRect(x, y, width, 1);
-        g.fillRect(x, y + height - 1, width, 1);
-        g.fillRect(x + width - 1, y, 1, height);
+        int thin = thin(1);
+        g.fillRect(x, y, width, thin);
+        g.fillRect(x, y + height - thin, width, thin);
+        g.fillRect(x + width - thin, y, thin, height);
         if (first) {
-            g.fillRect(x, y, 1, height);
+            g.fillRect(x, y, thin, height);
         }
     }
 

@@ -1,8 +1,12 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.scale.Fonts;
+
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import java.awt.Font;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class Titles {
 
@@ -14,8 +18,7 @@ final class Titles {
     }
 
     static <T extends JComponent> T bold(T component) {
-        component.setFont(component.getFont().deriveFont(Font.BOLD));
-        return component;
+        return grown(component, 0);
     }
 
     static JLabel headline(JLabel label) {
@@ -26,10 +29,9 @@ final class Titles {
         return grown(label, FIGURE_GROWTH);
     }
 
-    private static JLabel grown(JLabel label, float growth) {
-        Font font = label.getFont();
-        label.setFont(font.deriveFont(Font.BOLD, font.getSize2D() + growth));
-        return label;
+    private static <T extends JComponent> T grown(T component, float growth) {
+        Fonts.follow(component, font -> font.deriveFont(Font.BOLD, font.getSize2D() + px(growth)));
+        return component;
     }
 
     private Titles() {

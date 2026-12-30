@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class GameIcons {
 
     static final String IN_USE = "Icons.fromGame";
@@ -60,14 +62,14 @@ final class GameIcons {
     private static void paintArrow(Graphics2D g, int direction, Color color, int x, int y, int size) {
         Object[] hints = FlatUIUtils.setRenderingHints(g);
         g.setColor(color);
-        FlatUIUtils.paintArrow(g, x, y, size, size, direction, false, ARROW_WIDTH, 1, 0, 0);
+        FlatUIUtils.paintArrow(g, x, y, px(size), px(size), direction, false, ARROW_WIDTH, 1, 0, 0);
         FlatUIUtils.resetRenderingHints(g, hints);
     }
 
     private static void paintPicture(Graphics2D graphics, String name, Color color, int x, int y, int size) {
-        int shown = art(name).getWidth() == SMALL && size < SMALL + SMALL / 4 ? SMALL : size;
-        int left = x - (shown - size) / 2;
-        int top = y - (shown - size) / 2;
+        int shown = px(art(name).getWidth() == SMALL && size < SMALL + SMALL / 4 ? SMALL : size);
+        int left = x - (shown - px(size)) / 2;
+        int top = y - (shown - px(size)) / 2;
         HiDPIUtils.paintAtScale1x(graphics, left, top, shown, shown,
                 (g, atX, atY, width, height, scale) -> g.drawImage(READY.computeIfAbsent(
                         new Look(name, Math.max(1, Math.min(width, height)), color.getRGB()), GameIcons::drawn),

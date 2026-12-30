@@ -11,6 +11,8 @@ import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.Text;
 
@@ -23,7 +25,6 @@ import javax.swing.JTable;
 import javax.swing.RowFilter;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.List;
 
@@ -78,13 +79,13 @@ final class LoyaltyPointHistoryDialog extends JDialog {
         sorter = SortableTables.withWidths(table, tableModel, "lpHistory", tableServices.columns());
         EveEntityCells.install(table, tableServices.icons());
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setPreferredSize(new Dimension(720, 380));
+        Sizes.prefer(scroll, 720, 380);
 
         characterCombo.addActionListener(e -> applyFilter());
         ComboSizing.names(characterCombo);
         ComboFilter.install(characterCombo);
 
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(Rows.of(6, new JLabel("Character:"), characterCombo), BorderLayout.NORTH);
         content.add(scroll, BorderLayout.CENTER);
         Dialogs.fill(this, content, countLabel, Dialogs.closing(this, Dialogs.close(this)));

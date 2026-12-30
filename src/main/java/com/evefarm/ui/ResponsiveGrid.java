@@ -9,6 +9,8 @@ import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.util.Arrays;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class ResponsiveGrid implements LayoutManager {
 
     private final int gap;
@@ -53,6 +55,7 @@ final class ResponsiveGrid implements LayoutManager {
         Component[] cells = visible(parent);
         Insets insets = parent.getInsets();
         int available = parent.getWidth() - insets.left - insets.right;
+        int gap = px(this.gap);
         int columns = columns(available, cellWidth(cells), cells.length, gap);
         int width = (available - gap * (columns - 1)) / columns;
         int y = insets.top;
@@ -76,6 +79,7 @@ final class ResponsiveGrid implements LayoutManager {
     private Dimension size(Container parent, int width) {
         Component[] cells = visible(parent);
         Insets insets = parent.getInsets();
+        int gap = px(this.gap);
         int cellWidth = cellWidth(cells);
         int columns = width == Integer.MAX_VALUE ? Math.max(1, cells.length)
                 : columns(width - insets.left - insets.right, cellWidth, cells.length, gap);

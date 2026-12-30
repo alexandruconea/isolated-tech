@@ -1,23 +1,21 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.base.Drawing;
 import com.evefarm.ui.column.TableStyler;
-import com.formdev.flatlaf.ui.FlatUIUtils;
 
-import javax.swing.Icon;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Stroke;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.util.List;
 
-record Sparkline(List<Double> values) implements Icon {
+record Sparkline(List<Double> values) implements Drawing {
 
     private static final int WIDTH = 84;
     private static final int HEIGHT = 20;
@@ -43,7 +41,7 @@ record Sparkline(List<Double> values) implements Icon {
     }
 
     @Override
-    public void paintIcon(Component component, Graphics graphics, int x, int y) {
+    public void draw(Graphics2D g) {
         if (values.isEmpty()) {
             return;
         }
@@ -55,31 +53,28 @@ record Sparkline(List<Double> values) implements Icon {
         double lastX = 0;
         double lastY = 0;
         for (int i = 0; i < values.size(); i++) {
-            lastX = x + EDGE + (values.size() == 1 ? wide : wide * i / (values.size() - 1));
-            lastY = y + EDGE + (highest > lowest ? high * (highest - values.get(i)) / (highest - lowest) : high / 2);
+            lastX = EDGE + (values.size() == 1 ? wide : wide * i / (values.size() - 1));
+            lastY = EDGE + (highest > lowest ? high * (highest - values.get(i)) / (highest - lowest) : high / 2);
             if (i == 0) {
                 line.moveTo(lastX, lastY);
             } else {
                 line.lineTo(lastX, lastY);
             }
         }
-        Graphics2D g = (Graphics2D) graphics.create();
-        FlatUIUtils.setRenderingHints(g);
         Color color = PriceLayer.PRICE.color();
         g.setColor(color);
         g.setStroke(STROKE);
         g.draw(line);
         g.fill(new Ellipse2D.Double(lastX - DOT / 2, lastY - DOT / 2, DOT, DOT));
-        g.dispose();
     }
 
     @Override
-    public int getIconWidth() {
+    public int width() {
         return WIDTH;
     }
 
     @Override
-    public int getIconHeight() {
+    public int height() {
         return HEIGHT;
     }
 }

@@ -15,12 +15,13 @@ import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.Change;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.FlatClientProperties;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
@@ -77,7 +78,7 @@ final class PriceHistoryView extends JPanel {
 
     PriceHistoryView(TableServices tableServices, SettingsDao settings, PriceHistoryService priceHistoryService,
                      Quotes quotes) {
-        super(new BorderLayout(0, 6));
+        super(Layouts.border(0, 6));
         this.priceHistoryService = priceHistoryService;
         this.quotes = quotes;
         this.settings = settings;
@@ -95,7 +96,7 @@ final class PriceHistoryView extends JPanel {
 
     private void buildUi() {
         JPanel controls = new JPanel(new WrapFlowLayout(2, 2));
-        controls.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
+        controls.setBorder(Borders.empty(0, 8, 0, 0));
         for (PricePeriod choice : PricePeriod.values()) {
             JToggleButton button = new JToggleButton(choice.toString());
             button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
@@ -105,9 +106,9 @@ final class PriceHistoryView extends JPanel {
             controls.add(button);
         }
         periodButtons.get(period).setSelected(true);
-        controls.add(Box.createHorizontalStrut(6));
+        controls.add(Gaps.across(6));
         controls.add(outliersBox);
-        JPanel top = new JPanel(new BorderLayout(0, 4));
+        JPanel top = new JPanel(Layouts.border(0, 4));
         top.add(figures, BorderLayout.CENTER);
         top.add(controls, BorderLayout.SOUTH);
         JTabbedPane tabs = new JTabbedPane();

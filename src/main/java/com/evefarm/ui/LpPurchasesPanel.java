@@ -11,10 +11,11 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.IskFormatter;
 import com.formdev.flatlaf.FlatLaf;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
@@ -83,7 +84,7 @@ public final class LpPurchasesPanel extends TabPanel {
         deleteButton.addActionListener(e -> delete());
         showSoldBox.setToolTipText("Also list the items and purchases you have sold or used up");
         showSoldBox.addActionListener(e -> show(lots));
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
+        JPanel toolbar = new JPanel(Layouts.flow(FlowLayout.LEFT, 8, 6));
         toolbar.add(ButtonSizing.row(6, reviewButton, editButton, deleteButton));
         toolbar.add(showSoldBox);
         add(toolbar, BorderLayout.NORTH);
@@ -103,7 +104,7 @@ public final class LpPurchasesPanel extends TabPanel {
         EveEntityCells.install(lotsTable, tableServices.icons());
         lotsTable.getSelectionModel().addListSelectionListener(e -> updateButtons());
 
-        JPanel lotsPanel = new JPanel(new BorderLayout(0, 4));
+        JPanel lotsPanel = new JPanel(Layouts.border(0, 4));
         JLabel lotsTitle = Titles.section("Purchases");
         lotsTitle.setToolTipText("Each purchase of the item selected above, or of every item when none is "
                 + "selected. Sales are matched to the oldest purchase first");
@@ -111,10 +112,10 @@ public final class LpPurchasesPanel extends TabPanel {
         lotsPanel.add(new JScrollPane(lotsTable), BorderLayout.CENTER);
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(holdingsTable), lotsPanel);
         split.setResizeWeight(0.5);
-        split.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+        split.setBorder(Borders.empty(0, 8, 0, 8));
         add(split, BorderLayout.CENTER);
 
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel footer = new JPanel(Layouts.flow(FlowLayout.LEFT, 8, 4));
         footer.add(summaryLabel);
         add(footer, BorderLayout.SOUTH);
         updateButtons();

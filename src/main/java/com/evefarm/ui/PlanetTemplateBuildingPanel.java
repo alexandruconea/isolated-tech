@@ -14,6 +14,9 @@ import com.evefarm.ui.base.ComboFilter;
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Inputs;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
@@ -26,7 +29,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -74,7 +76,7 @@ final class PlanetTemplateBuildingPanel extends JPanel {
         private final JComboBox<Choice> combo = new JComboBox<>();
 
         private ChoiceRow() {
-            super(new BorderLayout(0, 2));
+            super(Layouts.border(0, 2));
             setOpaque(false);
             ComboSizing.names(combo);
             label.setLabelFor(combo);
@@ -126,7 +128,7 @@ final class PlanetTemplateBuildingPanel extends JPanel {
         this.edit = edit;
         this.listener = listener;
         Titles.bold(title);
-        moves.setBorder(BorderFactory.createEmptyBorder(GAP, 0, 0, 0));
+        moves.setBorder(Borders.empty(GAP, 0, 0, 0));
         ComboFilter.install(product.combo);
         onChoice(product.combo, item -> listener.makes(chosen, item));
         for (int i = 0; i < wayRows.size(); i++) {
@@ -154,14 +156,14 @@ final class PlanetTemplateBuildingPanel extends JPanel {
         rows.stack(moves, 0);
         rows.stack(CardParts.row(removeButton, new JLabel(), null), GAP);
         FillViewportPanel page = new FillViewportPanel(new BorderLayout());
-        page.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, GAP));
+        page.setBorder(Borders.empty(0, 0, 0, GAP));
         page.add(rows, BorderLayout.NORTH);
         scroll = new JScrollPane(page, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        Sizes.step(scroll, 16);
         hint.say(NOTHING_CHOSEN);
-        setPreferredSize(new Dimension(WIDTH, 100));
+        Sizes.prefer(this, WIDTH, 100);
     }
 
     private void onChoice(JComboBox<Choice> combo, Consumer<Integer> then) {

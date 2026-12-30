@@ -1,10 +1,13 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 import org.jfree.chart.ChartPanel;
 import org.jfree.chart.ChartRenderingInfo;
 import org.jfree.chart.JFreeChart;
 
 import java.awt.Dimension;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -22,6 +25,16 @@ final class ChartView extends ChartPanel {
         super(chart, size.width, size.height, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE, true, false, false,
                 false, false, false, true);
         setMouseZoomable(false);
+        Sizes.prefer(this, size.width, size.height);
+        Scale.onChange(this, "picture", grown -> picture = null);
+    }
+
+    // the chart is drawn as it is at 100% and enlarged as a whole
+    @Override
+    public void paintComponent(Graphics g) {
+        setMaximumDrawWidth(Scale.at100(getWidth()));
+        setMaximumDrawHeight(Scale.at100(getHeight()));
+        super.paintComponent(g);
     }
 
     @Override
@@ -35,7 +48,7 @@ final class ChartView extends ChartPanel {
         double scaleX = bufferSize.getWidth() / chartSize.getWidth();
         double scaleY = bufferSize.getHeight() / chartSize.getHeight();
         if (WindowGround.isShown()) {
-            paintGround(scaleX, scaleY);
+            paintGround(bufferSize.getWidth() / getWidth(), bufferSize.getHeight() / getHeight());
         }
         if (getRefreshBuffer()) {
             setRefreshBuffer(false);

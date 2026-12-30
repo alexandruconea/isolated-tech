@@ -13,6 +13,8 @@ import com.evefarm.service.PlanetScheme.Node;
 import com.evefarm.service.PlanetsThere;
 import com.evefarm.ui.base.Shapes;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
@@ -22,7 +24,6 @@ import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicGraphicsUtils;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
@@ -44,6 +45,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class PlanetDiagram extends JComponent implements Scrollable {
 
@@ -92,7 +95,8 @@ final class PlanetDiagram extends JComponent implements Scrollable {
     PlanetDiagram(ItemIconService icons, Listener listener) {
         this.icons = icons;
         this.listener = listener;
-        setFont(UIManager.getFont("Label.font"));
+        Fonts.ofLabels(this);
+        Scale.onChange(this, "columns", grown -> measure());
         setForeground(colors.foreground());
         setFocusable(true);
         setToolTipText("");
@@ -114,11 +118,15 @@ final class PlanetDiagram extends JComponent implements Scrollable {
         there = newThere;
         gone = there == null ? Set.of() : scheme.columns().stream().flatMap(List::stream)
                 .filter(node -> !isThere(node)).collect(Collectors.toSet());
-        wantedWidths = IntStream.range(0, scheme.columns().size())
+        measure();
+        focus(pointed, kept);
+    }
+
+    private void measure() {
+        wantedWidths = scheme == null ? new int[0] : IntStream.range(0, scheme.columns().size())
                 .map(column -> widest(scheme.columns().get(column), WIDEST_AMOUNTS.get(column))).toArray();
         places = null;
         revalidate();
-        focus(pointed, kept);
     }
 
     private boolean isThere(Node node) {
@@ -131,7 +139,7 @@ final class PlanetDiagram extends JComponent implements Scrollable {
     private int widest(List<Node> column, String amount) {
         FontMetrics metrics = getFontMetrics(getFont());
         return column.stream().mapToInt(node -> metrics.stringWidth(name(node))).max().orElse(0)
-                + metrics.stringWidth(amount) + PICTURE + 4 * PADDING;
+                + metrics.stringWidth(amount) + px(PICTURE) + 4 * px(PADDING);
     }
 
     String name(Node node) {
@@ -257,11 +265,11 @@ final class PlanetDiagram extends JComponent implements Scrollable {
         if (role != null) {
             boolean next = link.from().equals(shown) || link.to().equals(shown);
             g.setColor(faded(colors.hue(role.hue), next ? 0.95 : 0.55));
-            g.setStroke(new BasicStroke(next ? 2f : 1.4f));
+            g.setStroke(new BasicStroke(px(next ? 2f : 1.4f)));
         } else {
             boolean away = shown != null || gone.contains(link.from()) || gone.contains(link.to());
             g.setColor(faded(colors.foreground(), away ? 0.06 : 0.17));
-            g.setStroke(new BasicStroke(1f));
+            g.setStroke(new BasicStroke(px(1f)));
         }
         g.draw(new CubicCurve2D.Double(left, from.getCenterY(), middle, from.getCenterY(), middle, to.getCenterY(),
                 to.x, to.getCenterY()));
@@ -292,20 +300,20 @@ final class PlanetDiagram extends JComponent implements Scrollable {
         }
         if (look.edge() != null) {
             g.setColor(look.edge());
-            g.setStroke(new BasicStroke(1f));
-            g.draw(Shapes.box(place.x + 0.5, place.y + 0.5, place.width - 1, place.height - 1, PADDING));
+            g.setStroke(Shapes.thinLine());
+            g.draw(Shapes.edge(place.x, place.y, place.width, place.height, PADDING));
         }
         Graphics2D picture = (Graphics2D) g.create();
         picture.setComposite(AlphaComposite.SrcOver.derive(look.picture()));
-        icons.liveImage(EveImage.item(pictureId(node)), PICTURE).paintIcon(this, picture, place.x + PADDING,
-                place.y + (place.height - PICTURE) / 2);
+        icons.liveImage(EveImage.item(pictureId(node)), PICTURE).paintIcon(this, picture, place.x + px(PADDING),
+                place.y + (place.height - px(PICTURE)) / 2);
         picture.dispose();
         FontMetrics metrics = g.getFontMetrics();
         String amount = amount(node);
-        int right = place.x + place.width - PADDING - metrics.stringWidth(amount);
-        int left = place.x + PICTURE + 2 * PADDING;
+        int right = place.x + place.width - px(PADDING) - metrics.stringWidth(amount);
+        int left = place.x + px(PICTURE) + 2 * px(PADDING);
         g.setColor(look.text());
-        text(g, metrics, name(node), left, place, right - left - (amount.isEmpty() ? 0 : PADDING));
+        text(g, metrics, name(node), left, place, right - left - (amount.isEmpty() ? 0 : px(PADDING)));
         g.setColor(faded(look.text(), 0.7));
         text(g, metrics, amount, right, place, place.width);
     }
@@ -338,12 +346,12 @@ final class PlanetDiagram extends JComponent implements Scrollable {
 
     @Override
     public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
-        return SCROLL_STEP;
+        return px(SCROLL_STEP);
     }
 
     @Override
     public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
-        return Math.max(SCROLL_STEP, visible.height - SCROLL_STEP);
+        return Math.max(px(SCROLL_STEP), visible.height - px(SCROLL_STEP));
     }
 
     @Override

@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -10,6 +12,8 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class ResizableSide extends JPanel {
 
@@ -21,9 +25,10 @@ final class ResizableSide extends JPanel {
     ResizableSide(JComponent content, int narrowest, SettingsDao settingsDao, String key) {
         super(new BorderLayout());
         this.narrowest = narrowest;
-        wanted = settingsDao.getInt(key, narrowest);
+        wanted = settingsDao.getInt(key, 0) > 0 ? Scale.shown(settingsDao.getInt(key, 0)) : px(narrowest);
+        Scale.onChange(this, "width", grown -> wanted = (int) Math.round(wanted * grown));
         add(content, BorderLayout.CENTER);
-        add(edge(() -> settingsDao.set(key, String.valueOf(wanted))), BorderLayout.WEST);
+        add(edge(() -> settingsDao.set(key, String.valueOf(Scale.kept(wanted)))), BorderLayout.WEST);
     }
 
     private JComponent edge(Runnable remember) {
@@ -48,7 +53,7 @@ final class ResizableSide extends JPanel {
             }
         };
         JPanel edge = new JPanel();
-        edge.setPreferredSize(new Dimension(EDGE, 0));
+        Sizes.prefer(edge, EDGE, 0);
         edge.setCursor(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR));
         edge.setToolTipText("Drag to make this side wider");
         edge.addMouseListener(drag);
@@ -59,16 +64,16 @@ final class ResizableSide extends JPanel {
     private int fitting(int width) {
         Container page = getParent();
         int spare = Math.max(0, page.getWidth() - page.getMinimumSize().width);
-        return Math.clamp(width, narrowest, narrowest + spare);
+        return Math.clamp(width, px(narrowest), px(narrowest) + spare);
     }
 
     @Override
     public Dimension getMinimumSize() {
-        return new Dimension(narrowest + EDGE, super.getMinimumSize().height);
+        return new Dimension(px(narrowest) + px(EDGE), super.getMinimumSize().height);
     }
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(fitting(wanted) + EDGE, super.getPreferredSize().height);
+        return new Dimension(fitting(wanted) + px(EDGE), super.getPreferredSize().height);
     }
 }

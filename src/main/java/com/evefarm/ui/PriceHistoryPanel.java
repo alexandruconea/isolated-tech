@@ -20,6 +20,8 @@ import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Completions;
 
 import javax.swing.BorderFactory;
@@ -123,20 +125,20 @@ final class PriceHistoryPanel extends TabPanel {
         controls.add(OreTermsBar.part("Region", regionCombo));
         controls.add(OreTermsBar.part("Show", groupCombo));
         controls.add(WrapFlowLayout.group(findField));
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        JPanel actions = new JPanel(Layouts.flow(FlowLayout.RIGHT, 8, 4));
         actions.add(refreshButton);
         JPanel top = new JPanel(new BorderLayout());
         top.add(controls, BorderLayout.CENTER);
         top.add(actions, BorderLayout.EAST);
         status.setForeground(UiColors.muted());
-        status.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
+        status.setBorder(Borders.empty(0, 6, 0, 0));
         JPanel bar = new JPanel(new BorderLayout());
-        bar.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 12));
+        bar.setBorder(Borders.empty(4, 6, 4, 12));
         bar.add(top, BorderLayout.NORTH);
         bar.add(status, BorderLayout.SOUTH);
 
         JPanel list = new JPanel(new BorderLayout());
-        list.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 4));
+        list.setBorder(Borders.empty(8, 8, 8, 4));
         list.add(new JScrollPane(table), BorderLayout.CENTER);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, list, details);
         split.setBorder(BorderFactory.createEmptyBorder());

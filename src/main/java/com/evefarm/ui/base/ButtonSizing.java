@@ -1,13 +1,14 @@
 package com.evefarm.ui.base;
 
+import com.evefarm.ui.scale.Layouts;
+
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import java.awt.GridLayout;
 
 public final class ButtonSizing {
 
     public static JPanel row(int gap, JButton... buttons) {
-        JPanel panel = new JPanel(new GridLayout(1, buttons.length, gap, 0));
+        JPanel panel = new JPanel(Layouts.grid(1, buttons.length, gap, 0));
         panel.setOpaque(false);
         for (JButton button : buttons) {
             panel.add(button);
@@ -16,7 +17,7 @@ public final class ButtonSizing {
     }
 
     public static JPanel column(int gap, JButton... buttons) {
-        JPanel panel = new JPanel(new GridLayout(buttons.length, 1, 0, gap));
+        JPanel panel = new JPanel(Layouts.grid(buttons.length, 1, 0, gap));
         panel.setOpaque(false);
         for (JButton button : buttons) {
             panel.add(button);

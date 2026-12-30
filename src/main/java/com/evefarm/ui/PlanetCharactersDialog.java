@@ -6,6 +6,8 @@ import com.evefarm.service.TableServices;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
@@ -16,7 +18,6 @@ import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.SpinnerNumberModel;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 
 final class PlanetCharactersDialog extends JDialog {
@@ -45,12 +46,12 @@ final class PlanetCharactersDialog extends JDialog {
         EmptyHint.in(table, "You have no characters yet.\nThe plan is for a new one.");
         TableStyler.packColumns(table);
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setPreferredSize(new Dimension(780, 260));
-        JPanel choices = new JPanel(new BorderLayout(0, 6));
+        Sizes.prefer(scroll, 780, 260);
+        JPanel choices = new JPanel(Layouts.border(0, 6));
         choices.add(startOverBox, BorderLayout.NORTH);
         choices.add(Rows.of(8, new JLabel("New characters to plan with"), newSpinner),
                 BorderLayout.SOUTH);
-        JPanel content = new JPanel(new BorderLayout(0, 10));
+        JPanel content = new JPanel(Layouts.border(0, 10));
         content.add(scroll, BorderLayout.CENTER);
         content.add(choices, BorderLayout.SOUTH);
         Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));

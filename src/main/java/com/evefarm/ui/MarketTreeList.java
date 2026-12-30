@@ -10,6 +10,7 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.Text;
 
 import javax.swing.AbstractAction;
@@ -37,6 +38,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 import java.util.stream.IntStream;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class MarketTreeList extends JList<MarketTreeList.Line> {
 
@@ -66,7 +69,7 @@ final class MarketTreeList extends JList<MarketTreeList.Line> {
         this.icons = icons;
         this.onChosen = onChosen;
         setCellRenderer(row);
-        setFixedCellHeight(ROW_HEIGHT);
+        Scale.follow(this, "rows", () -> setFixedCellHeight(px(ROW_HEIGHT)));
         setFixedCellWidth(1);
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         addListSelectionListener(e -> {
@@ -291,7 +294,7 @@ final class MarketTreeList extends JList<MarketTreeList.Line> {
         }
         Line line = lineAt(index);
         row.getListCellRendererComponent(this, line, index, false, false);
-        row.setSize(getWidth(), ROW_HEIGHT);
+        row.setSize(getWidth(), getFixedCellHeight());
         row.doLayout();
         List<Group> above = tree.above(line.entry());
         return !row.isCut() ? null : above.isEmpty() ? line.toString() : line + "\n" + GroupPath.text(above);
@@ -337,15 +340,16 @@ final class MarketTreeList extends JList<MarketTreeList.Line> {
 
         @Override
         public void doLayout() {
-            int left = SIDE + depth * INDENT;
+            int side = px(SIDE);
+            int left = side + px(depth * INDENT);
             int arrowWidth = Icons.EXPAND.getIconWidth();
             arrow.setBounds(left, 0, arrowWidth, getHeight());
-            left += arrowWidth + GAP / 2;
-            int room = Math.max(0, getWidth() - SIDE - left);
+            left += arrowWidth + px(GAP / 2);
+            int room = Math.max(0, getWidth() - side - left);
             int nameWidth = Math.min(room, name.getPreferredSize().width);
             name.setBounds(left, 0, nameWidth, getHeight());
-            int detailLeft = left + nameWidth + GAP;
-            detail.setBounds(detailLeft, 0, Math.max(0, getWidth() - SIDE - detailLeft), getHeight());
+            int detailLeft = left + nameWidth + px(GAP);
+            detail.setBounds(detailLeft, 0, Math.max(0, getWidth() - side - detailLeft), getHeight());
         }
 
         private boolean isCut() {
@@ -356,7 +360,7 @@ final class MarketTreeList extends JList<MarketTreeList.Line> {
         @Override
         protected void paintComponent(Graphics graphics) {
             if (tile != null) {
-                Tile.paint(graphics, tile, 0, 1, getWidth(), getHeight() - 2);
+                Tile.paint(graphics, tile, 0, px(1), getWidth(), getHeight() - 2 * px(1));
             }
         }
     }

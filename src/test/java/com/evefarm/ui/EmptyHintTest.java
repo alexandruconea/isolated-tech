@@ -69,6 +69,18 @@ class EmptyHintTest {
     }
 
     @Test
+    void aHintTakesOneLineAgainWhereThereIsMoreRoom() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTable table = new JTable(0, 2);
+            EmptyHint hint = EmptyHint.in(table, "Update downloads the contracts of all the characters added.");
+            Rectangle wide = placeOf(hint, table, 1000);
+            placeOf(hint, table, 160);
+
+            assertEquals(wide, placeOf(hint, table, 1000));
+        });
+    }
+
+    @Test
     void aNameWithSignsInItIsShownAsItIs() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             EmptyHint hint = EmptyHint.in(new JTable(0, 1), "No agents of <b>Fish & Chips</b>.\nTry another one.");

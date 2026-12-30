@@ -16,6 +16,9 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -34,7 +37,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -64,11 +66,11 @@ final class StarMapJumpSettings extends JPanel {
     private final LevelPicker freighters = skill(JumpSkills.FREIGHTERS);
     private final JComponent freightersRow;
     private final FoldCard optionsCard;
-    private final JPanel optionsDetails = FoldCard.plain(new GridBagLayout());
+    private final JPanel optionsDetails = FoldCard.plain(Layouts.gridBag());
     private final JComboBox<Stops> stopsCombo = new JComboBox<>(Stops.values());
     private final LevelPicker economizerPicker = new LevelPicker(0, this::fitted);
     private final JComboBox<Object> kindCombo = new JComboBox<>(Economizers.Kind.values());
-    private final JPanel economizerRow = FoldCard.plain(new BorderLayout(GAP, 0));
+    private final JPanel economizerRow = FoldCard.plain(Layouts.border(GAP, 0));
     private final JLabel economizerLabel = new JLabel("Economizers:");
     private final JSpinner fatigueSpinner = Inputs.whole(new SpinnerNumberModel(0, 0, MOST_FATIGUE, 10));
     private List<JumpPilot> pilots = List.of();
@@ -84,7 +86,7 @@ final class StarMapJumpSettings extends JPanel {
         this.settingsDao = settingsDao;
         this.changed = changed;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        shipCombo.setRenderer(new ShipRenderer());
+        shipCombo.setRenderer(Scale.drawnElsewhere(new ShipRenderer()));
         shipCombo.setMaximumRowCount(16);
         ComboFilter.install(shipCombo);
         skillsCard = new FoldCard(new TileLine(null, " ", " "), this::toggleSkills);
@@ -99,17 +101,17 @@ final class StarMapJumpSettings extends JPanel {
                 "Every level saves 10% of the fuel"), 0);
         freightersRow = skillRow("Jump Freighters", freighters, "Every level saves 10% of the fuel");
         StarMapSystemPane.add(skillsDetails, freightersRow, 0);
-        skillsDetails.setBorder(BorderFactory.createEmptyBorder(0, 0, GAP, 0));
+        skillsDetails.setBorder(Borders.empty(0, 0, GAP, 0));
 
         economizerRow.setBorder(BorderFactory.createEmptyBorder());
         economizerRow.add(kindCombo, BorderLayout.CENTER);
         economizerRow.add(economizerPicker, BorderLayout.EAST);
-        kindCombo.setRenderer(new KindRenderer());
+        kindCombo.setRenderer(Scale.drawnElsewhere(new KindRenderer()));
         kindCombo.setPrototypeDisplayValue(line(Economizers.Kind.PROTOTYPE));
         kindCombo.setToolTipText(ABOUT_ECONOMIZERS);
         economizerLabel.setToolTipText(ABOUT_ECONOMIZERS);
         economizerPicker.setToolTipText("How many of them are fitted");
-        JPanel fatigue = FoldCard.plain(new BorderLayout(GAP, 0));
+        JPanel fatigue = FoldCard.plain(Layouts.border(GAP, 0));
         fatigue.setBorder(BorderFactory.createEmptyBorder());
         fatigue.add(fatigueSpinner, BorderLayout.CENTER);
         fatigue.add(new JLabel("min"), BorderLayout.EAST);
@@ -144,8 +146,8 @@ final class StarMapJumpSettings extends JPanel {
     }
 
     private static JComponent skillRow(String name, LevelPicker levels, String toolTip) {
-        JPanel row = FoldCard.plain(new BorderLayout(GAP, 0));
-        row.setBorder(BorderFactory.createEmptyBorder(1, TileLine.PADDING, 1, TileLine.PADDING));
+        JPanel row = FoldCard.plain(Layouts.border(GAP, 0));
+        row.setBorder(Borders.empty(1, TileLine.PADDING, 1, TileLine.PADDING));
         row.add(new JLabel(name), BorderLayout.CENTER);
         row.add(levels, BorderLayout.EAST);
         levels.setToolTipText(toolTip);
@@ -342,7 +344,7 @@ final class StarMapJumpSettings extends JPanel {
         label.setIconTextGap(TileLine.GAP);
         label.putClientProperty("html.disable", Boolean.TRUE);
         reach.setForeground(UiColors.muted());
-        JPanel content = new JPanel(new BorderLayout(GAP, 0));
+        JPanel content = new JPanel(Layouts.border(GAP, 0));
         content.setOpaque(false);
         content.add(label, BorderLayout.CENTER);
         content.add(reach, BorderLayout.EAST);
@@ -355,7 +357,7 @@ final class StarMapJumpSettings extends JPanel {
 
     private JComponent moreRow(String text) {
         Tile row = new Tile(new BorderLayout());
-        row.setBorder(BorderFactory.createEmptyBorder(3, TileLine.PADDING, 3, 2 * TileLine.PADDING));
+        row.setBorder(Borders.empty(3, TileLine.PADDING, 3, 2 * TileLine.PADDING));
         row.add(UiColors.mutedLabel(text), BorderLayout.CENTER);
         row.add(new JLabel(Icons.EXPAND), BorderLayout.EAST);
         row.fill(null, Tile.pointedInOpened(this), row);

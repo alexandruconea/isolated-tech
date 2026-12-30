@@ -5,6 +5,8 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class Icons {
 
     private static final int SIZE = 16;
@@ -102,12 +104,12 @@ public final class Icons {
 
         @Override
         public int getIconWidth() {
-            return SIZE;
+            return px(SIZE);
         }
 
         @Override
         public int getIconHeight() {
-            return SIZE;
+            return px(SIZE);
         }
 
         @Override

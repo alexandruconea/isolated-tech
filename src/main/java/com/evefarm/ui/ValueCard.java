@@ -8,10 +8,12 @@ import com.evefarm.service.ItemIconService;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.Icon;
 import javax.swing.JComponent;
@@ -21,7 +23,6 @@ import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.LayoutManager;
@@ -45,7 +46,7 @@ final class ValueCard {
     private static final int TILE_GAP = 8;
 
     private final ItemIconService icons;
-    private final CardPanel card = new CardPanel(new GridBagLayout());
+    private final CardPanel card = new CardPanel(Layouts.gridBag());
 
     ValueCard(ItemIconService icons) {
         this.icons = icons;
@@ -87,7 +88,7 @@ final class ValueCard {
     }
 
     private static JComponent header(Owner owner) {
-        JPanel header = transparent(new BorderLayout(TileLine.GAP, 0));
+        JPanel header = transparent(Layouts.border(TileLine.GAP, 0));
         JLabel name = new ClippedLabel();
         name.setText(owner.name());
         Titles.headline(name);
@@ -100,7 +101,7 @@ final class ValueCard {
     }
 
     private static JComponent breakdown(ValueSummary summary, Collection<String> parts) {
-        JPanel rows = transparent(new GridBagLayout());
+        JPanel rows = transparent(Layouts.gridBag());
         double total = summary == null ? 0 : summary.total();
         int row = 0;
         for (String part : parts) {
@@ -155,17 +156,16 @@ final class ValueCard {
     }
 
     private JComponent tile(Icon picture, String title, String note, double value) {
-        Tile tile = new Tile(new BorderLayout(TileLine.GAP, 0));
+        Tile tile = new Tile(Layouts.border(TileLine.GAP, 0));
         tile.setBackground(card.getBackground());
         tile.fill(Tile.opened(tile));
-        tile.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        tile.setBorder(Borders.empty(6, 8, 6, 8));
         JPanel texts = transparent(new GridLayout(2, 1));
         JLabel name = new ClippedLabel();
         name.setText(title);
-        name.setPreferredSize(new Dimension(name.getFontMetrics(name.getFont()).stringWidth(WIDEST_LINE),
-                name.getPreferredSize().height));
+        Sizes.measureWidth(name, () -> name.getFontMetrics(name.getFont()).stringWidth(WIDEST_LINE));
         texts.add(name);
-        JPanel below = transparent(new BorderLayout(COLUMN_GAP, 0));
+        JPanel below = transparent(Layouts.border(COLUMN_GAP, 0));
         JLabel detail = new ClippedLabel();
         detail.setText(note);
         detail.setForeground(UiColors.muted());

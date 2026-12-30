@@ -3,9 +3,10 @@ package com.evefarm.ui;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
@@ -49,8 +50,8 @@ final class Figures extends JPanel {
     }
 
     private static Tile line(Figure figure) {
-        Tile tile = Tile.open(new BorderLayout(8, 0));
-        tile.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        Tile tile = Tile.open(Layouts.border(8, 0));
+        tile.setBorder(Borders.empty(4, 10, 4, 10));
         tile.add(UiColors.mutedLabel(figure.label()), BorderLayout.WEST);
         tile.add(colored(Titles.bold(new JLabel(figure.value())), figure), BorderLayout.CENTER);
         tile.setToolTipText(figure.note().isEmpty() ? figure.toolTip() : figure.value() + ", " + figure.note() + "\n"
@@ -67,8 +68,8 @@ final class Figures extends JPanel {
 
     private static Tile tile(Figure figure) {
         JLabel value = colored(Titles.headline(new JLabel(figure.value())), figure);
-        Tile tile = Tile.open(new BorderLayout(0, 2));
-        tile.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        Tile tile = Tile.open(Layouts.border(0, 2));
+        tile.setBorder(Borders.empty(8, 14, 8, 14));
         tile.add(UiColors.mutedLabel(figure.label()), BorderLayout.NORTH);
         tile.add(value, BorderLayout.CENTER);
         tile.add(UiColors.mutedLabel(figure.note().isEmpty() ? " " : figure.note()), BorderLayout.SOUTH);

@@ -10,6 +10,7 @@ import com.evefarm.ui.base.BackgroundSaver;
 import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.scale.Borders;
 import com.evefarm.util.DateUtil;
 import com.formdev.flatlaf.FlatLaf;
 import org.jfree.chart.JFreeChart;
@@ -22,7 +23,6 @@ import org.jfree.chart.plot.XYPlot;
 import org.jfree.chart.ui.RectangleInsets;
 import org.jfree.data.time.TimeSeriesCollection;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -64,10 +64,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class TrackerPanel extends TabPanel {
 
     private static final Logger LOG = Logger.getLogger(TrackerPanel.class.getName());
-    private static final int POINT_PICK_RADIUS_PX = 8;
+    private static final int POINT_PICK_RADIUS = 8;
     private static final Color DELETE_MARKER_COLOR = new Color(0xE8, 0x11, 0x23);
     private static final Color HIDDEN_SERIES_COLOR = new Color(0x89, 0x87, 0x81, 120);
     private static final Ellipse2D LEGEND_DOT = new Ellipse2D.Double(-3.5, -3.5, 7, 7);
@@ -110,7 +112,7 @@ public final class TrackerPanel extends TabPanel {
         JPanel card = new CardPanel(new BorderLayout());
         card.add(chartPanel, BorderLayout.CENTER);
         JPanel center = new JPanel(new BorderLayout());
-        center.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 0));
+        center.setBorder(Borders.empty(8, 8, 8, 0));
         center.add(card, BorderLayout.CENTER);
         add(center, BorderLayout.CENTER);
         add(sidebar(), BorderLayout.EAST);
@@ -335,7 +337,7 @@ public final class TrackerPanel extends TabPanel {
         if (!(plot.getDataset() instanceof TimeSeriesCollection dataset) || dataset.getSeriesCount() == 0) {
             return;
         }
-        OptionalInt item = nearestItem(plot, dataset, e.getPoint(), POINT_PICK_RADIUS_PX);
+        OptionalInt item = nearestItem(plot, dataset, e.getPoint(), px(POINT_PICK_RADIUS));
         if (item.isEmpty()) {
             return;
         }

@@ -1,9 +1,12 @@
 package com.evefarm.ui.base;
 
 import com.evefarm.ui.base.InlineCompletion.Use;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.ScaledLook;
 import com.evefarm.util.Completions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import javax.swing.JButton;
 import javax.swing.JTextField;
@@ -88,6 +91,17 @@ class InlineCompletionTest {
         Keys.type(field, "x");
         assertFalse(offers());
         Keys.press(field, KeyEvent.VK_BACK_SPACE);
+        assertTrue(offers());
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void theRestIsStillShownWhenTheAppIsMadeLarger() throws Exception {
+        Scale.drawnElsewhere(field);
+        completeFor(Use.SEARCH);
+
+        ScaledLook.scale(110);
+        Keys.type(field, "peri");
         assertTrue(offers());
     }
 

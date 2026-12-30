@@ -9,6 +9,9 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.Completions;
 import com.evefarm.util.RomanNumerals;
 
@@ -25,10 +28,11 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.GridLayout;
 import java.awt.Window;
 import java.util.List;
 import java.util.Map;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class SkillBrowserDialog extends JDialog {
 
@@ -61,7 +65,7 @@ final class SkillBrowserDialog extends JDialog {
                 skill -> plan.plannedLevel(skill.skillId()), this::showSkill);
         buildUi();
         showSkill(null);
-        setSize(new Dimension(920, 620));
+        setSize(Scale.size(920, 620));
         setLocationRelativeTo(owner);
     }
 
@@ -89,14 +93,14 @@ final class SkillBrowserDialog extends JDialog {
         JScrollPane listScroll = new JScrollPane(list);
         listScroll.setBorder(BorderFactory.createEmptyBorder());
 
-        JPanel left = new JPanel(new BorderLayout(0, 6));
-        left.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4));
+        JPanel left = new JPanel(Layouts.border(0, 6));
+        left.setBorder(Borders.empty(0, 0, 0, 4));
         left.add(searchField, BorderLayout.NORTH);
         left.add(listScroll, BorderLayout.CENTER);
 
         Titles.headline(nameLabel);
         infoLabel.setForeground(UiColors.muted());
-        JPanel header = new JPanel(new GridLayout(0, 1, 0, 4));
+        JPanel header = new JPanel(Layouts.grid(0, 1, 0, 4));
         header.add(nameLabel);
         header.add(infoLabel);
         header.add(statusLabel);
@@ -114,22 +118,23 @@ final class SkillBrowserDialog extends JDialog {
             area.setWrapStyleWord(true);
             area.setOpaque(false);
             area.setBorder(BorderFactory.createEmptyBorder());
+            area.setMinimumSize(new Dimension());
         }
-        JPanel texts = new JPanel(new BorderLayout(0, 14));
+        JPanel texts = new FillViewportPanel(Layouts.border(0, 14));
         texts.add(titled("Requires", requirementsArea), BorderLayout.NORTH);
         texts.add(titled("Description", descriptionArea), BorderLayout.CENTER);
 
         JScrollPane textsScroll = new JScrollPane(texts);
         textsScroll.setBorder(BorderFactory.createEmptyBorder());
 
-        JPanel right = new JPanel(new BorderLayout(0, 14));
-        right.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
+        JPanel right = new JPanel(Layouts.border(0, 14));
+        right.setBorder(Borders.empty(0, 12, 0, 0));
         right.add(header, BorderLayout.NORTH);
         right.add(textsScroll, BorderLayout.CENTER);
         right.add(ButtonSizing.row(6, levelButtons), BorderLayout.SOUTH);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
-        split.setDividerLocation(320);
+        split.setDividerLocation(px(320));
         split.setBorder(BorderFactory.createEmptyBorder());
 
         Dialogs.fill(this, split, Dialogs.closing(this, Dialogs.close(this)));
@@ -137,7 +142,7 @@ final class SkillBrowserDialog extends JDialog {
 
     private static JPanel titled(String title, JTextArea area) {
         JLabel label = Titles.section(title);
-        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        JPanel panel = new JPanel(Layouts.border(0, 4));
         panel.add(label, BorderLayout.NORTH);
         panel.add(area, BorderLayout.CENTER);
         return panel;

@@ -10,6 +10,9 @@ import com.evefarm.service.TrackerCombination;
 import com.evefarm.ui.base.Shapes;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.annotations.XYTextAnnotation;
 import org.jfree.chart.axis.DateAxis;
@@ -28,7 +31,6 @@ import org.jfree.data.xy.XYSeriesCollection;
 import org.jfree.data.xy.YIntervalSeries;
 import org.jfree.data.xy.YIntervalSeriesCollection;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -41,7 +43,6 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Stroke;
 import java.text.SimpleDateFormat;
@@ -55,6 +56,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class ForecastPanel extends JPanel {
 
@@ -87,18 +90,18 @@ final class ForecastPanel extends JPanel {
     private final JLabel detailLabel = new JLabel(" ");
     private final JLabel goalLabel = new JLabel(" ");
     private final ChartView chartPanel = new ChartView(null, new Dimension(600, 300));
-    private final JPanel sourcesRows = new JPanel(new GridBagLayout());
+    private final JPanel sourcesRows = new JPanel(Layouts.gridBag());
     private final JLabel sourcesTitle = new JLabel("Where it comes from");
 
     ForecastPanel() {
-        super(new BorderLayout(0, 10));
+        super(Layouts.border(0, 10));
         setOpaque(false);
         Titles.headline(headlineLabel);
         detailLabel.setForeground(UiColors.muted());
         Titles.bold(goalLabel);
-        JPanel text = new JPanel(new GridBagLayout());
+        JPanel text = new JPanel(Layouts.gridBag());
         text.setOpaque(false);
-        text.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        text.setBorder(Borders.empty(10, 0, 0, 0));
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
         c.gridy = GridBagConstraints.RELATIVE;
@@ -110,19 +113,19 @@ final class ForecastPanel extends JPanel {
         text.add(goalLabel, c);
 
         chartPanel.setBackground(UIManager.getColor("Table.background"));
-        chartPanel.setMinimumSize(new Dimension(200, 200));
+        Sizes.least(chartPanel, 200, 200);
 
-        CardPanel card = new CardPanel(new BorderLayout(0, 6));
+        CardPanel card = new CardPanel(Layouts.border(0, 6));
         card.add(text, BorderLayout.NORTH);
         card.add(chartPanel, BorderLayout.CENTER);
         add(card, BorderLayout.CENTER);
 
         Titles.bold(sourcesTitle);
         sourcesRows.setOpaque(false);
-        CardPanel sources = new CardPanel(new BorderLayout(0, 6));
+        CardPanel sources = new CardPanel(Layouts.border(0, 6));
         JPanel sourcesHeader = new JPanel(new BorderLayout());
         sourcesHeader.setOpaque(false);
-        sourcesHeader.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+        sourcesHeader.setBorder(Borders.empty(8, 0, 0, 0));
         sourcesHeader.add(sourcesTitle, BorderLayout.WEST);
         sources.add(sourcesHeader, BorderLayout.NORTH);
         sources.add(sourcesRows, BorderLayout.CENTER);
@@ -393,20 +396,20 @@ final class ForecastPanel extends JPanel {
         Bar(double share, boolean loss) {
             this.share = share;
             this.loss = loss;
-            setPreferredSize(new Dimension(BAR_WIDTH, 10));
-            setMinimumSize(new Dimension(40, 10));
+            Sizes.prefer(this, BAR_WIDTH, 10);
+            Sizes.least(this, 40, 10);
         }
 
         @Override
         protected void paintComponent(Graphics g) {
             Color color = loss ? TableStyler.lossColor() : TableStyler.gainColor();
-            int width = (int) Math.round(Math.min(getWidth(), BAR_WIDTH) * share);
+            int width = Math.max((int) Math.round(Math.min(getWidth(), px(BAR_WIDTH)) * share), px(2));
             if (Shapes.cutCorners()) {
-                Glow.bar((Graphics2D) g, color, (getHeight() - 6) / 2.0, Math.max(width, 2), 6);
+                Glow.bar((Graphics2D) g, color, (getHeight() - px(6)) / 2.0, width, px(6));
                 return;
             }
             g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 150));
-            g.fillRoundRect(0, (getHeight() - 8) / 2, Math.max(width, 2), 8, 4, 4);
+            g.fillRoundRect(0, (getHeight() - px(8)) / 2, width, px(8), px(4), px(4));
         }
     }
 }

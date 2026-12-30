@@ -1,9 +1,10 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Screens;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JMenuBar;
@@ -17,8 +18,6 @@ import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GraphicsConfiguration;
-import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -46,23 +45,22 @@ final class WindowChrome {
             frame.dispose();
         }
         frame.setUndecorated(true);
-        frame.getRootPane().setBorder(BorderFactory.createLineBorder(
-                UiColors.themed("controlShadow", Color.GRAY)));
+        frame.getRootPane().setBorder(Borders.frame(UiColors.themed("controlShadow", Color.GRAY)));
 
-        menuBar.add(Box.createHorizontalStrut(6), 0);
-        menuBar.add(Box.createHorizontalStrut(8));
+        menuBar.add(Gaps.across(6), 0);
+        menuBar.add(Gaps.across(8));
         menuBar.add(new CaptionButton(CaptionButton.Kind.MINIMIZE,
                 () -> frame.setExtendedState(frame.getExtendedState() | Frame.ICONIFIED)));
         menuBar.add(new CaptionButton(CaptionButton.Kind.CLOSE,
                 () -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING))));
         addDragSupport(frame, menuBar);
 
-        frame.setMaximizedBounds(usableScreenBounds(frame));
+        frame.setMaximizedBounds(Screens.of(frame));
         frame.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentMoved(ComponentEvent e) {
                 if (!isMaximized(frame)) {
-                    frame.setMaximizedBounds(usableScreenBounds(frame));
+                    frame.setMaximizedBounds(Screens.of(frame));
                 }
             }
         });
@@ -77,20 +75,9 @@ final class WindowChrome {
         if (isMaximized(frame)) {
             frame.setExtendedState(Frame.NORMAL);
         } else {
-            frame.setMaximizedBounds(usableScreenBounds(frame));
+            frame.setMaximizedBounds(Screens.of(frame));
             frame.setExtendedState(Frame.MAXIMIZED_BOTH);
         }
-    }
-
-    static Rectangle usableScreenBounds(Component component) {
-        GraphicsConfiguration configuration = component.getGraphicsConfiguration();
-        if (configuration == null) {
-            return null;
-        }
-        Rectangle screen = configuration.getBounds();
-        Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
-        return new Rectangle(screen.x + insets.left, screen.y + insets.top,
-                screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom);
     }
 
     private static void addDragSupport(JFrame frame, Component handle) {

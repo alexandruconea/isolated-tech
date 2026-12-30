@@ -1,16 +1,17 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.scale.Layouts;
+
 import javax.swing.Box;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 
 final class Rows {
 
     static JPanel of(int gap, JComponent... parts) {
-        JPanel row = new JPanel(new GridBagLayout());
+        JPanel row = new JPanel(Layouts.gridBag());
         row.setOpaque(false);
         GridBagConstraints place = new GridBagConstraints();
         for (JComponent part : parts) {

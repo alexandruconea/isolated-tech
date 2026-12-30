@@ -2,15 +2,15 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 
 final class Sidebar extends JPanel {
@@ -26,8 +26,8 @@ final class Sidebar extends JPanel {
     private int rows;
 
     Sidebar() {
-        super(new GridBagLayout());
-        setBorder(BorderFactory.createEmptyBorder(8, 12, 12, 12));
+        super(Layouts.gridBag());
+        setBorder(Borders.empty(8, 12, 12, 12));
     }
 
     JLabel section(String title) {
@@ -51,8 +51,8 @@ final class Sidebar extends JPanel {
 
     JScrollPane list(JComponent list, double shareOfTheRest) {
         JScrollPane scroll = new JScrollPane(list);
-        scroll.setPreferredSize(new Dimension(FIELD_WIDTH, LIST_HEIGHT));
-        scroll.getVerticalScrollBar().setUnitIncrement(SCROLL_STEP);
+        Sizes.prefer(scroll, FIELD_WIDTH, LIST_HEIGHT);
+        Sizes.step(scroll, SCROLL_STEP);
         add(scroll, across(GAP, shareOfTheRest));
         return scroll;
     }

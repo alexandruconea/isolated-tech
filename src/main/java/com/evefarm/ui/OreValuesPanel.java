@@ -14,8 +14,8 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Gaps;
 
-import javax.swing.Box;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -152,7 +152,7 @@ final class OreValuesPanel extends TabPanel {
             spaces.add(box);
         });
         spaces.add(empireCombo);
-        spaces.add(Box.createHorizontalStrut(4));
+        spaces.add(Gaps.across(4));
 
         bar.addPart(OreTermsBar.part("Amount", amountSpinner));
         bar.addPart(ofMining(OreTermsBar.part("Mining", speedSpinner)));

@@ -2,11 +2,11 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.List;
 
@@ -16,7 +16,7 @@ final class FactRows extends JPanel {
     private static final int COLUMN_GAP = 14;
 
     FactRows() {
-        super(new GridBagLayout());
+        super(Layouts.gridBag());
         setOpaque(false);
     }
 

@@ -8,10 +8,10 @@ import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.Timer;
@@ -87,7 +87,7 @@ public final class ClonesPanel extends TabPanel {
         unreadLabel.setVisible(false);
 
         JPanel top = new JPanel(new BorderLayout());
-        top.setBorder(BorderFactory.createEmptyBorder(4, 6, 0, 10));
+        top.setBorder(Borders.empty(4, 6, 0, 10));
         top.add(filters, BorderLayout.NORTH);
         top.add(notes, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);

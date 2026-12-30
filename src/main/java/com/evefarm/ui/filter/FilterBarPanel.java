@@ -11,11 +11,12 @@ import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Json;
 import com.evefarm.util.Text;
 
 import javax.swing.AbstractButton;
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -61,7 +62,7 @@ public final class FilterBarPanel extends JPanel {
 
     public FilterBarPanel(String panelKey, List<String> columnNames, JTable table,
                           RowSorter<? extends TableModel> allRows, SavedFilterService savedFilterService) {
-        super(new BorderLayout(0, GAP));
+        super(Layouts.border(0, GAP));
         this.panelKey = panelKey;
         this.columnNames = columnNames;
         this.allRows = allRows;
@@ -105,13 +106,13 @@ public final class FilterBarPanel extends JPanel {
             button.setFocusable(false);
         }
         countLabel.setForeground(UiColors.muted());
-        countLabel.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
+        countLabel.setBorder(Borders.empty(0, 12, 0, 0));
 
         JPanel toolbar = new JPanel(new WrapFlowLayout(2, 2, searchField));
         if (!iconInSearchField) {
             JLabel searchLabel = new JLabel("Search:", Icons.SEARCH, SwingConstants.LEADING);
             searchLabel.setLabelFor(searchField);
-            searchLabel.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
+            searchLabel.setBorder(Borders.empty(0, 4, 0, 4));
             toolbar.add(searchLabel);
         }
         toolbar.add(searchField);
@@ -122,7 +123,7 @@ public final class FilterBarPanel extends JPanel {
         toolbar.add(countLabel);
 
         rowsPanel.setLayout(new BoxLayout(rowsPanel, BoxLayout.Y_AXIS));
-        rowsPanel.setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
+        rowsPanel.setBorder(Borders.empty(GAP, GAP, GAP, GAP));
         showRows(false);
         add(toolbar, BorderLayout.NORTH);
         add(rowsPanel, BorderLayout.CENTER);
@@ -137,7 +138,7 @@ public final class FilterBarPanel extends JPanel {
     private void showRows(boolean show) {
         filtersButton.setSelected(show);
         rowsPanel.setVisible(show);
-        setBorder(BorderFactory.createEmptyBorder(GAP, 6, show ? GAP : 0, 6));
+        setBorder(Borders.empty(GAP, 6, show ? GAP : 0, 6));
         revalidate();
         repaint();
     }

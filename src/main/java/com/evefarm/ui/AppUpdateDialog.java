@@ -2,12 +2,15 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.update.ReleaseInfo;
 import com.evefarm.update.UpdateInstaller;
 import com.evefarm.update.UpdateService;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.Browser;
-import com.evefarm.util.Text;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -22,8 +25,6 @@ import javax.swing.UIManager;
 import javax.swing.event.HyperlinkEvent;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Frame;
 import java.awt.Insets;
 import java.awt.event.WindowAdapter;
@@ -97,33 +98,31 @@ final class AppUpdateDialog extends JDialog {
     private void buildUi() {
         JLabel header = new JLabel("<html><b>" + AppInfo.NAME + " " + release.version() + " is available.</b>"
                 + "<br>You have " + AppInfo.version() + ".</html>");
-        JPanel top = new JPanel(new BorderLayout(0, 8));
+        JPanel top = new JPanel(Layouts.border(0, 8));
         top.add(header, BorderLayout.NORTH);
-        installNote().ifPresent(note -> top.add(new JLabel("<html><body style=\"width: 520px\">"
-                + Text.escapeHtml(note) + "</body></html>", Icons.INFO, JLabel.LEADING), BorderLayout.CENTER));
+        installNote().ifPresent(note -> top.add(WrappedLabel.of(note, 520, Icons.INFO), BorderLayout.CENTER));
 
         JEditorPane notes = new JEditorPane();
         notes.setEditable(false);
         notes.setContentType("text/html");
         notes.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
-        Font font = UIManager.getFont("Label.font");
-        if (font != null) {
-            notes.setFont(font);
-        }
+        Fonts.ofLabels(notes);
         notes.setMargin(new Insets(6, 8, 6, 8));
-        notes.setText(MarkdownHtml.page(release.notes().isBlank() ? "No release notes." : release.notes(),
-                notes.getFont(), linkColor()));
-        notes.setCaretPosition(0);
+        Scale.follow(notes, "text", () -> {
+            notes.setText(MarkdownHtml.page(release.notes().isBlank() ? "No release notes." : release.notes(),
+                    notes.getFont(), linkColor()));
+            notes.setCaretPosition(0);
+        });
         notes.addHyperlinkListener(e -> {
             if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
                 openLink(e.getDescription());
             }
         });
         JScrollPane notesScroll = new JScrollPane(notes);
-        notesScroll.setPreferredSize(new Dimension(560, 260));
+        Sizes.prefer(notesScroll, 560, 260);
 
         progressBar.setVisible(false);
-        JPanel progress = new JPanel(new BorderLayout(0, 4));
+        JPanel progress = new JPanel(Layouts.border(0, 4));
         progress.add(progressBar, BorderLayout.NORTH);
         progress.add(statusLabel, BorderLayout.SOUTH);
 
@@ -137,7 +136,7 @@ final class AppUpdateDialog extends JDialog {
             dispose();
         });
         laterButton.addActionListener(e -> closeOrCancel());
-        JPanel content = new JPanel(new BorderLayout(0, 10));
+        JPanel content = new JPanel(Layouts.border(0, 10));
         content.add(top, BorderLayout.NORTH);
         content.add(notesScroll, BorderLayout.CENTER);
         content.add(progress, BorderLayout.SOUTH);

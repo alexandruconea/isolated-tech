@@ -5,6 +5,8 @@ import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.TileList;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -65,12 +67,12 @@ public final class TabVisibilityDialog extends JDialog {
         JPanel sideButtons = new JPanel(new BorderLayout());
         sideButtons.add(ButtonSizing.column(4, up, down), BorderLayout.NORTH);
 
-        JPanel content = new JPanel(new BorderLayout(8, 0));
+        JPanel content = new JPanel(Layouts.border(8, 0));
         content.add(new JScrollPane(list), BorderLayout.CENTER);
         content.add(sideButtons, BorderLayout.EAST);
 
         Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
-        setSize(380, 520);
+        setSize(Scale.size(380, 520));
         setLocationRelativeTo(owner);
     }
 

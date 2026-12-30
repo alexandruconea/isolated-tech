@@ -11,6 +11,7 @@ import com.evefarm.service.TableServices;
 import com.evefarm.ui.PlanetSystemsTableModel.Row;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -46,8 +47,8 @@ final class PlanetPlaceTab extends JPanel {
         hint = EmptyHint.in(systemsTable);
         JPanel systems = RefiningParts.titled("Systems", systemsTable, systemsNote);
         JPanel resources = RefiningParts.titled("Raw resources", resourcesTable, resourcesNote);
-        systems.setBorder(BorderFactory.createEmptyBorder(6, 8, 0, 8));
-        resources.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
+        systems.setBorder(Borders.empty(6, 8, 0, 8));
+        resources.setBorder(Borders.empty(0, 8, 8, 8));
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, systems, resources);
         split.setBorder(BorderFactory.createEmptyBorder());
         DividerMemory.install(split, settingsDao, SettingsDao.PLANET_PLACE_DIVIDER, SYSTEMS_HEIGHT);

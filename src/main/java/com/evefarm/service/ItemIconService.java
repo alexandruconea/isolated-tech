@@ -3,6 +3,7 @@ package com.evefarm.service;
 import com.evefarm.util.Http;
 import com.evefarm.util.Threads;
 import com.evefarm.util.WebService;
+import com.formdev.flatlaf.util.UIScale;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
@@ -34,6 +35,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -127,12 +129,22 @@ public final class ItemIconService {
     }
 
     public Icon liveImage(EveImage image, int size) {
+        return shown(image, () -> UIScale.scale(size));
+    }
+
+    // for drawings that are enlarged as a whole
+    public Icon drawnImage(EveImage image, int size) {
+        return shown(image, () -> size);
+    }
+
+    private Icon shown(EveImage image, IntSupplier pixels) {
         return new Icon() {
             @Override
             public void paintIcon(Component component, Graphics graphics, int x, int y) {
                 if (image == null) {
                     return;
                 }
+                int size = pixels.getAsInt();
                 double scale = graphics instanceof Graphics2D g2 ? g2.getTransform().getScaleX() : 1;
                 Picture picture = new Picture(image, Math.max(size, (int) Math.round(size * scale)));
                 BufferedImage ready = pictures.get(picture);
@@ -145,12 +157,12 @@ public final class ItemIconService {
 
             @Override
             public int getIconWidth() {
-                return size;
+                return pixels.getAsInt();
             }
 
             @Override
             public int getIconHeight() {
-                return size;
+                return pixels.getAsInt();
             }
         };
     }

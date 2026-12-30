@@ -14,11 +14,13 @@ import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
@@ -30,7 +32,6 @@ import javax.swing.JTable;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.util.ArrayList;
@@ -89,7 +90,7 @@ final class ContractContentsDialog extends JDialog {
     }
 
     private void buildUi() {
-        askedSection.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        askedSection.setBorder(Borders.empty(10, 0, 0, 0));
         askedSection.setVisible(false);
         JPanel content = column(details(),
                 section("Items in this contract", includedTable, "contractItemsIncluded", includedTotal),
@@ -128,13 +129,13 @@ final class ContractContentsDialog extends JDialog {
         addField(fields, "Expires", DateUtil.formatIsoInstant(contract.dateExpired()));
         addField(fields, "Completed", DateUtil.formatIsoInstant(contract.dateCompleted()));
 
-        JPanel panel = new JPanel(new GridBagLayout()) {
+        JPanel panel = new JPanel(Layouts.gridBag()) {
             @Override
             public Dimension getMaximumSize() {
                 return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
             }
         };
-        panel.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+        panel.setBorder(Borders.empty(0, 0, 10, 0));
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(2, 0, 2, 12);
@@ -170,7 +171,7 @@ final class ContractContentsDialog extends JDialog {
     }
 
     private JPanel section(String title, JTable table, String widthKey, JLabel total) {
-        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        JPanel panel = new JPanel(Layouts.border(0, 4));
         panel.add(Titles.section(title), BorderLayout.NORTH);
         panel.add(scroll(table, widthKey), BorderLayout.CENTER);
         panel.add(total, BorderLayout.SOUTH);
@@ -182,7 +183,7 @@ final class ContractContentsDialog extends JDialog {
         ColumnWidthMemory.install(table, widthKey, tableServices.columns());
         EveEntityCells.install(table, tableServices.icons());
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setPreferredSize(new Dimension(760, 200));
+        Sizes.prefer(scroll, 760, 200);
         return scroll;
     }
 

@@ -19,10 +19,11 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.TypedNumber;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -91,12 +92,12 @@ public final class ForecastPage extends TabPanel {
 
     public ForecastPage(CharacterService characterService, CorporationTracker corporationTracker,
                         TrackerCombinationService combinations, ForecastSettings settings) {
-        super(new BorderLayout(0, 2));
+        super(Layouts.border(0, 2));
         this.characterService = characterService;
         this.corporationTracker = corporationTracker;
         this.combinations = combinations;
         this.settings = settings;
-        setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
+        setBorder(Borders.empty(10, 12, 12, 12));
         buildUi();
     }
 
@@ -183,7 +184,7 @@ public final class ForecastPage extends TabPanel {
             }
         });
 
-        JPanel views = WrapFlowLayout.group(titleLabel, Box.createHorizontalStrut(16),
+        JPanel views = WrapFlowLayout.group(titleLabel, Gaps.across(16),
                 new JLabel("View:"), viewCombo, newViewButton, renameViewButton, deleteViewButton);
         JPanel options = new JPanel(new WrapFlowLayout(0, 6));
         options.add(WrapFlowLayout.group(new JLabel("Characters:"), characterCombo, groupsButton, gap()));
@@ -199,7 +200,7 @@ public final class ForecastPage extends TabPanel {
     }
 
     private static Component gap() {
-        return Box.createHorizontalStrut(4);
+        return Gaps.across(4);
     }
 
     @Override

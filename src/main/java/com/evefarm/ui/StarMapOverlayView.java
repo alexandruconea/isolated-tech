@@ -2,12 +2,12 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.StarMapOverlaySettings.Dial;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Fonts;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.Timer;
-import javax.swing.UIManager;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -67,7 +67,7 @@ class StarMapOverlayView extends JComponent {
         this.settings = settings;
         this.portraits = portraits;
         setOpaque(false);
-        setFont(UIManager.getFont("Label.font"));
+        setFont(Fonts.usual());
         settings.onChange(this::refresh);
     }
 

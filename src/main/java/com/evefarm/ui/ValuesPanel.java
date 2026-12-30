@@ -14,9 +14,11 @@ import com.evefarm.ui.base.ComboFilter;
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JCheckBox;
@@ -76,8 +78,8 @@ public final class ValuesPanel extends TabPanel {
         cardsContainer.setOpaque(false);
         cardsContainer.setLayout(new ResponsiveGrid(20));
         cardsScrollPane.setBorder(BorderFactory.createEmptyBorder());
-        FillViewportPanel content = new FillViewportPanel(new BorderLayout(0, 20));
-        content.setBorder(BorderFactory.createEmptyBorder(2, 12, 12, 12));
+        FillViewportPanel content = new FillViewportPanel(Layouts.border(0, 20));
+        content.setBorder(Borders.empty(2, 12, 12, 12));
         content.add(cardsContainer, BorderLayout.NORTH);
         cardsScrollPane.setViewportView(content);
 
@@ -101,15 +103,15 @@ public final class ValuesPanel extends TabPanel {
         corporationControls.setOpaque(false);
         corporationControls.setLayout(new BoxLayout(corporationControls, BoxLayout.X_AXIS));
         corporationControls.add(new JLabel("Corporation:"));
-        corporationControls.add(Box.createHorizontalStrut(6));
+        corporationControls.add(Gaps.across(6));
         corporationControls.add(corporationCombo);
-        corporationControls.add(Box.createHorizontalStrut(16));
+        corporationControls.add(Gaps.across(16));
         corporationControls.add(corporationsInTotalBox);
         JPanel controls = new JPanel(new WrapFlowLayout(6, 6));
-        controls.setBorder(BorderFactory.createEmptyBorder(4, 6, 0, 10));
+        controls.setBorder(Borders.empty(4, 6, 0, 10));
         controls.add(characterLabel);
         controls.add(characterCombo);
-        controls.add(Box.createHorizontalStrut(20));
+        controls.add(Gaps.across(20));
         controls.add(corporationControls);
         add(controls, BorderLayout.NORTH);
         add(cardsScrollPane, BorderLayout.CENTER);

@@ -3,15 +3,17 @@ package com.evefarm.ui;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Shapes;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Sizes;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.JComponent;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.Locale;
 import java.util.function.Supplier;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class ShareBar extends JComponent {
 
@@ -30,8 +32,8 @@ final class ShareBar extends JComponent {
     ShareBar(double share, Supplier<Color> color) {
         this.share = share;
         this.color = color;
-        setPreferredSize(new Dimension(SHORTEST, THICKNESS));
-        setMinimumSize(getPreferredSize());
+        Sizes.prefer(this, SHORTEST, THICKNESS);
+        Sizes.least(this, SHORTEST, THICKNESS);
     }
 
     static String text(double share) {
@@ -42,18 +44,18 @@ final class ShareBar extends JComponent {
     }
 
     static double filled(double share, double width) {
-        return share <= 0 ? 0 : Math.min(width, Math.max(THICKNESS, share * width));
+        return share <= 0 ? 0 : Math.min(width, Math.max(px(THICKNESS), share * width));
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
         FlatUIUtils.setRenderingHints(g);
-        double y = (getHeight() - THICKNESS) / 2.0;
+        double y = (getHeight() - px(THICKNESS)) / 2.0;
         double width = filled(share, getWidth());
         paint(g, UiColors.withAlpha(getForeground(), TRACK_ALPHA), y, getWidth());
         if (Shapes.cutCorners()) {
-            Glow.bar(g, color.get(), y, width, THICKNESS);
+            Glow.bar(g, color.get(), y, width, px(THICKNESS));
         } else {
             paint(g, color.get(), y, width);
         }
@@ -62,6 +64,6 @@ final class ShareBar extends JComponent {
 
     private static void paint(Graphics2D g, Color color, double y, double width) {
         g.setColor(color);
-        g.fill(Shapes.cell(0, y, width, THICKNESS, THICKNESS));
+        g.fill(Shapes.cell(0, y, width, px(THICKNESS), THICKNESS));
     }
 }

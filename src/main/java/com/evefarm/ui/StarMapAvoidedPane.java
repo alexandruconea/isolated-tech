@@ -7,8 +7,10 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -18,6 +20,8 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.util.Collection;
 import java.util.List;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class StarMapAvoidedPane extends JPanel {
 
@@ -46,8 +50,8 @@ final class StarMapAvoidedPane extends JPanel {
     private final JButton clearButton = new JButton("Avoid Nothing", Icons.CLEAR);
 
     StarMapAvoidedPane(Actions actions) {
-        super(new BorderLayout(0, GAP));
-        setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
+        super(Layouts.border(0, GAP));
+        setBorder(Borders.empty(10, 12, 12, 12));
         list = new StarMapList(actions::choose, actions::stopAvoiding);
         scroll = list.scrolling();
         SuggestionPopup.install(field, InlineCompletion.Use.KNOWN_NAME, actions::suggest, StarMap.Place::name,
@@ -57,7 +61,7 @@ final class StarMapAvoidedPane extends JPanel {
         clearButton.addActionListener(e -> actions.stopAvoidingAll());
 
         JLabel title = Titles.section("Systems your routes avoid");
-        JPanel top = new JPanel(new BorderLayout(0, GAP));
+        JPanel top = new JPanel(Layouts.border(0, GAP));
         top.setOpaque(false);
         top.add(title, BorderLayout.NORTH);
         top.add(field, BorderLayout.CENTER);
@@ -94,8 +98,8 @@ final class StarMapAvoidedPane extends JPanel {
         hint.setVisible(avoided.isEmpty());
         scroll.setVisible(!avoided.isEmpty());
         clearButton.setVisible(!avoided.isEmpty());
-        scroll.setPreferredSize(new Dimension(WIDTH,
-                Math.min(avoided.size(), MOST_ROWS) * list.getFixedCellHeight()));
+        Scale.follow(scroll, "preferred", () -> scroll.setPreferredSize(new Dimension(px(WIDTH),
+                Math.min(avoided.size(), MOST_ROWS) * list.getFixedCellHeight())));
         revalidate();
         repaint();
     }
@@ -103,6 +107,6 @@ final class StarMapAvoidedPane extends JPanel {
     @Override
     public Dimension getPreferredSize() {
         Dimension size = super.getPreferredSize();
-        return new Dimension(Math.max(size.width, WIDTH), size.height);
+        return new Dimension(Math.max(size.width, px(WIDTH)), size.height);
     }
 }

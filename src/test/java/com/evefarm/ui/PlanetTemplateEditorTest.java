@@ -20,9 +20,11 @@ import com.evefarm.service.PlanetTemplateService;
 import com.evefarm.ui.base.Answers;
 import com.evefarm.ui.base.ClipboardText;
 import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.ScaledLook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
@@ -32,6 +34,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowEvent;
 import java.nio.file.Files;
@@ -49,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -104,6 +108,19 @@ class PlanetTemplateEditorTest {
 
     private void edit(PlanetTemplateOption option, PlanetTemplateOption.Spot spot) {
         open(() -> PlanetTemplateEditor.of(null, tools, option, spot, (what, file) -> saved.add(what + " " + file)));
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void theEditorGrowsWithEverythingInIt() {
+        assumeTrue(AppScale.choices().contains(150), "the screen has no room for it");
+        start();
+        assertEquals(new Dimension(1120, 720), inTheWindow(editor::getSize));
+
+        ScaledLook.scale(125);
+        assertEquals(new Dimension(1400, 900), inTheWindow(editor::getSize));
+        ScaledLook.scale(100);
+        assertEquals(new Dimension(1120, 720), inTheWindow(editor::getSize));
     }
 
     private PlanetTemplateOption water() {

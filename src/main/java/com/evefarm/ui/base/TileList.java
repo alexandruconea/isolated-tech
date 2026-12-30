@@ -1,7 +1,10 @@
 package com.evefarm.ui.base;
 
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
+
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -17,6 +20,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.function.Consumer;
 import java.util.function.Function;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 public final class TileList<T> extends JList<T> {
 
@@ -69,7 +74,7 @@ public final class TileList<T> extends JList<T> {
             Check shown = check.apply(value);
             box.setText(shown.text());
             box.setSelected(shown.checked());
-            row.setBorder(BorderFactory.createEmptyBorder(1, SIDE_PADDING + shown.indent(), 1, SIDE_PADDING));
+            row.setBorder(Borders.empty(1, SIDE_PADDING + shown.indent(), 1, SIDE_PADDING));
             row.setToolTipText(shown.toolTip());
         });
         list.toggleWith(toggle);
@@ -113,16 +118,17 @@ public final class TileList<T> extends JList<T> {
         private Color tile;
 
         private Row(JComponent main) {
-            super(new BorderLayout(GAP, 0));
+            super(Layouts.border(GAP, 0));
+            Scale.drawnElsewhere(this);
             setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(PADDING, SIDE_PADDING, PADDING, SIDE_PADDING));
+            setBorder(Borders.empty(PADDING, SIDE_PADDING, PADDING, SIDE_PADDING));
             add(main, BorderLayout.CENTER);
         }
 
         @Override
         protected void paintComponent(Graphics graphics) {
             if (tile != null) {
-                Tile.paint(graphics, tile, 0, 1, getWidth(), getHeight() - 2);
+                Tile.paint(graphics, tile, 0, px(1), getWidth(), getHeight() - 2 * px(1));
             }
         }
     }

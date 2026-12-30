@@ -1,15 +1,16 @@
 package com.evefarm.ui.base;
 
+import com.evefarm.ui.scale.Layouts;
+
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Insets;
 
-public final class WrapFlowLayout extends FlowLayout {
+public final class WrapFlowLayout extends Layouts.Flow {
 
     private static final double NARROWEST = 0.6;
 
@@ -84,7 +85,7 @@ public final class WrapFlowLayout extends FlowLayout {
     }
 
     public static JPanel group(Component... components) {
-        JPanel group = new JPanel(new FlowLayout(LEFT, 6, 0));
+        JPanel group = new JPanel(Layouts.flow(LEFT, 6, 0));
         for (Component component : components) {
             group.add(component);
         }
@@ -94,6 +95,7 @@ public final class WrapFlowLayout extends FlowLayout {
     @Override
     public Dimension minimumLayoutSize(Container target) {
         synchronized (target.getTreeLock()) {
+            fit();
             Insets insets = target.getInsets();
             int widest = 0;
             for (Component component : target.getComponents()) {

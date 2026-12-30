@@ -22,7 +22,7 @@ A desktop app for Windows and Linux that keeps all your EVE Online characters in
 - **Mining:** what every ore, ice and gas is worth raw, compressed or refined, and everything you mined.
 - **Standings and Skills:** standings, agents, skill plans, implants and jump clones.
 - **Alerts:** a notification or a voice when a player attacks you, you are decloaked or a hostile is close.
-- **Themes:** light, dark, and one with the look and the icons of the game.
+- **Themes:** light, dark, and one with the look and the icons of the game, all of them at up to twice the usual size.
 
 ## Download
 

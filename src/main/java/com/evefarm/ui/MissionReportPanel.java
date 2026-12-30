@@ -21,10 +21,14 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -39,13 +43,10 @@ import javax.swing.JTextArea;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.FontMetrics;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -63,6 +64,8 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 public final class MissionReportPanel extends TabPanel {
 
@@ -96,12 +99,12 @@ public final class MissionReportPanel extends TabPanel {
     private final JLabel periodLabel = new JLabel(" ");
     private final JComboBox<String> characterCombo = new JComboBox<>();
     private final JButton saveButton = new JButton("Save Report...", Icons.SAVE);
-    private final JPanel controls = new JPanel(new GridBagLayout());
-    private final JPanel widestCard = new CardPanel(new GridBagLayout());
-    private final JPanel summaryPanel = new JPanel(new GridBagLayout()) {
+    private final JPanel controls = new JPanel(Layouts.gridBag());
+    private final JPanel widestCard = new CardPanel(Layouts.gridBag());
+    private final JPanel summaryPanel = new JPanel(Layouts.gridBag()) {
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(contentWidth() + SCROLL_BAR_ROOM, super.getPreferredSize().height);
+            return new Dimension(contentWidth() + px(SCROLL_BAR_ROOM), super.getPreferredSize().height);
         }
     };
     private final JLabel daysTitle = Titles.section("By day");
@@ -192,28 +195,28 @@ public final class MissionReportPanel extends TabPanel {
         EveEntityCells.install(agentsTable, appContext.itemIconService);
         EveEntityCells.installStandingsLinks(agentsTable, this::showInStandings);
         JPanel agents = titled(Titles.section("By agent"), agentsTable);
-        agents.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        agents.setBorder(Borders.empty(4, 0, 0, 0));
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, titled(daysTitle, daysTable), agents);
         split.setResizeWeight(DEFAULT_DIVIDER);
-        split.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 8));
+        split.setBorder(Borders.empty(8, 0, 8, 8));
         DividerMemory.install(split, appContext.settingsDao, SettingsDao.MISSION_REPORT_DIVIDER, DEFAULT_DIVIDER);
         add(split, BorderLayout.CENTER);
     }
 
     private int contentWidth() {
-        return Math.max(controls.getPreferredSize().width - SCROLL_BAR_ROOM, widestCard.getPreferredSize().width);
+        return Math.max(controls.getPreferredSize().width - px(SCROLL_BAR_ROOM), widestCard.getPreferredSize().width);
     }
 
     private JPanel sidebar() {
-        summaryPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, SCROLL_BAR_ROOM));
+        summaryPanel.setBorder(Borders.empty(0, 0, 0, SCROLL_BAR_ROOM));
         JScrollPane summary = new JScrollPane(summaryPanel, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         summary.setBorder(BorderFactory.createEmptyBorder());
-        summary.getVerticalScrollBar().setUnitIncrement(SCROLL_STEP);
-        controls.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, SCROLL_BAR_ROOM));
+        Sizes.step(summary, SCROLL_STEP);
+        controls.setBorder(Borders.empty(0, 0, 0, SCROLL_BAR_ROOM));
         JPanel saveRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         saveRow.add(saveButton);
-        JPanel column = new JPanel(new BorderLayout(0, 10));
+        JPanel column = new JPanel(Layouts.border(0, 10));
         column.add(controls, BorderLayout.NORTH);
         column.add(summary, BorderLayout.CENTER);
         column.add(saveRow, BorderLayout.SOUTH);
@@ -221,7 +224,7 @@ public final class MissionReportPanel extends TabPanel {
             @Override
             public Dimension getPreferredSize() {
                 Insets insets = getInsets();
-                return new Dimension(insets.left + contentWidth() + SCROLL_BAR_ROOM,
+                return new Dimension(insets.left + contentWidth() + px(SCROLL_BAR_ROOM),
                         insets.top + column.getPreferredSize().height + insets.bottom);
             }
 
@@ -232,7 +235,7 @@ public final class MissionReportPanel extends TabPanel {
                         Math.min(column.getPreferredSize().height, getHeight() - insets.top - insets.bottom));
             }
         };
-        sidebar.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 0));
+        sidebar.setBorder(Borders.empty(8, 10, 8, 0));
         sidebar.add(column);
         sidebar.add(widestCard);
         return sidebar;
@@ -246,7 +249,7 @@ public final class MissionReportPanel extends TabPanel {
         controls.add(new JLabel("Report:"), c);
         JPanel periodRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         periodRow.add(periodCombo);
-        periodRow.add(Box.createHorizontalStrut(6));
+        periodRow.add(Gaps.across(6));
         periodRow.add(todayButton);
         c.gridx = 1;
         c.weightx = 1;
@@ -261,13 +264,12 @@ public final class MissionReportPanel extends TabPanel {
         c.weightx = 1;
         c.insets = new Insets(0, 0, 6, 0);
         controls.add(characterCombo, c);
-        JPanel navigation = new JPanel(new BorderLayout(4, 0));
+        JPanel navigation = new JPanel(Layouts.border(4, 0));
         navigation.add(previousButton, BorderLayout.WEST);
         navigation.add(periodLabel, BorderLayout.CENTER);
         navigation.add(nextButton, BorderLayout.EAST);
-        FontMetrics bold = periodLabel.getFontMetrics(periodLabel.getFont());
-        navigation.setPreferredSize(new Dimension(bold.stringWidth(WIDEST_PERIOD) + 16
-                + 2 * previousButton.getPreferredSize().width, navigation.getPreferredSize().height));
+        Sizes.measureWidth(navigation, () -> periodLabel.getFontMetrics(periodLabel.getFont())
+                .stringWidth(WIDEST_PERIOD) + px(16) + 2 * previousButton.getPreferredSize().width);
         c.gridy = 2;
         c.gridx = 0;
         c.gridwidth = 2;
@@ -293,7 +295,7 @@ public final class MissionReportPanel extends TabPanel {
     }
 
     private static JPanel titled(JLabel title, JTable table) {
-        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        JPanel panel = new JPanel(Layouts.border(0, 4));
         panel.add(title, BorderLayout.NORTH);
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
         return panel;
@@ -437,8 +439,8 @@ public final class MissionReportPanel extends TabPanel {
             summaryPanel.add(card(card), c);
         }
         if (overview.notCounted() != null) {
-            JPanel row = new JPanel(new GridBagLayout());
-            row.setBorder(BorderFactory.createEmptyBorder(0, CARD_INSET, 0, CARD_INSET));
+            JPanel row = new JPanel(Layouts.gridBag());
+            row.setBorder(Borders.empty(0, CARD_INSET, 0, CARD_INSET));
             addLine(row, 0, muted(overview.notCounted().label(), overview.notCounted().tip()),
                     muted(overview.notCounted().value(), overview.notCounted().tip()), 0, 0);
             summaryPanel.add(row, c);
@@ -451,7 +453,7 @@ public final class MissionReportPanel extends TabPanel {
     }
 
     private static JComponent headlineCard(MissionReport.Overview overview) {
-        CardPanel card = new CardPanel(new GridBagLayout());
+        CardPanel card = new CardPanel(Layouts.gridBag());
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
         c.gridy = GridBagConstraints.RELATIVE;
@@ -470,7 +472,7 @@ public final class MissionReportPanel extends TabPanel {
     }
 
     private JComponent card(MissionReport.Card section) {
-        CardPanel card = new CardPanel(new GridBagLayout());
+        CardPanel card = new CardPanel(Layouts.gridBag());
         JLabel total = new JLabel(section.total().value());
         Titles.headline(total);
         total.setToolTipText(section.total().tip());
@@ -505,7 +507,7 @@ public final class MissionReportPanel extends TabPanel {
     }
 
     private static void addLine(JPanel panel, int row, JLabel label, JLabel value, int top, int bottom) {
-        label.setMinimumSize(new Dimension(0, label.getPreferredSize().height));
+        Sizes.leastWidth(label, 0);
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = row;
         c.gridx = 0;
@@ -536,10 +538,10 @@ public final class MissionReportPanel extends TabPanel {
         area.setOpaque(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
-        area.setFont(UIManager.getFont("Label.font"));
+        Fonts.ofLabels(area);
         area.setForeground(UiColors.muted());
-        area.setBorder(BorderFactory.createEmptyBorder(0, CARD_INSET, 0, CARD_INSET));
-        area.setSize(new Dimension(contentWidth(), Short.MAX_VALUE));
+        area.setBorder(Borders.empty(0, CARD_INSET, 0, CARD_INSET));
+        Sizes.wrap(area, this::contentWidth);
         return area;
     }
 

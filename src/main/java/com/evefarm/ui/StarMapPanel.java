@@ -30,9 +30,11 @@ import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.DateUtil;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -45,7 +47,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Insets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -160,9 +161,9 @@ public final class StarMapPanel extends TabPanel {
         toolbar.add(rangeButton);
 
         Titles.bold(layerLabel);
-        layerLabel.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-        JPanel rankingPane = new JPanel(new BorderLayout(0, 8));
-        rankingPane.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        layerLabel.setBorder(Borders.empty(0, 10, 0, 10));
+        JPanel rankingPane = new JPanel(Layouts.border(0, 8));
+        rankingPane.setBorder(Borders.empty(10, 0, 0, 0));
         rankingPane.add(layerLabel, BorderLayout.NORTH);
         rankingPane.add(ranking.scrolling(), BorderLayout.CENTER);
 
@@ -170,7 +171,7 @@ public final class StarMapPanel extends TabPanel {
         tabs.addTab("System", systemPane);
         tabs.addTab("Route", routes.pane());
         tabs.addTab("Jump", jumpPane);
-        tabs.setPreferredSize(new Dimension(SIDE_WIDTH, 100));
+        Sizes.prefer(tabs, SIDE_WIDTH, 100);
         Insets tabInsets = UIManager.getInsets("TabbedPane.tabInsets");
         if (tabInsets != null) {
             tabs.putClientProperty("JTabbedPane.tabInsets",
@@ -179,12 +180,12 @@ public final class StarMapPanel extends TabPanel {
 
         view.setBorder(new RoundedEdge(colors.border()));
         JPanel center = new JPanel(new BorderLayout());
-        center.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+        center.setBorder(Borders.empty(0, 8, 0, 8));
         center.add(view, BorderLayout.CENTER);
         center.add(new ResizableSide(tabs, SIDE_WIDTH, settingsDao, SettingsDao.STAR_MAP_SIDE_WIDTH),
                 BorderLayout.EAST);
 
-        statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 10, 6, 10));
+        statusLabel.setBorder(Borders.empty(4, 10, 6, 10));
         add(toolbar, BorderLayout.NORTH);
         add(center, BorderLayout.CENTER);
         add(statusLabel, BorderLayout.SOUTH);

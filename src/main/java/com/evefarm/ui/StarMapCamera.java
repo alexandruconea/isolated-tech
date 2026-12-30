@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.scale.Scale;
+
 final class StarMapCamera {
 
     private static final double MAX_SCALE = 150;
@@ -13,6 +15,18 @@ final class StarMapCamera {
     record Spot(double x, double y, double scale) {
 
         static final Spot WHOLE_MAP = new Spot(0, 0, 0);
+
+        // the same part of the map, however large the app is
+        Spot inPixels() {
+            return new Spot(x, y, Scale.px(scale));
+        }
+
+        Spot at100() {
+            return new Spot(x, y, Scale.at100(scale));
+        }
+    }
+
+    private record Area(double minX, double minY, double maxX, double maxY, double closest) {
     }
 
     private record Flight(double fromX, double fromY, double fromScale, double toX, double toY, double toScale,
@@ -27,6 +41,8 @@ final class StarMapCamera {
     private double y;
     private double scale = 1;
     private boolean wholeMap = true;
+    private Area area;
+    private boolean enlarged;
     private Flight flight;
     private double flown;
     private double wantedScale;
@@ -46,14 +62,25 @@ final class StarMapCamera {
     }
 
     void resize(double newWidth, double newHeight) {
-        if (newWidth == width && newHeight == height) {
+        if (newWidth == width && newHeight == height && !enlarged) {
             return;
         }
         width = Math.max(1, newWidth);
         height = Math.max(1, newHeight);
         if (wholeMap && flight == null) {
             showWholeMap();
+        } else if (enlarged && area != null) {
+            flyTo(area);
+            finish();
         }
+        enlarged = false;
+    }
+
+    // around a map moved by hand only the names grow, a route is shown whole again
+    void enlarge(double grown) {
+        finish();
+        scale = Math.min(MAX_SCALE, scale / grown);
+        enlarged |= grown != 1;
     }
 
     private void showWholeMap() {
@@ -108,8 +135,15 @@ final class StarMapCamera {
     }
 
     void flyToArea(double minX, double minY, double maxX, double maxY, double closest) {
-        fly((minX + maxX) / 2, (minY + maxY) / 2, clampScale(Math.min(closest,
-                Math.min(inside(width) / Math.max(1, maxX - minX), inside(height) / Math.max(1, maxY - minY)))));
+        flyTo(new Area(minX, minY, maxX, maxY, closest));
+    }
+
+    private void flyTo(Area whole) {
+        double across = inside(width) / Math.max(1, whole.maxX() - whole.minX());
+        double down = inside(height) / Math.max(1, whole.maxY() - whole.minY());
+        fly((whole.minX() + whole.maxX()) / 2, (whole.minY() + whole.maxY()) / 2,
+                clampScale(Math.min(whole.closest(), Math.min(across, down))));
+        area = whole;
     }
 
     private static double inside(double length) {
@@ -125,7 +159,12 @@ final class StarMapCamera {
                 far ? LONG_FLIGHT_MILLIS : FLIGHT_MILLIS);
         flown = 0;
         zooming = false;
+        leave();
+    }
+
+    private void leave() {
         wholeMap = false;
+        area = null;
     }
 
     void zoomAt(double screenX, double screenY, double factor) {
@@ -137,13 +176,13 @@ final class StarMapCamera {
         anchorWorldX = worldX(screenX);
         anchorWorldY = worldY(screenY);
         zooming = true;
-        wholeMap = false;
+        leave();
     }
 
     void pan(double screenDx, double screenDy) {
         flight = null;
         zooming = false;
-        wholeMap = false;
+        leave();
         moveTo(x - screenDx / scale, y - screenDy / scale);
     }
 

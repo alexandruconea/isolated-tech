@@ -1,18 +1,37 @@
 package com.evefarm.ui;
 
+import com.evefarm.db.dao.TableColumnStateDao;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.LpRequiredItem;
+import com.evefarm.model.SellingFees;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.LpOfferDepthService;
 import com.evefarm.service.LpOfferDepthService.Purchase;
 import com.evefarm.service.LpOfferDepthService.Result;
 import com.evefarm.service.LpOfferDepthService.Sale;
+import com.evefarm.service.SavedFilterService;
+import com.evefarm.service.TableServices;
+import com.evefarm.service.TypeNameCacheService;
+import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.ScaledLook;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+import javax.swing.JTable;
+import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
+import static com.evefarm.util.Elsewhere.runInTheWindow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class LpSeveralTimesDialogTest {
 
@@ -94,6 +113,35 @@ class LpSeveralTimesDialogTest {
         assertTrue(offer.usesPriceOfAny(Set.of(17_202)));
         assertFalse(offer.usesPriceOfAny(Set.of(17_627)), "the blueprint itself isn't priced");
         assertFalse(offer.usesPriceOfAny(Set.of()));
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void itsTablesGrowWithTheApp() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        LpOfferDepthService depth = mock(LpOfferDepthService.class);
+        when(depth.read(any())).thenThrow(new IllegalStateException("not now"));
+        TableServices tables = new TableServices(mock(TableColumnStateDao.class), mock(SavedFilterService.class),
+                mock(ItemIconService.class));
+        runInTheWindow(() -> LpSeveralTimesDialog.open(null, tables, depth, mock(TypeNameCacheService.class),
+                offer(List.of(TAGS)), new SellingFees("Malpais Legate", 0.03, 0.01), 125_000, false));
+        LpSeveralTimesDialog dialog = Stream.of(Window.getWindows()).filter(Window::isShowing)
+                .filter(LpSeveralTimesDialog.class::isInstance).map(LpSeveralTimesDialog.class::cast)
+                .findFirst().orElseThrow();
+        try {
+            Parts.until(() -> Parts.texts(dialog).toString().contains("not now"), () -> Parts.texts(dialog));
+            List<JTable> shown = Parts.all(dialog, JTable.class);
+            assertEquals(List.of(760, 760), widths(shown));
+
+            ScaledLook.scale(150);
+            assertEquals(List.of(1140, 1140), widths(shown));
+        } finally {
+            runInTheWindow(dialog::dispose);
+        }
+    }
+
+    private static List<Integer> widths(List<JTable> tables) {
+        return tables.stream().map(table -> table.getPreferredScrollableViewportSize().width).toList();
     }
 
     private static LpOfferRow offer(List<LpRequiredItem> materials) {

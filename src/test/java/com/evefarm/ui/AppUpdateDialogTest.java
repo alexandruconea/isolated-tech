@@ -2,6 +2,7 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.base.Answers;
 import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.ScaledLook;
 import com.evefarm.update.ReleaseInfo;
 import com.evefarm.update.UpdateInstaller;
 import com.evefarm.update.UpdateInstaller.PreparedUpdate;
@@ -12,10 +13,12 @@ import com.evefarm.util.Browser;
 import com.evefarm.util.LogLines;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 import org.mockito.stubbing.Answer;
 
+import javax.swing.JEditorPane;
 import javax.swing.JProgressBar;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowEvent;
@@ -121,6 +124,17 @@ class AppUpdateDialogTest {
         pressOnThePage("Download", PAGE);
 
         assertFalse(dialog.isDisplayable());
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void whatIsNewIsWrittenInLargerLettersInALargerApp() {
+        open(release(), Optional.empty());
+        JEditorPane notes = Parts.all(dialog, JEditorPane.class).getFirst();
+        int before = inTheWindow(() -> notes.getPreferredSize().height - notes.getInsets().top * 2);
+
+        ScaledLook.scale(200);
+        assertEquals(2.0 * before, inTheWindow(() -> notes.getPreferredSize().height - notes.getInsets().top * 2), 8);
     }
 
     @Test

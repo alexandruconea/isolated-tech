@@ -7,6 +7,9 @@ import com.evefarm.model.PriceMode;
 import com.evefarm.service.PriceService;
 import com.evefarm.ui.base.Answers;
 import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.LargeScreen;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.ScaledLook;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Browser;
 import com.evefarm.util.LogLines;
@@ -14,6 +17,7 @@ import com.evefarm.util.TokenCipher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -79,7 +83,7 @@ class SettingsDialogTest {
         cipher.when(() -> TokenCipher.encrypt(any())).thenAnswer(call -> "sealed:" + call.getArgument(0));
         cipher.when(() -> TokenCipher.decrypt(any())).thenAnswer(call -> opened(call.getArgument(0)));
         sounds = mockStatic(UiSounds.class);
-        dialog = new SettingsDialog(null, settings);
+        dialog = new SettingsDialog(null, settings, new AppScale(settings));
         return null;
     }
 
@@ -134,8 +138,8 @@ class SettingsDialogTest {
             inTheWindow(this::open);
             inTheWindow(() -> {
                 choice(0).setSelectedItem("New Eden");
-                choice(1).setSelectedIndex(2);
-                choice(2).setSelectedItem(PriceMode.BUY_MAX);
+                choice(2).setSelectedIndex(2);
+                choice(3).setSelectedItem(PriceMode.BUY_MAX);
                 secret(0).setText(" janice ");
                 secret(1).setText("long enough");
                 secret(2).setText("long enough");
@@ -170,8 +174,8 @@ class SettingsDialogTest {
         });
 
         assertEquals("New Eden", choice(0).getSelectedItem());
-        assertEquals(2, choice(1).getSelectedIndex());
-        assertEquals(PriceMode.BUY_MAX, choice(2).getSelectedItem());
+        assertEquals(2, choice(2).getSelectedIndex());
+        assertEquals(PriceMode.BUY_MAX, choice(3).getSelectedItem());
         assertEquals("janice", new String(secret(0).getPassword()));
         assertEquals("long enough", new String(secret(2).getPassword()));
         assertEquals(gamelogs.toString(), folder(0).getText());
@@ -224,7 +228,7 @@ class SettingsDialogTest {
                 cipher.when(() -> TokenCipher.encrypt("janice")).thenThrow(new IllegalStateException("No keyring"));
                 cipher.when(() -> TokenCipher.encrypt("long enough"))
                         .thenThrow(new IllegalStateException("No keyring"));
-                choice(1).setSelectedIndex(2);
+                choice(2).setSelectedIndex(2);
                 secret(0).setText("janice");
                 return null;
             });
@@ -276,6 +280,44 @@ class SettingsDialogTest {
     }
 
     @Test
+    @ExtendWith(ScaledLook.class)
+    void theScaleIsChosenAndTheAppChangesAtOnce() {
+        try (Answers answers = new Answers()) {
+            LargeScreen.with(this::open);
+            assertEquals("100%", choice(1).getSelectedItem());
+            inTheWindow(() -> {
+                choice(1).setSelectedItem("125%");
+                return null;
+            });
+
+            press("Save");
+
+            assertEquals(1, answers.said().size());
+        }
+        assertEquals("125", saved(SettingsDao.APP_SCALE));
+        assertEquals(1.25, Scale.factor(), 1e-6);
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void theScaleThatIsShownFollowsTheKeys() {
+        LargeScreen.with(this::open);
+        ScaledLook.scale(110);
+        assertEquals("110%", choice(1).getSelectedItem());
+    }
+
+    @Test
+    void theClassicLookOfWindowsHasNoScale() {
+        try (Answers ignored = new Answers()) {
+            inTheWindow(this::open);
+            assertFalse(choice(1).isEnabled());
+
+            press("Save");
+        }
+        assertNull(saved(SettingsDao.APP_SCALE));
+    }
+
+    @Test
     void theJaniceKeyIsAskedForOnlyWhenJaniceIsUsed() {
         try (Answers answers = new Answers().then(JOptionPane.NO_OPTION, JOptionPane.YES_OPTION)) {
             inTheWindow(this::open);
@@ -283,7 +325,7 @@ class SettingsDialogTest {
             assertFalse(Parts.button(dialog, "How do I get one?").isEnabled());
 
             inTheWindow(() -> {
-                choice(1).setSelectedIndex(2);
+                choice(2).setSelectedIndex(2);
                 try (MockedStatic<Browser> browser = mockStatic(Browser.class)) {
                     Parts.button(dialog, "How do I get one?").doClick();
                     browser.verifyNoInteractions();

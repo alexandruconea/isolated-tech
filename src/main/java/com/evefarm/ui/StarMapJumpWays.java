@@ -5,8 +5,9 @@ import com.evefarm.model.StarSystem;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
@@ -39,7 +40,7 @@ final class StarMapJumpWays extends JPanel {
         this.onTaken = onTaken;
         this.onPointed = onPointed;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBorder(BorderFactory.createEmptyBorder(0, 0, TileLine.PADDING, 0));
+        setBorder(Borders.empty(0, 0, TileLine.PADDING, 0));
     }
 
     void show(StarMapJumps jumps, Function<JumpTrip, String> price, Live live) {
@@ -94,7 +95,7 @@ final class StarMapJumpWays extends JPanel {
     }
 
     private static JComponent line(JLabel text, JLabel value) {
-        JPanel line = new JPanel(new BorderLayout(TileLine.GAP, 0));
+        JPanel line = new JPanel(Layouts.border(TileLine.GAP, 0));
         line.setOpaque(false);
         text.putClientProperty("html.disable", Boolean.TRUE);
         line.add(text, BorderLayout.CENTER);

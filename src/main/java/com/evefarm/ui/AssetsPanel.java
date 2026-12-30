@@ -9,11 +9,12 @@ import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -65,7 +66,7 @@ public final class AssetsPanel extends TabPanel {
         filteredTable.setEmptyText("No assets yet.\nRun Update > Assets to read them from EVE.");
         table.showAsCards();
         JPanel folds = new JPanel(new BorderLayout());
-        folds.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        folds.setBorder(Borders.empty(6, 0, 0, 0));
         folds.add(ButtonSizing.row(6, table.openAll("Show what is in every station"),
                 table.closeAll("Show only the stations")), BorderLayout.NORTH);
         filterBarContainer.add(folds, BorderLayout.EAST);
@@ -78,7 +79,7 @@ public final class AssetsPanel extends TabPanel {
                 loadRowsFromDatabase();
             }
         });
-        JPanel bottomBar = new JPanel(new BorderLayout(12, 0));
+        JPanel bottomBar = new JPanel(Layouts.border(12, 0));
         bottomBar.add(Rows.of(12, totalLabel, whereLabel), BorderLayout.CENTER);
         bottomBar.add(Rows.of(6, new JLabel("Show:"), snapshotCombo), BorderLayout.EAST);
         FilteredTable.layOut(this, filterBarContainer, new JScrollPane(table), bottomBar);

@@ -1,5 +1,8 @@
 package com.evefarm.ui.base;
 
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Scale;
+
 import javax.accessibility.Accessible;
 import javax.swing.BorderFactory;
 import javax.swing.ComboBoxModel;
@@ -29,7 +32,7 @@ public final class ComboFilter {
     private static final JList<Object> PROBE = new JList<>();
 
     private final JComboBox<?> combo;
-    private final JLabel header = new JLabel();
+    private final JLabel header = Scale.drawnElsewhere(new JLabel());
     private boolean wrapping;
 
     public static <E> void install(JComboBox<E> combo) {
@@ -171,8 +174,8 @@ public final class ComboFilter {
             return;
         }
         header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.separator()),
-                BorderFactory.createEmptyBorder(4, 10, 6, 10)));
+                Borders.lines(0, 0, 1, 0, UiColors.separator()),
+                Borders.empty(4, 10, 6, 10)));
         if (filter.isEmpty()) {
             header.setText(HINT);
             header.setForeground(UiColors.muted());

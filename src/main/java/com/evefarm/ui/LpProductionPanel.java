@@ -13,6 +13,8 @@ import com.evefarm.ui.base.ComboFilter;
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
@@ -110,7 +112,7 @@ public final class LpProductionPanel extends TabPanel {
         ComboFilter.install(characterCombo);
         ComboSizing.names(corporationCombo);
         ComboFilter.install(corporationCombo);
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
+        JPanel filters = new JPanel(Layouts.flow(FlowLayout.LEFT, 8, 6));
         filters.add(new JLabel("Character:"));
         filters.add(characterCombo);
         filters.add(new JLabel("Corporation:"));
@@ -126,10 +128,10 @@ public final class LpProductionPanel extends TabPanel {
         heatmapScroll.setBorder(BorderFactory.createEmptyBorder());
         summaryLabel.setToolTipText("LP is counted each time Isolated Tech reads it from EVE: once an hour, as soon as "
                 + "EVE renews it. LP spent between two reads isn't seen");
-        JPanel overview = new JPanel(new BorderLayout(0, 8));
-        overview.setBorder(BorderFactory.createEmptyBorder(4, 12, 10, 12));
+        JPanel overview = new JPanel(Layouts.border(0, 8));
+        overview.setBorder(Borders.empty(4, 12, 10, 12));
         overview.add(heatmapScroll, BorderLayout.NORTH);
-        JPanel summaryLines = new JPanel(new BorderLayout(0, 4));
+        JPanel summaryLines = new JPanel(Layouts.border(0, 4));
         summaryLines.add(summaryLabel, BorderLayout.NORTH);
         summaryLines.add(syncLabel, BorderLayout.SOUTH);
         syncLabel.setToolTipText("EVE renews your LP once an hour. Isolated Tech reads it as soon as EVE has new data, "
@@ -138,8 +140,8 @@ public final class LpProductionPanel extends TabPanel {
 
         SortableTables.withColumnChooser(gainsTable, gainsModel, "lpGains", tableServices.columns());
         EveEntityCells.install(gainsTable, tableServices.icons());
-        JPanel dayPanel = new JPanel(new BorderLayout(0, 4));
-        dayPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
+        JPanel dayPanel = new JPanel(Layouts.border(0, 4));
+        dayPanel.setBorder(Borders.empty(0, 8, 8, 8));
         dayPanel.add(dayLabel, BorderLayout.NORTH);
         dayPanel.add(new JScrollPane(gainsTable), BorderLayout.CENTER);
 

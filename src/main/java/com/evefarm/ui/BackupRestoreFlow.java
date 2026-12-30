@@ -2,12 +2,12 @@ package com.evefarm.ui;
 
 import com.evefarm.service.BackupRestoreService;
 import com.evefarm.ui.base.FileChoice;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Text;
 import com.evefarm.util.WrongPasswordException;
 
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
@@ -16,7 +16,6 @@ import javax.swing.SwingWorker;
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
 import java.awt.BorderLayout;
-import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -146,9 +145,8 @@ final class BackupRestoreFlow {
             public void ancestorMoved(AncestorEvent event) {
             }
         });
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
-        panel.add(new JLabel("<html><body style=\"width: 340px\">" + Text.escapeHtml(text) + "</body></html>"),
-                BorderLayout.NORTH);
+        JPanel panel = new JPanel(Layouts.border(0, 8));
+        panel.add(WrappedLabel.of(text, 340, null), BorderLayout.NORTH);
         panel.add(password, BorderLayout.CENTER);
         Object[] options = {"Restore Logins", "Restore Without Them", "Cancel"};
         int choice = JOptionPane.showOptionDialog(owner, panel, RESTORE_TITLE, JOptionPane.DEFAULT_OPTION,

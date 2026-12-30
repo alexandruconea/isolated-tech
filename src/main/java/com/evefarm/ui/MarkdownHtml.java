@@ -12,6 +12,8 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class MarkdownHtml {
 
     private static final Pattern HEADING = Pattern.compile("^ {0,3}(#{1,6})\\s+(.*?)(?:\\s+#+)?\\s*$");
@@ -39,19 +41,22 @@ final class MarkdownHtml {
     static String page(String markdown, Font font, Color link) {
         float size = font.getSize2D();
         StringBuilder css = new StringBuilder()
-                .append("h1, h2, h3, h4, h5, h6 { margin-top: 10px; margin-bottom: 4px; }")
+                .append(margins("h1, h2, h3, h4, h5, h6", 10, 4))
                 .append(String.format(Locale.US, "h1 { font-size: %.0fpt; }", size * 1.6))
                 .append(String.format(Locale.US, "h2 { font-size: %.0fpt; }", size * 1.4))
                 .append(String.format(Locale.US, "h3 { font-size: %.0fpt; }", size * 1.2))
                 .append(String.format(Locale.US, "h4, h5, h6 { font-size: %.0fpt; }", size))
-                .append("p { margin-top: 2px; margin-bottom: 6px; }")
-                .append("ul, ol { margin-top: 2px; margin-bottom: 6px; margin-left: 20px; }")
-                .append("li { margin-top: 2px; }")
-                .append("pre { margin-top: 2px; margin-bottom: 6px; }");
+                .append(margins("p, ul, ol, pre", 2, 6))
+                .append(String.format(Locale.US, "ul, ol { margin-left: %dpx; } li { margin-top: %dpx; }", px(20),
+                        px(2)));
         if (link != null) {
             css.append(String.format("a { color: #%06x; }", link.getRGB() & 0xFFFFFF));
         }
         return "<html><head><style>" + css + "</style></head><body>" + toHtml(markdown) + "</body></html>";
+    }
+
+    private static String margins(String tags, int above, int below) {
+        return String.format(Locale.US, "%s { margin-top: %dpx; margin-bottom: %dpx; }", tags, px(above), px(below));
     }
 
     static String toHtml(String markdown) {

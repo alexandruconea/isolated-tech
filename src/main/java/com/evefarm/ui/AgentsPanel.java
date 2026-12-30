@@ -8,10 +8,11 @@ import com.evefarm.service.TableServices;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -151,15 +152,15 @@ public final class AgentsPanel extends TabPanel {
     private void initComponents() {
         setLayout(new BorderLayout());
 
-        JPanel toolbar = new JPanel(new BorderLayout(8, 0));
-        toolbar.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        JPanel toolbar = new JPanel(Layouts.border(8, 0));
+        toolbar.setBorder(Borders.empty(8, 8, 8, 8));
         toolbar.add(refreshButton, BorderLayout.WEST);
         toolbar.add(statusLabel, BorderLayout.CENTER);
         toolbar.add(mapButton, BorderLayout.EAST);
         add(toolbar, BorderLayout.NORTH);
 
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 6));
-        centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
+        JPanel centerPanel = new JPanel(Layouts.border(0, 6));
+        centerPanel.setBorder(Borders.empty(0, 8, 8, 8));
         centerPanel.add(filterBarContainer, BorderLayout.NORTH);
         centerPanel.add(new JScrollPane(table), BorderLayout.CENTER);
         centerPanel.add(countLabel, BorderLayout.SOUTH);

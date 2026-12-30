@@ -15,10 +15,11 @@ import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -27,7 +28,6 @@ import javax.swing.JTable;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.time.Duration;
 import java.util.List;
@@ -67,7 +67,7 @@ final class MarketGroupPane extends JPanel {
 
     MarketGroupPane(TableServices tableServices, MarketPriceService prices, MarketHistoryService sales,
                     MarketActions actions) {
-        super(new BorderLayout(0, 4));
+        super(Layouts.border(0, 4));
         this.icons = tableServices.icons();
         this.prices = prices;
         this.sales = sales;
@@ -88,16 +88,16 @@ final class MarketGroupPane extends JPanel {
     private void buildUi(JPanel filterBarContainer, JTable lines) {
         title.setIconTextGap(10);
         title.putClientProperty("html.disable", Boolean.TRUE);
-        JPanel head = new JPanel(new BorderLayout(8, 2));
-        head.setBorder(BorderFactory.createEmptyBorder(8, 10, 0, 8));
+        JPanel head = new JPanel(Layouts.border(8, 2));
+        head.setBorder(Borders.empty(8, 10, 0, 8));
         head.add(within, BorderLayout.NORTH);
         head.add(title, BorderLayout.CENTER);
-        JPanel list = new JPanel(new BorderLayout(0, 6));
-        list.setBorder(BorderFactory.createEmptyBorder(4, 4, 8, 8));
+        JPanel list = new JPanel(Layouts.border(0, 6));
+        list.setBorder(Borders.empty(4, 4, 8, 8));
         list.add(filterBarContainer, BorderLayout.NORTH);
         list.add(new JScrollPane(lines), BorderLayout.CENTER);
         questionLabel.setForeground(UiColors.muted());
-        JPanel question = new JPanel(new GridBagLayout());
+        JPanel question = new JPanel(Layouts.gridBag());
         GridBagConstraints centered = new GridBagConstraints();
         centered.gridx = 0;
         centered.insets = new Insets(4, 4, 4, 4);

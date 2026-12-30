@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.app.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.ui.base.FontAwesome;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Browser;
@@ -44,6 +46,7 @@ public final class MainFrame extends JFrame {
     private final UpdateChecks updateChecks;
     private final DataUpdater dataUpdater;
     private final BackupRestoreFlow backupRestoreFlow;
+    private final AppScale scale;
 
     public MainFrame(AppContext appContext) {
         this.appContext = appContext;
@@ -54,6 +57,7 @@ public final class MainFrame extends JFrame {
         dataUpdater = new DataUpdater(appContext);
         backupRestoreFlow = new BackupRestoreFlow(this, appContext.backupRestoreService, this::allowBackups,
                 this::exitApplication);
+        scale = new AppScale(appContext.settingsDao);
         initComponents();
         postInit();
     }
@@ -94,6 +98,7 @@ public final class MainFrame extends JFrame {
         }
 
         fillMenuBar();
+        scale.listen();
         updateChecks.start();
         UiSounds.apply("true".equals(appContext.settingsDao.getOrDefault(SettingsDao.UI_SOUNDS, "false")),
                 appContext.settingsDao.getInt(SettingsDao.UI_SOUND_VOLUME, UiSounds.DEFAULT_VOLUME));
@@ -243,7 +248,7 @@ public final class MainFrame extends JFrame {
 
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setTitle(AppInfo.NAME);
-        setMinimumSize(new Dimension(1000, 650));
+        Sizes.least(this, AppScale.LEAST_WIDTH, AppScale.LEAST_HEIGHT);
 
         fileMenu.setText("File");
 
@@ -289,7 +294,7 @@ public final class MainFrame extends JFrame {
 
         setJMenuBar(jMenuBar1);
 
-        pages.tabs().content().setPreferredSize(new Dimension(1000, 650));
+        Sizes.prefer(pages.tabs().content(), AppScale.LEAST_WIDTH, AppScale.LEAST_HEIGHT);
         getContentPane().setLayout(new BorderLayout());
         getContentPane().add(pages.tabs().content(), BorderLayout.CENTER);
         getContentPane().add(LegalFooter.create(), BorderLayout.SOUTH);
@@ -303,7 +308,7 @@ public final class MainFrame extends JFrame {
     }
 
     private void showSettings() {
-        SettingsDialog dialog = new SettingsDialog(this, appContext.settingsDao);
+        SettingsDialog dialog = new SettingsDialog(this, appContext.settingsDao, scale);
         dialog.setVisible(true);
     }
 
@@ -329,7 +334,7 @@ public final class MainFrame extends JFrame {
         if (failures.isEmpty() && needLogin.isEmpty()) {
             return;
         }
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        JPanel panel = new JPanel(Layouts.border(0, 8));
         if (!needLogin.isEmpty()) {
             panel.add(new JLabel("<html><b>Add " + Text.escapeHtml(String.join(", ", needLogin)) + " again.</b><br>"
                     + "Isolated Tech can't use their saved logins here: EVE no longer accepts them, or they come from "
@@ -340,8 +345,8 @@ public final class MainFrame extends JFrame {
             JTextArea text = new JTextArea(String.join("\n", failures));
             TextAreaStyler.scrollable(text);
             JScrollPane scroll = new JScrollPane(text);
-            scroll.setPreferredSize(new Dimension(520, 180));
-            JPanel failed = new JPanel(new BorderLayout(0, 8));
+            Sizes.prefer(scroll, 520, 180);
+            JPanel failed = new JPanel(Layouts.border(0, 8));
             failed.add(new JLabel("<html>These updates failed and weren't counted as done, so you can retry them "
                     + "right away.<br>Details are also in the log (" + AppPaths.appDataDir().resolve("logs")
                     + ").</html>"), BorderLayout.NORTH);

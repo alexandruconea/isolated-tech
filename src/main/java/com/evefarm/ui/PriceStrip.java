@@ -11,9 +11,10 @@ import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
 import com.evefarm.ui.column.Change;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.IskFormatter;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
@@ -46,8 +47,8 @@ final class PriceStrip extends JPanel {
         JLabel worth = new JLabel(price == null ? "-" : IskFormatter.formatPlain(price),
                 icons.liveImage(EveImage.item(typeId), ICON), JLabel.LEADING);
         worth.setIconTextGap(6);
-        Tile tile = new Tile(new BorderLayout(5, 0));
-        tile.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
+        Tile tile = new Tile(Layouts.border(5, 0));
+        tile.setBorder(Borders.empty(3, 6, 3, 6));
         tile.add(worth, BorderLayout.CENTER);
         if (change != null) {
             Change moved = new Change(change);

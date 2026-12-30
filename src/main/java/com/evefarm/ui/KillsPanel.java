@@ -10,8 +10,8 @@ import com.evefarm.ui.base.ComboFilter;
 import com.evefarm.ui.base.FileChoice;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -81,7 +81,7 @@ public final class KillsPanel extends TabPanel {
         EmptyHint.in(killsTable, "No NPC kills here.\nChoose other dates or another faction, or run Update > "
                 + "NPC Kills to read your Gamelogs.");
         JPanel list = new JPanel(new BorderLayout());
-        list.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 0));
+        list.setBorder(Borders.empty(8, 8, 8, 0));
         list.add(new JScrollPane(killsTable), BorderLayout.CENTER);
         add(list, BorderLayout.CENTER);
         add(sidebar(), BorderLayout.EAST);

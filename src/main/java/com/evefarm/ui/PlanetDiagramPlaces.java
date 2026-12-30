@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 record PlanetDiagramPlaces(Map<Node, Rectangle> nodes, List<Rectangle> heads) {
 
     static final int EDGE = 12;
@@ -22,19 +24,21 @@ record PlanetDiagramPlaces(Map<Node, Rectangle> nodes, List<Rectangle> heads) {
     private static final int BETWEEN = 3;
 
     static PlanetDiagramPlaces of(List<List<Node>> columns, int[] wanted, int width, int height) {
+        int edge = px(EDGE);
+        int head = px(HEAD);
         int gaps = Math.max(1, columns.size() - 1);
-        int[] widths = shrunk(wanted, width - 2 * EDGE - gaps * LEAST_GAP);
-        int gap = Math.max(LEAST_GAP, (width - 2 * EDGE - IntStream.of(widths).sum()) / gaps);
-        double room = height - HEAD - EDGE;
-        int tall = Math.clamp(Math.round(room / longest(columns)) - BETWEEN, 1, MOST_HEIGHT);
+        int[] widths = shrunk(wanted, width - 2 * edge - gaps * px(LEAST_GAP));
+        int gap = Math.max(px(LEAST_GAP), (width - 2 * edge - IntStream.of(widths).sum()) / gaps);
+        double room = height - head - edge;
+        int tall = Math.clamp(Math.round(room / longest(columns)) - px(BETWEEN), 1, px(MOST_HEIGHT));
         Map<Node, Rectangle> nodes = new LinkedHashMap<>();
         List<Rectangle> heads = new ArrayList<>();
-        int left = EDGE;
+        int left = edge;
         for (int column = 0; column < columns.size(); column++) {
             List<Node> rows = columns.get(column);
-            heads.add(new Rectangle(left, 0, widths[column] + (column == gaps ? 0 : gap - EDGE), HEAD));
+            heads.add(new Rectangle(left, 0, widths[column] + (column == gaps ? 0 : gap - edge), head));
             for (int row = 0; row < rows.size(); row++) {
-                int middle = (int) Math.round(HEAD + room * (row + 0.5) / rows.size());
+                int middle = (int) Math.round(head + room * (row + 0.5) / rows.size());
                 nodes.put(rows.get(row), new Rectangle(left, middle - tall / 2, widths[column], tall));
             }
             left += widths[column] + gap;
@@ -44,9 +48,9 @@ record PlanetDiagramPlaces(Map<Node, Rectangle> nodes, List<Rectangle> heads) {
 
     static Dimension least(List<List<Node>> columns, int[] wanted) {
         int gaps = Math.max(1, columns.size() - 1);
-        return new Dimension(2 * EDGE + gaps * LEAST_GAP
-                + IntStream.of(wanted).map(width -> Math.min(width, LEAST_WIDTH)).sum(),
-                HEAD + EDGE + longest(columns) * LEAST_STEP);
+        return new Dimension(2 * px(EDGE) + gaps * px(LEAST_GAP)
+                + IntStream.of(wanted).map(width -> Math.min(width, px(LEAST_WIDTH))).sum(),
+                px(HEAD) + px(EDGE) + longest(columns) * px(LEAST_STEP));
     }
 
     private static int longest(List<List<Node>> columns) {
@@ -54,8 +58,8 @@ record PlanetDiagramPlaces(Map<Node, Rectangle> nodes, List<Rectangle> heads) {
     }
 
     private static int[] shrunk(int[] wanted, int room) {
-        int most = Math.max(LEAST_WIDTH, IntStream.of(wanted).max().orElse(0));
-        while (most > LEAST_WIDTH && sum(wanted, most) > room) {
+        int most = Math.max(px(LEAST_WIDTH), IntStream.of(wanted).max().orElse(0));
+        while (most > px(LEAST_WIDTH) && sum(wanted, most) > room) {
             most--;
         }
         int widest = most;

@@ -8,11 +8,12 @@ import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -74,7 +75,7 @@ public final class SpawnsPanel extends TabPanel {
     private void buildUi() {
         setLayout(new BorderLayout());
 
-        JPanel listPanel = new JPanel(new BorderLayout(0, 6));
+        JPanel listPanel = new JPanel(Layouts.border(0, 6));
         listPanel.add(filterBarContainer, BorderLayout.NORTH);
         listPanel.add(new JScrollPane(table), BorderLayout.CENTER);
         saveButton.setEnabled(false);
@@ -92,7 +93,7 @@ public final class SpawnsPanel extends TabPanel {
         fightersLabel.setVisible(false);
         JPanel headerPanel = new JPanel();
         headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
-        headerPanel.setBorder(BorderFactory.createEmptyBorder(8, 0, 4, 0));
+        headerPanel.setBorder(Borders.empty(8, 0, 4, 0));
         headerPanel.add(detailHeader);
         headerPanel.add(fightersLabel);
         TableStyler.style(detailTable);
@@ -103,7 +104,7 @@ public final class SpawnsPanel extends TabPanel {
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, listPanel, detailPanel);
         split.setResizeWeight(0.65);
-        split.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
+        split.setBorder(Borders.empty(0, 8, 8, 8));
         add(split, BorderLayout.CENTER);
     }
 

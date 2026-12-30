@@ -7,8 +7,9 @@ import com.evefarm.service.TradeHubService;
 import com.evefarm.ui.base.BackgroundLoader;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -38,7 +39,7 @@ final class IndustryMarketsTab {
         }
     };
     private final JLabel advice = new JLabel(" ");
-    private final JPanel panel = new JPanel(new BorderLayout(0, 4));
+    private final JPanel panel = new JPanel(Layouts.border(0, 4));
     private final AtomicInteger generation = new AtomicInteger();
 
     private IndustryService.Result result;
@@ -52,7 +53,7 @@ final class IndustryMarketsTab {
         this.tradeHubService = tradeHubService;
         SortableTables.withColumnChooser(marketsTable, marketsModel, MARKETS_KEY, tableColumnStateDao);
         ColumnCopySupport.install(marketsTable, marketsModel);
-        advice.setBorder(BorderFactory.createEmptyBorder(4, 8, 2, 8));
+        advice.setBorder(Borders.empty(4, 8, 2, 8));
         advice.putClientProperty("html.disable", Boolean.TRUE);
         panel.add(advice, BorderLayout.NORTH);
         panel.add(new JScrollPane(marketsTable), BorderLayout.CENTER);

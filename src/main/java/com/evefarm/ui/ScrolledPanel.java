@@ -6,6 +6,8 @@ import java.awt.Dimension;
 import java.awt.LayoutManager;
 import java.awt.Rectangle;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 class ScrolledPanel extends JPanel implements Scrollable {
 
     private static final int STEP = 16;
@@ -21,12 +23,12 @@ class ScrolledPanel extends JPanel implements Scrollable {
 
     @Override
     public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
-        return STEP;
+        return px(STEP);
     }
 
     @Override
     public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
-        return Math.max(STEP, visible.height - STEP);
+        return Math.max(px(STEP), visible.height - px(STEP));
     }
 
     @Override

@@ -11,6 +11,7 @@ import com.evefarm.ui.base.ClipboardText;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Text;
 
 import javax.swing.BoxLayout;
@@ -21,7 +22,6 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
 import java.awt.Rectangle;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -174,13 +174,13 @@ final class StarMapStations extends JPanel {
                     owner.faction()), 0);
         }
         if (assets.get(station.id()) > 0) {
-            JPanel owned = FoldCard.plain(new BorderLayout(14, 0));
+            JPanel owned = FoldCard.plain(Layouts.border(14, 0));
             owned.add(UiColors.mutedLabel("Your assets"), BorderLayout.WEST);
             owned.add(new JLabel(StarMapLook.isk(assets.get(station.id()))), BorderLayout.CENTER);
             StarMapSystemPane.add(details, owned, TileLine.PADDING);
         }
         if (!station.services().isEmpty()) {
-            JPanel services = FoldCard.plain(new GridLayout(0, 2, TileLine.GAP, 6));
+            JPanel services = FoldCard.plain(Layouts.grid(0, 2, TileLine.GAP, 6));
             station.services().stream().sorted().forEach(service -> services.add(service(service)));
             StarMapSystemPane.add(details, services, TileLine.PADDING);
         }

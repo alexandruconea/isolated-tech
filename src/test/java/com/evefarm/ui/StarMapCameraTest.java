@@ -207,6 +207,98 @@ class StarMapCameraTest {
         assertTrue(camera.shows(Spot.WHOLE_MAP, 89, 104));
     }
 
+    @Test
+    void aMapMovedByHandStaysInPlaceWhenTheAppIsEnlarged() {
+        camera.zoomAt(300, 200, 3);
+        camera.finish();
+        camera.pan(40, 0);
+        Spot spot = camera.destination();
+        double x = camera.screenX(20);
+        double y = camera.screenY(-30);
+
+        enlarge(2, 500, 300);
+        assertEquals(x, 2 * camera.screenX(20), 1e-9);
+        assertEquals(y, 2 * camera.screenY(-30), 1e-9);
+
+        enlarge(0.5, 1_000, 600);
+        assertEquals(spot, camera.destination());
+    }
+
+    @Test
+    void aRouteIsShownWholeAgainWhenTheAppIsEnlarged() {
+        camera.flyToArea(-40, -20, 40, 20, 52);
+        camera.finish();
+        Spot spot = camera.destination();
+
+        enlarge(2, 380, 270);
+        assertFalse(camera.isMoving());
+        assertEquals(56, camera.screenX(-40), 1e-9);
+        assertEquals(380 - 56, camera.screenX(40), 1e-9);
+
+        enlarge(0.5, 1_000, 600);
+        assertEquals(spot, camera.destination());
+        camera.resize(800, 500);
+        assertEquals(spot, camera.destination(), "a window made smaller later doesn't move the map");
+    }
+
+    @Test
+    void aRouteMovedByHandIsNotBroughtBack() {
+        camera.flyToArea(-40, -20, 40, 20, 52);
+        camera.finish();
+        camera.pan(200, 0);
+        double x = camera.screenX(-40);
+
+        enlarge(2, 500, 300);
+        assertEquals(x, 2 * camera.screenX(-40), 1e-9);
+
+        camera.flyToArea(-40, -20, 40, 20, 52);
+        camera.zoomAt(100, 100, 2);
+        camera.finish();
+        x = camera.screenX(-40);
+
+        enlarge(0.5, 1_000, 600);
+        assertEquals(2 * x, camera.screenX(-40), 1e-9);
+    }
+
+    @Test
+    void theWholeMapStaysWholeWhenTheAppIsEnlarged() {
+        double whole = camera.scale();
+
+        enlarge(2, 500, 300);
+        assertEquals(Spot.WHOLE_MAP, camera.destination());
+        assertEquals(whole / 2, camera.scale(), 1e-9);
+
+        enlarge(2, 500, 300);
+        assertEquals(whole / 2, camera.scale(), 1e-9, "the window has grown with the app");
+    }
+
+    @Test
+    void aFlightEndsWhenTheAppIsEnlarged() {
+        camera.flyTo(40, 30, 50);
+        camera.step(16);
+
+        enlarge(2, 500, 300);
+
+        assertFalse(camera.isMoving());
+        assertEquals(new Spot(40, 30, 25), camera.destination());
+    }
+
+    @Test
+    void aSmallerAppDoesNotShowTheMapCloserThanYouCanZoom() {
+        camera.flyTo(0, 0, 150);
+        camera.finish();
+
+        enlarge(0.5, 2_000, 1_200);
+
+        assertEquals(150, camera.scale(), 1e-9);
+    }
+
+    private void enlarge(double grown, double width, double height) {
+        camera.enlarge(grown);
+        camera.enlarge(1);
+        camera.resize(width, height);
+    }
+
     private void assertAt(double x, double y, double scale) {
         assertFalse(camera.isMoving());
         assertEquals(x, camera.worldX(500), 1e-9);

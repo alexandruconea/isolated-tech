@@ -36,21 +36,28 @@ import com.evefarm.service.StructureRigs;
 import com.evefarm.service.TradeHubService;
 import com.evefarm.ui.base.ClipboardText;
 import com.evefarm.ui.base.Parts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.ScaledLook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -61,6 +68,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static com.evefarm.util.Elsewhere.inTheWindow;
+import static com.evefarm.util.Elsewhere.runInTheWindow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -270,6 +278,29 @@ class IndustryPanelTest {
         assertTrue(Parts.texts(page).contains("0.3  ·  cost index 0.00%"), () -> Parts.texts(page).toString());
         assertEquals("1 fitted, 1 used", after("Rigs", JButton.class).getText());
         assertEquals("Tatara, 1 rig", after("Reactions in", JButton.class).getText());
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void theResultIsInTwoColumnsOnlyWhereTheyFit() throws Exception {
+        openWith(RIFTERS);
+        Scale.drawnElsewhere(page);
+        JComponent card = (JComponent) SwingUtilities.getAncestorOfClass(CardPanel.class, after("Makes", JLabel.class));
+        for (int width = 200; width < 3000 && inTheWindow(() -> columnsOf(card)) < 2; width += 20) {
+            int wider = width;
+            runInTheWindow(() -> card.setSize(wider, 300));
+        }
+        assertEquals(2, columnsOf(card));
+
+        ScaledLook.scale(200);
+        assertEquals(1, columnsOf(card));
+        ScaledLook.scale(100);
+        assertEquals(2, columnsOf(card));
+    }
+
+    private int columnsOf(JComponent card) {
+        return Parts.all(card, JPanel.class).stream().map(Container::getLayout).filter(GridLayout.class::isInstance)
+                .mapToInt(layout -> ((GridLayout) layout).getColumns()).sum();
     }
 
     @Test

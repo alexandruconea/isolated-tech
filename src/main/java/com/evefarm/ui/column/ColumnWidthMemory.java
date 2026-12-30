@@ -1,6 +1,7 @@
 package com.evefarm.ui.column;
 
 import com.evefarm.db.dao.TableColumnStateDao;
+import com.evefarm.ui.scale.Scale;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -70,7 +71,7 @@ public final class ColumnWidthMemory {
                 || TableStyler.isIconColumn(table, column)) {
             return 0;
         }
-        return memory.widths.getOrDefault(memory.keyOf(column), 0);
+        return Scale.shown(memory.widths.getOrDefault(memory.keyOf(column), 0));
     }
 
     JMenuItem resetItem() {
@@ -105,7 +106,7 @@ public final class ColumnWidthMemory {
         for (int i = 0; i < table.getColumnModel().getColumnCount(); i++) {
             TableColumn column = table.getColumnModel().getColumn(i);
             if (!TableStyler.isIconColumn(table, column)) {
-                widths.put(keyOf(column), column.getWidth());
+                widths.put(keyOf(column), Scale.kept(column.getWidth()));
             }
         }
         dao.saveWidths(tableKey, widths);

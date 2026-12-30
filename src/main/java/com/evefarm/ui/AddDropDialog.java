@@ -11,6 +11,8 @@ import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.TileList;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Completions;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.TypedNumber;
@@ -30,7 +32,6 @@ import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.Collections;
 import java.util.List;
@@ -106,9 +107,9 @@ final class AddDropDialog extends JDialog {
             }
         });
         JScrollPane listScroll = new JScrollPane(itemList);
-        listScroll.setPreferredSize(new Dimension(460, 300));
+        Sizes.prefer(listScroll, 460, 300);
 
-        JPanel top = new JPanel(new BorderLayout(0, 6));
+        JPanel top = new JPanel(Layouts.border(0, 6));
         top.add(Inputs.search(searchField, "Search items") ? searchField
                 : Rows.of(6, new JLabel("Search:"), searchField), BorderLayout.NORTH);
         top.add(listLabel, BorderLayout.SOUTH);
@@ -118,7 +119,7 @@ final class AddDropDialog extends JDialog {
         Inputs.check(priceField, text -> parsePrice(text) != null);
         priceField.setToolTipText("The market price from your price provider - overwrite it with a sale price "
                 + "if you like");
-        JPanel form = new JPanel(new BorderLayout(0, 4));
+        JPanel form = new JPanel(Layouts.border(0, 4));
         form.add(Rows.of(6, new JLabel("Quantity:"), quantitySpinner,
                 new JLabel(Inputs.embedsIcons() ? "Unit price:" : "Unit price (ISK):"), priceField),
                 BorderLayout.NORTH);
@@ -126,7 +127,7 @@ final class AddDropDialog extends JDialog {
 
         addButton.setEnabled(false);
         addButton.addActionListener(e -> confirm());
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(top, BorderLayout.NORTH);
         content.add(listScroll, BorderLayout.CENTER);
         content.add(form, BorderLayout.SOUTH);

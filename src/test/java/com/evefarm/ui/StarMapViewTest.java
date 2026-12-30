@@ -8,9 +8,11 @@ import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapPins.Pin;
 import com.evefarm.ui.StarMapPins.Tone;
+import com.evefarm.ui.scale.ScaledLook;
 import com.evefarm.util.Platform;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
@@ -374,6 +376,43 @@ class StarMapViewTest {
             buttons.get(0).doClick();
             buttons.get(2).doClick();
             assertEquals(whole, view.camera().scale(), 1e-9);
+        });
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void inALargerAppTheZoomButtonsStillZoomOnItsMiddle() throws Exception {
+        ScaledLook.scale(200);
+        open();
+
+        onScreen(() -> {
+            StarMapCamera.Spot middle = view.camera().destination();
+            Arrays.stream(zoomButtons().getComponents()).map(JButton.class::cast).findFirst().orElseThrow().doClick();
+            assertEquals(middle.x(), view.camera().destination().x(), 1e-6);
+            assertEquals(middle.y(), view.camera().destination().y(), 1e-6);
+        });
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void theMapStaysInPlaceWhenTheAppIsEnlarged() throws Exception {
+        open();
+        onScreen(() -> view.flyTo(new int[]{amarr}));
+        mouse(MouseEvent.MOUSE_PRESSED, new Point(400, 300), MouseEvent.BUTTON1, 1, false);
+        mouse(MouseEvent.MOUSE_DRAGGED, new Point(650, 300), MouseEvent.NOBUTTON, 0, false);
+        double there = view.camera().screenX(map.x(amarr));
+        StarMapCamera.Spot seen = view.destination();
+
+        ScaledLook.scale(200);
+
+        onScreen(() -> {
+            paint();
+            assertEquals(there, 2 * view.camera().screenX(map.x(amarr)), 1e-6);
+            assertEquals(seen.scale(), view.destination().scale(), 1e-6);
+            view.flyTo(StarMapCamera.Spot.WHOLE_MAP);
+            view.flyTo(seen);
+            assertEquals(there, 2 * view.camera().screenX(map.x(amarr)), 1e-6, "the way back shows the same part");
+            assertTrue(view.shows(seen, amarr));
         });
     }
 

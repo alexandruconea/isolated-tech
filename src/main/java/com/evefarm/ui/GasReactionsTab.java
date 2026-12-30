@@ -8,8 +8,8 @@ import com.evefarm.service.GasReactionService.Site;
 import com.evefarm.service.OreValues.Terms;
 import com.evefarm.ui.base.Clicks;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
 
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -47,7 +47,7 @@ final class GasReactionsTab extends JPanel {
         Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)),
                 row -> openHistory.accept(row.productId()));
         site.setForeground(UiColors.muted());
-        site.setBorder(BorderFactory.createEmptyBorder(8, 8, 2, 8));
+        site.setBorder(Borders.empty(8, 8, 2, 8));
         add(site, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
     }

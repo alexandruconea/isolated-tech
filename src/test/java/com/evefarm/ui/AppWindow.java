@@ -13,6 +13,8 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class AppWindow {
 
     private static final int OUT_OF_SIGHT = -20_000;
@@ -55,7 +57,7 @@ public final class AppWindow {
             dialog.pack();
         }
         if (dialog instanceof CharactersDialog) {
-            dialog.setSize(dialog.getWidth(), dialog.getHeight() + ROOM_FOR_ANOTHER_ROW);
+            dialog.setSize(dialog.getWidth(), dialog.getHeight() + px(ROOM_FOR_ANOTHER_ROW));
         }
         dialog.validate();
         return dialog;
@@ -65,7 +67,7 @@ public final class AppWindow {
         List<EveCharacter> characters = app.characterService.listCharacters();
         return switch (name) {
             case "characters" -> new CharactersDialog(frame, app, NOTHING);
-            case "settings" -> new SettingsDialog(frame, app.settingsDao);
+            case "settings" -> new SettingsDialog(frame, app.settingsDao, new AppScale(app.settingsDao));
             case "copy-eve-settings" -> new EveSettingsCopyDialog(frame, app.eveSettingsService,
                     app.entityNameCacheService, characters, characters.getFirst().characterId());
             case "contract" -> new ContractContentsDialog(frame, app.tableServices, app.contractService,

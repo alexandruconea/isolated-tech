@@ -8,6 +8,7 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
 
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -16,7 +17,6 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.util.EnumMap;
@@ -39,7 +39,7 @@ final class PlanetExtractionDialog extends JDialog {
         PlanetPlanSetup setup = planning.setup();
         taxSpinner = Inputs.decimal(new SpinnerNumberModel(setup.ownersTax() * 100, 0.0, 100.0, 1.0));
 
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         int row = 0;
         wide(form, row++, Titles.section("Units an extractor head brings in an hour, with a program of one day"), 0);
         for (Space space : Space.values()) {

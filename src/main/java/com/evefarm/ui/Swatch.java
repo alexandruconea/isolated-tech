@@ -1,14 +1,11 @@
 package com.evefarm.ui;
 
-import com.formdev.flatlaf.ui.FlatUIUtils;
+import com.evefarm.ui.base.Drawing;
 
-import javax.swing.Icon;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
 
-record Swatch(Color color, int size) implements Icon {
+record Swatch(Color color, int size) implements Drawing {
 
     private static final int DOT = 10;
 
@@ -17,21 +14,18 @@ record Swatch(Color color, int size) implements Icon {
     }
 
     @Override
-    public void paintIcon(Component component, Graphics graphics, int x, int y) {
-        Graphics2D g = (Graphics2D) graphics.create();
-        FlatUIUtils.setRenderingHints(g);
+    public void draw(Graphics2D g) {
         g.setColor(color);
-        g.fillOval(x, y, size, size);
-        g.dispose();
+        g.fillOval(0, 0, size, size);
     }
 
     @Override
-    public int getIconWidth() {
+    public int width() {
         return size;
     }
 
     @Override
-    public int getIconHeight() {
+    public int height() {
         return size;
     }
 }

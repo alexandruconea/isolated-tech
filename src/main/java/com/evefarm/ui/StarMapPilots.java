@@ -88,7 +88,7 @@ final class StarMapPilots {
             if (system >= 0) {
                 bySystem.computeIfAbsent(system, i -> new ArrayList<>()).add(new StarMapView.Pilot(
                         found.character().characterName(),
-                        icons.liveImage(EveImage.portrait(found.character().characterId()),
+                        icons.drawnImage(EveImage.portrait(found.character().characterId()),
                                 StarMapView.PORTRAIT)));
             }
         }

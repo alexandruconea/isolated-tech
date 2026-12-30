@@ -4,8 +4,10 @@ import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
@@ -15,7 +17,6 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.GridLayout;
 import java.util.ArrayList;
@@ -23,6 +24,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class IntelChannelsDialog extends JDialog {
 
@@ -44,15 +47,15 @@ final class IntelChannelsDialog extends JDialog {
         held.add(column, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(held, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setPreferredSize(new Dimension(WIDTH, LIST_HEIGHT));
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        held.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        Sizes.prefer(scroll, WIDTH, LIST_HEIGHT);
+        Sizes.step(scroll, 16);
+        held.setBorder(Borders.empty(4, 8, 4, 8));
 
         Inputs.hint(nameField, "Another channel, as EVE shows it");
         JButton add = new JButton("Add", FontAwesome.menu("plus"));
         add.addActionListener(e -> addTyped());
         nameField.addActionListener(e -> addTyped());
-        JPanel typed = new JPanel(new BorderLayout(8, 0));
+        JPanel typed = new JPanel(Layouts.border(8, 0));
         typed.add(nameField, BorderLayout.CENTER);
         typed.add(add, BorderLayout.EAST);
 
@@ -61,9 +64,9 @@ final class IntelChannelsDialog extends JDialog {
                 + "settings (Esc), and Isolated Tech reads it only on this computer.");
         TextAreaStyler.informational(note);
         note.setForeground(UiColors.muted());
-        note.setSize(WIDTH, Short.MAX_VALUE);
+        Sizes.wrap(note, () -> px(WIDTH));
 
-        JPanel content = new JPanel(new BorderLayout(0, Dialogs.MARGIN));
+        JPanel content = new JPanel(Layouts.border(0, Dialogs.MARGIN));
         content.add(note, BorderLayout.NORTH);
         content.add(scroll, BorderLayout.CENTER);
         content.add(typed, BorderLayout.SOUTH);

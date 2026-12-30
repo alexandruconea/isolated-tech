@@ -89,6 +89,16 @@ class PlanetTemplateViewTest {
     }
 
     @Test
+    void itGrowsWithTheAppAroundItsMiddle() {
+        Place middle = view.place(new Point2D.Double(300, 200));
+        double step = view.step();
+        view.grow(1.5);
+
+        assertEquals(step * 1.5, view.step(), 1e-6);
+        near(300, 200, view.screen(middle));
+    }
+
+    @Test
     void itIsDraggedAlong() {
         Place place = view.place(new Point2D.Double(100, 100));
         view.pan(30, -20);

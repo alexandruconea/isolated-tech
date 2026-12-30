@@ -15,9 +15,9 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Gaps;
 import com.evefarm.util.Text;
 
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -318,9 +318,9 @@ final class IndustryFacilityForm {
         JPanel sellingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         sellingRow.setOpaque(false);
         sellingRow.add(brokerSpinner);
-        sellingRow.add(Box.createHorizontalStrut(14));
+        sellingRow.add(Gaps.across(14));
         sellingRow.add(UiColors.mutedLabel("Sales tax"));
-        sellingRow.add(Box.createHorizontalStrut(8));
+        sellingRow.add(Gaps.across(8));
         sellingRow.add(salesTaxLabel);
         form.place(UiColors.mutedLabel("Broker fee %"), 0, row, 1);
         form.place(sellingRow, 1, row, 1);

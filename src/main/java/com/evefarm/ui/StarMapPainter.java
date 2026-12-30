@@ -5,10 +5,10 @@ import com.evefarm.model.StarMap;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.ui.StarMapPins.Pin;
 import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.scale.Enlarged;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -83,14 +83,14 @@ final class StarMapPainter {
     private final List<Rectangle2D> reserved = new ArrayList<>();
     private final List<Text> texts = new ArrayList<>();
 
-    StarMapPainter(Scene scene, StarMapCamera camera, Component component) {
+    StarMapPainter(Scene scene, StarMapCamera camera, Enlarged view) {
         this.scene = scene;
         map = scene.map();
         look = scene.look();
         colors = look.colors();
         scale = camera.scale();
-        width = component.getWidth();
-        height = component.getHeight();
+        width = view.width();
+        height = view.height();
         xs = new double[map.size()];
         ys = new double[map.size()];
         for (int i = 0; i < xs.length; i++) {
@@ -106,9 +106,9 @@ final class StarMapPainter {
         scene.marked().forEach(i -> reserved.add(new Rectangle2D.Double(xs[i] - StarMapView.PORTRAIT / 2.0,
                 ys[i] - radius(i) - portraitHeight(scene.pins().containsKey(i)), StarMapView.PORTRAIT,
                 StarMapView.PORTRAIT)));
-        placePinNotes(component);
-        placeRegionNames(component);
-        placeSystemNames(component);
+        placePinNotes(view);
+        placeRegionNames(view);
+        placeSystemNames(view);
     }
 
     static double radius(StarMapLook look, double scale, int system) {
@@ -429,7 +429,7 @@ final class StarMapPainter {
         if (text.boxed()) {
             Rectangle2D room = text.room();
             g.setColor(colors.faded(colors.foreground(), 0.1));
-            g.fill(Shapes.box(room.getX(), room.getY(), room.getWidth(), room.getHeight(), 10));
+            g.fill(Shapes.boxAt100(room.getX(), room.getY(), room.getWidth(), room.getHeight(), 10));
             g.setColor(text.color());
             g.drawString(text.text(), x, y);
             return;
@@ -443,9 +443,9 @@ final class StarMapPainter {
         g.drawString(text.text(), x, y);
     }
 
-    private void placePinNotes(Component component) {
-        Font bold = component.getFont().deriveFont(Font.BOLD);
-        FontMetrics metrics = component.getFontMetrics(bold);
+    private void placePinNotes(Enlarged view) {
+        Font bold = view.font().deriveFont(Font.BOLD);
+        FontMetrics metrics = view.metrics(bold);
         scene.pins().forEach((system, pin) -> {
             String note = StarMapCard.shortened(pin.note(), metrics);
             double away = (PinMark.WIDTH + metrics.stringWidth(note)) / 2.0 + NOTE_GAP + EDGE;
@@ -457,12 +457,12 @@ final class StarMapPainter {
         });
     }
 
-    private void placeRegionNames(Component component) {
-        Font font = component.getFont();
+    private void placeRegionNames(Enlarged view) {
+        Font font = view.font();
         Font large = font.deriveFont(Map.of(TextAttribute.TRACKING, 0.06, TextAttribute.WEIGHT,
                 TextAttribute.WEIGHT_SEMIBOLD, TextAttribute.SIZE, (float) Math.clamp(8 + scale, 11, 18)));
-        FontMetrics metrics = component.getFontMetrics(large);
-        FontMetrics small = component.getFontMetrics(font);
+        FontMetrics metrics = view.metrics(large);
+        FontMetrics small = view.metrics(font);
         for (StarMap.Region region : map.regions()) {
             Rectangle2D area = shownArea(region);
             if (area == null) {
@@ -497,9 +497,9 @@ final class StarMapPainter {
         return left > right ? null : new Rectangle2D.Double(left, top, right - left, bottom - top);
     }
 
-    private void placeSystemNames(Component component) {
-        Font font = component.getFont();
-        FontMetrics metrics = component.getFontMetrics(font);
+    private void placeSystemNames(Enlarged view) {
+        Font font = view.font();
+        FontMetrics metrics = view.metrics(font);
         Color ink = colors.faded(colors.foreground(), 0.85);
         IntStream.of(visible).filter(i -> scale >= NAMES_FROM || priority(i) < 3).boxed()
                 .sorted(Comparator.comparingInt(this::priority)

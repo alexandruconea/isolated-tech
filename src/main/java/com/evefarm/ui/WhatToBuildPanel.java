@@ -14,10 +14,11 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -105,12 +106,11 @@ final class WhatToBuildPanel extends TabPanel {
             box.addActionListener(e -> filterChanged());
             tech.add(box);
         });
-        tech.add(Box.createHorizontalStrut(6));
+        tech.add(Gaps.across(6));
         categoryCombo.setToolTipText("Show only one category of products, such as Ship or Charge");
         ComboSizing.fix(categoryCombo, 170);
         JPanel choices = new JPanel(new WrapFlowLayout(0, 6));
-        choices.add(WrapFlowLayout.group(UiColors.mutedLabel("Blueprints"), scopeCombo,
-                Box.createHorizontalStrut(6)));
+        choices.add(WrapFlowLayout.group(UiColors.mutedLabel("Blueprints"), scopeCombo, Gaps.across(6)));
         choices.add(tech);
         choices.add(WrapFlowLayout.group(UiColors.mutedLabel("Category"), categoryCombo));
         scopeCombo.addActionListener(e -> scopeChanged());
@@ -125,19 +125,19 @@ final class WhatToBuildPanel extends TabPanel {
         progress.setStringPainted(true);
         rankButton.setToolTipText("Work out the blueprints again, with the Calculator's settings and today's prices");
         rankButton.addActionListener(e -> rank());
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
+        JPanel actions = new JPanel(Layouts.flow(FlowLayout.RIGHT, 8, 6));
         actions.add(progress);
         actions.add(rankButton);
         JPanel controls = new JPanel(new BorderLayout());
         controls.add(choices, BorderLayout.CENTER);
         controls.add(actions, BorderLayout.EAST);
-        JPanel lines = new JPanel(new BorderLayout(0, 2));
-        lines.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
+        JPanel lines = new JPanel(Layouts.border(0, 2));
+        lines.setBorder(Borders.empty(0, 6, 0, 0));
         lines.add(status, BorderLayout.NORTH);
         lines.add(assumptions, BorderLayout.SOUTH);
         assumptions.setVisible(everything);
         JPanel header = new JPanel(new BorderLayout());
-        header.setBorder(BorderFactory.createEmptyBorder(2, 6, 4, 12));
+        header.setBorder(Borders.empty(2, 6, 4, 12));
         header.add(controls, BorderLayout.NORTH);
         header.add(lines, BorderLayout.SOUTH);
 

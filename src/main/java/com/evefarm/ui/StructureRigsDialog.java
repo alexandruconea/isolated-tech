@@ -8,6 +8,8 @@ import com.evefarm.service.StructureRigs;
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.Text;
 
 import javax.swing.JButton;
@@ -22,7 +24,6 @@ import javax.swing.text.View;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -57,7 +58,7 @@ final class StructureRigsDialog extends JDialog {
         this.security = security;
         this.structure = current;
 
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         int row = 0;
         if (structures.size() > 1) {
             JComboBox<Structure> structureCombo = new JComboBox<>(structures.toArray(new Structure[0]));
@@ -210,15 +211,15 @@ final class StructureRigsDialog extends JDialog {
     }
 
     static void wrap(JLabel label, String text) {
-        if (text.isEmpty()) {
-            label.setText("");
-            label.setPreferredSize(new Dimension(SLOT_WIDTH, 0));
-            return;
-        }
-        label.setText("<html>" + Text.escapeHtml(text) + "</html>");
-        View view = (View) label.getClientProperty(BasicHTML.propertyKey);
-        view.setSize(SLOT_WIDTH, 0);
-        label.setPreferredSize(new Dimension(SLOT_WIDTH, (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS))));
+        label.setText(text.isEmpty() ? "" : "<html>" + Text.escapeHtml(text) + "</html>");
+        Scale.follow(label, "preferred", () -> {
+            Dimension size = Scale.size(SLOT_WIDTH, 0);
+            if (label.getClientProperty(BasicHTML.propertyKey) instanceof View view) {
+                view.setSize(size.width, 0);
+                size.height = (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS));
+            }
+            label.setPreferredSize(size);
+        });
     }
 
     private static void place(JPanel form, JComponent component, int column, int row) {

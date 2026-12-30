@@ -7,9 +7,11 @@ import com.evefarm.ui.StarMapOverlaySettings.Dial;
 import com.evefarm.ui.StarMapOverlaySettings.Names;
 import com.evefarm.ui.StarMapOverlaySettings.Part;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
+import com.evefarm.ui.scale.ScaledLook;
 import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import javax.swing.Icon;
 import javax.swing.JPanel;
@@ -134,6 +136,24 @@ class StarMapOverlayViewTest {
         assertEquals(FACE, color(image, WIDTH / 2 + 29, HEIGHT / 2));
         assertEquals(List.of(7L, 8L, 9L, 10L), asked.stream().distinct().sorted().toList());
         assertEquals(0, color(image, 1, 1).getAlpha());
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void itIsTheSameWhateverTheScaleOfTheApp() throws Exception {
+        Crew crew = new Crew(7, Map.of(at(PERIMETER), List.of(8L)));
+        show(JITA, crew);
+        BufferedImage usual = paint();
+
+        ScaledLook.scale(200);
+        setUp();
+        show(JITA, crew);
+        BufferedImage larger = paint();
+        for (int y = 0; y < HEIGHT; y++) {
+            for (int x = 0; x < WIDTH; x++) {
+                assertEquals(usual.getRGB(x, y), larger.getRGB(x, y), "at " + x + ", " + y);
+            }
+        }
     }
 
     @Test

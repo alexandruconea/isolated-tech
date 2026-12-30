@@ -11,19 +11,20 @@ import com.evefarm.service.PlanetChains;
 import com.evefarm.service.PlanetTemplateEdit;
 import com.evefarm.service.PlanetTemplateLinks;
 import com.evefarm.service.PlanetTemplateWork;
+import com.evefarm.ui.base.Shapes;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -43,6 +44,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 // where the buildings of a template are placed, moved and chosen
 final class PlanetTemplateCanvas extends JComponent {
@@ -90,9 +93,10 @@ final class PlanetTemplateCanvas extends JComponent {
         this.edit = edit;
         this.listener = listener;
         painter = new PlanetTemplatePainter(this, icons);
-        setFont(UIManager.getFont("Label.font"));
-        setPreferredSize(new Dimension(560, 380));
-        setMinimumSize(new Dimension(260, 160));
+        Fonts.ofLabels(this);
+        Scale.onChange(this, "view", view::grow);
+        Sizes.prefer(this, 560, 380);
+        Sizes.least(this, 260, 160);
         setFocusable(true);
         setToolTipText("");
         MouseAdapter mouse = new Mouse();
@@ -139,21 +143,21 @@ final class PlanetTemplateCanvas extends JComponent {
         ghost = null;
         painter.readTheme();
         if (isFirst || !isLookedAround
-                && !buildings().stream().allMatch(building -> view.shows(building.place(), EDGE / 2.0))) {
-            view.fit(buildings(), EDGE);
+                && !buildings().stream().allMatch(building -> view.shows(building.place(), px(EDGE) / 2.0))) {
+            view.fit(buildings(), px(EDGE));
         }
         repaint();
     }
 
     void reveal(int building) {
-        if (!view.shows(buildings().get(building).place(), EDGE / 2.0)) {
+        if (!view.shows(buildings().get(building).place(), px(EDGE) / 2.0)) {
             showAll();
         }
     }
 
     private void showAll() {
         isLookedAround = false;
-        view.fit(buildings(), EDGE);
+        view.fit(buildings(), px(EDGE));
         repaint();
     }
 
@@ -189,7 +193,7 @@ final class PlanetTemplateCanvas extends JComponent {
         super.setBounds(x, y, width, height);
         view.resize(width, height);
         if (!isLookedAround && work != null) {
-            view.fit(buildings(), EDGE);
+            view.fit(buildings(), px(EDGE));
         }
     }
 
@@ -199,7 +203,7 @@ final class PlanetTemplateCanvas extends JComponent {
     }
 
     private double diameter() {
-        return Math.clamp(view.step() * SHARE_OF_THE_GAP, SMALLEST, LARGEST);
+        return Math.clamp(view.step() * SHARE_OF_THE_GAP, px(SMALLEST), px(LARGEST));
     }
 
     private int at(Point point) {
@@ -280,7 +284,7 @@ final class PlanetTemplateCanvas extends JComponent {
 
         @Override
         public void mouseDragged(MouseEvent e) {
-            if (pressed == null || !isDragging && pressed.distance(e.getPoint()) < FAR_ENOUGH) {
+            if (pressed == null || !isDragging && pressed.distance(e.getPoint()) < px(FAR_ENOUGH)) {
                 return;
             }
             isDragging = true;
@@ -363,7 +367,7 @@ final class PlanetTemplateCanvas extends JComponent {
         }
         Graphics2D g = (Graphics2D) graphics.create();
         FlatUIUtils.setRenderingHints(g);
-        g.setFont(getFont().deriveFont(Font.BOLD, getFont().getSize2D() - 2));
+        g.setFont(getFont().deriveFont(Font.BOLD, getFont().getSize2D() - px(2f)));
         PlanetTemplate template = work.template();
         int moved = ghost == null || ghost.moved() == null ? -1 : ghost.moved();
         Set<Integer> lit = pointed >= 0 ? Set.of(pointed) : chosen;
@@ -388,7 +392,7 @@ final class PlanetTemplateCanvas extends JComponent {
             g.setColor(UiColors.withAlpha(painter.colors().accent(), 40));
             g.fill(frame);
             g.setColor(painter.colors().accent());
-            g.setStroke(new BasicStroke(1f));
+            g.setStroke(Shapes.thinLine());
             g.draw(frame);
         }
         g.dispose();
@@ -418,14 +422,14 @@ final class PlanetTemplateCanvas extends JComponent {
 
     private void badge(Graphics2D g, String text, double x, double y, Color color) {
         FontMetrics metrics = g.getFontMetrics();
-        double height = metrics.getAscent() + 1.0;
-        double width = Math.max(height, metrics.stringWidth(text) + 2.0 * BADGE_PADDING);
+        double height = metrics.getAscent() + px(1.0);
+        double width = Math.max(height, metrics.stringWidth(text) + 2.0 * px(BADGE_PADDING));
         RoundRectangle2D pill = new RoundRectangle2D.Double(x - width / 2, y - height / 2, width, height, height,
                 height);
         g.setColor(painter.colors().card());
         g.fill(pill);
         g.setColor(color);
-        g.setStroke(new BasicStroke(1f));
+        g.setStroke(Shapes.thinLine());
         g.draw(pill);
         g.drawString(text, (float) (x - metrics.stringWidth(text) / 2.0),
                 (float) (y + (metrics.getAscent() - metrics.getDescent()) / 2.0));

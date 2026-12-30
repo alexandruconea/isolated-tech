@@ -3,8 +3,10 @@ package com.evefarm.ui;
 import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -32,6 +34,8 @@ import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.function.Function;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class SuggestionPopup<T> {
 
     private static final String FIELD = "evefarm.suggestionField";
@@ -54,9 +58,10 @@ final class SuggestionPopup<T> {
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setFocusable(false);
         list.putClientProperty(FIELD, field);
+        Scale.drawnElsewhere(list);
         list.setCellRenderer(new Row(detail));
         Border border = UIManager.getBorder("PopupMenu.border");
-        list.setBorder(border != null ? border : BorderFactory.createLineBorder(UiColors.muted()));
+        list.setBorder(border != null ? border : Borders.frame(UiColors.muted()));
         listen();
         completion = new InlineCompletion(field, use, self -> refresh());
     }
@@ -158,10 +163,10 @@ final class SuggestionPopup<T> {
         model.clear();
         model.addAll(found);
         list.setSelectedIndex(0);
-        list.setFixedCellHeight(field.getFontMetrics(list.getFont()).getHeight() + 2 * ROW_PADDING);
+        list.setFixedCellHeight(field.getFontMetrics(list.getFont()).getHeight() + 2 * px(ROW_PADDING));
         list.setPreferredSize(null);
         Dimension needed = list.getPreferredSize();
-        Dimension size = new Dimension(Math.max(needed.width + WIDTH_SLACK, field.getWidth()), needed.height);
+        Dimension size = new Dimension(Math.max(needed.width + px(WIDTH_SLACK), field.getWidth()), needed.height);
         list.setPreferredSize(size);
         if (popup != null && size.equals(list.getSize())) {
             return;
@@ -194,9 +199,9 @@ final class SuggestionPopup<T> {
         private final JLabel extra = new JLabel();
 
         private Row(Function<T, String> detail) {
-            super(new BorderLayout(24, 0));
+            super(Layouts.border(24, 0));
             this.detail = detail;
-            setBorder(BorderFactory.createEmptyBorder(ROW_PADDING, 8, ROW_PADDING, 8));
+            setBorder(Borders.empty(ROW_PADDING, 8, ROW_PADDING, 8));
             name.putClientProperty("html.disable", Boolean.TRUE);
             extra.putClientProperty("html.disable", Boolean.TRUE);
             add(name, BorderLayout.CENTER);

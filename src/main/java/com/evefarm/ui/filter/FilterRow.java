@@ -4,8 +4,10 @@ import com.evefarm.ui.base.ButtonSizing;
 import com.evefarm.ui.base.ComboFilter;
 import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.InlineCompletion;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Scale;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -19,6 +21,8 @@ import javax.swing.event.DocumentListener;
 import java.awt.Dimension;
 import java.util.List;
 import java.util.function.Function;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class FilterRow extends JPanel {
 
@@ -39,7 +43,7 @@ final class FilterRow extends JPanel {
               Runnable onAdd, Runnable onRemove) {
         setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(GAP / 2, GAP, GAP / 2, GAP));
+        setBorder(Borders.empty(GAP / 2, GAP, GAP / 2, GAP));
 
         String[] columns = new String[columnNames.size() + 1];
         columns[0] = FilterCondition.ALL_COLUMNS;
@@ -59,12 +63,14 @@ final class FilterRow extends JPanel {
         List<JComponent> parts = List.of(enabledBox, logicCombo, columnCombo, operatorCombo, valueField,
                 ButtonSizing.row(2, addButton, removeButton));
         for (JComponent part : parts) {
-            Dimension size = part.getPreferredSize();
-            part.setMinimumSize(part == valueField ? new Dimension(MIN_VALUE_WIDTH, size.height) : size);
-            part.setMaximumSize(size);
+            Scale.follow(part, "room", () -> {
+                Dimension size = part.getPreferredSize();
+                part.setMinimumSize(part == valueField ? new Dimension(px(MIN_VALUE_WIDTH), size.height) : size);
+                part.setMaximumSize(size);
+            });
             part.setAlignmentY(CENTER_ALIGNMENT);
             if (getComponentCount() > 0) {
-                add(Box.createHorizontalStrut(GAP));
+                add(Gaps.across(GAP));
             }
             add(part);
         }

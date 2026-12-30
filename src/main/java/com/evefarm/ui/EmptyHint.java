@@ -17,6 +17,8 @@ import java.awt.Dimension;
 import java.awt.LayoutManager;
 import java.util.function.BooleanSupplier;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class EmptyHint extends JLabel {
 
     private static final int EDGE = 12;
@@ -68,19 +70,19 @@ final class EmptyHint extends JLabel {
     }
 
     private Dimension sizeIn(int width) {
-        Dimension size = getPreferredSize();
-        if (size.width <= width || !(getClientProperty(BasicHTML.propertyKey) instanceof View wrapped)) {
-            return size;
+        if (!(getClientProperty(BasicHTML.propertyKey) instanceof View wrapped)) {
+            return getPreferredSize();
         }
-        wrapped.setSize(width, 0);
-        return new Dimension(width, (int) Math.ceil(wrapped.getPreferredSpan(View.Y_AXIS)));
+        int shown = Math.min(width, (int) Math.ceil(wrapped.getView(0).getPreferredSpan(View.X_AXIS)));
+        wrapped.setSize(shown, 0);
+        return new Dimension(shown, (int) Math.ceil(wrapped.getPreferredSpan(View.Y_AXIS)));
     }
 
     private record OnlyWhenEmpty(EmptyHint hint, BooleanSupplier empty) implements LayoutManager {
 
         @Override
         public void layoutContainer(Container parent) {
-            Dimension size = empty.getAsBoolean() ? hint.sizeIn(parent.getWidth() - 2 * EDGE) : new Dimension();
+            Dimension size = empty.getAsBoolean() ? hint.sizeIn(parent.getWidth() - 2 * px(EDGE)) : new Dimension();
             hint.setBounds((parent.getWidth() - size.width) / 2, Math.max(0, (parent.getHeight() - size.height) / 2),
                     size.width, size.height);
         }

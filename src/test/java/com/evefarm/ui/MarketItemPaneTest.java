@@ -116,6 +116,15 @@ class MarketItemPaneTest {
     }
 
     @Test
+    void aSmallPaneLeavesOutTheNotes() throws Exception {
+        show(RIFTER_ITEM, MarketPlace.JITA, false);
+        untilItSays("|200.00 ISK|in Jita|");
+
+        runInTheWindow(() -> pane.setSize(500, 500));
+        Parts.until(() -> texts().contains("|200.00 ISK|Highest buy order|"), this::texts);
+    }
+
+    @Test
     void aSkinHasAnIconInTheTitle() {
         show(ASTERO_SKIN_ITEM, MarketPlace.JITA, false);
 

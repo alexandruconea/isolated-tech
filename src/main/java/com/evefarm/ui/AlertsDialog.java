@@ -8,8 +8,9 @@ import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
@@ -22,7 +23,6 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.event.WindowAdapter;
@@ -61,7 +61,7 @@ final class AlertsDialog extends JDialog {
             noteLabel.setIcon(Icons.WARNING);
         }
 
-        JPanel content = new JPanel(new BorderLayout(0, Dialogs.MARGIN));
+        JPanel content = new JPanel(Layouts.border(0, Dialogs.MARGIN));
         content.add(buildForm(), BorderLayout.CENTER);
         content.add(noteLabel, BorderLayout.SOUTH);
         Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), test, Dialogs.cancel(this)));
@@ -103,16 +103,16 @@ final class AlertsDialog extends JDialog {
         intelBox.addActionListener(e -> jumpsSpinner.setEnabled(intelBox.isSelected()));
         JPanel intel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         intel.add(intelBox);
-        intel.add(Box.createHorizontalStrut(6));
+        intel.add(Gaps.across(6));
         intel.add(jumpsSpinner);
-        intel.add(Box.createHorizontalStrut(6));
+        intel.add(Gaps.across(6));
         intel.add(new JLabel("jumps"));
         events.add(intel);
         JPanel ways = new JPanel(new GridLayout(0, 1));
         ways.add(desktopBox);
         ways.add(voiceBox);
 
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(Layouts.gridBag());
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.NORTHWEST;
         addRow(form, c, 0, "Tell me when:", events);

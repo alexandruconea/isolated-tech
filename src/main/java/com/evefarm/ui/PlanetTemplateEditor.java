@@ -30,6 +30,9 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.Steps;
 import com.evefarm.util.Text;
 
@@ -46,7 +49,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.WindowAdapter;
@@ -142,22 +144,22 @@ final class PlanetTemplateEditor extends JDialog {
         figures.setCompact(true);
         status.setForeground(UiColors.muted());
 
-        JPanel top = new JPanel(new BorderLayout(0, 2));
+        JPanel top = new JPanel(Layouts.border(0, 2));
         top.add(bar(), BorderLayout.NORTH);
         top.add(figures, BorderLayout.CENTER);
         JScrollPane notesScroll = new JScrollPane(notes, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         notesScroll.setBorder(BorderFactory.createEmptyBorder());
-        notesScroll.setPreferredSize(new Dimension(200, NOTES_HEIGHT));
+        Sizes.prefer(notesScroll, 200, NOTES_HEIGHT);
         JPanel surface = new JPanel(new BorderLayout());
-        surface.setBorder(BorderFactory.createLineBorder(UiColors.separator()));
+        surface.setBorder(Borders.frame(UiColors.separator()));
         surface.add(canvas, BorderLayout.CENTER);
-        JPanel middle = new JPanel(new BorderLayout(GAP, GAP));
+        JPanel middle = new JPanel(Layouts.border(GAP, GAP));
         middle.add(palette, BorderLayout.WEST);
         middle.add(surface, BorderLayout.CENTER);
         middle.add(buildingPanel, BorderLayout.EAST);
         middle.add(notesScroll, BorderLayout.SOUTH);
-        JPanel content = new JPanel(new BorderLayout(0, GAP));
+        JPanel content = new JPanel(Layouts.border(0, GAP));
         content.add(top, BorderLayout.NORTH);
         content.add(middle, BorderLayout.CENTER);
 
@@ -184,8 +186,8 @@ final class PlanetTemplateEditor extends JDialog {
             }
         });
         refresh(Set.of());
-        setMinimumSize(new Dimension(820, 500));
-        setPreferredSize(new Dimension(1120, 720));
+        Sizes.least(this, 820, 500);
+        Sizes.prefer(this, 1120, 720);
         pack();
         setLocationRelativeTo(owner);
     }
@@ -221,7 +223,7 @@ final class PlanetTemplateEditor extends JDialog {
         parts.add(OreTermsBar.part("For", groundCombo));
         parts.add(WrapFlowLayout.group(UiColors.mutedLabel("Built by " + Text.neverHtml(tools.builder().name())
                 + ", level " + PlanetTemplateText.level(level()))));
-        JPanel bar = new JPanel(new BorderLayout(GAP, 0));
+        JPanel bar = new JPanel(Layouts.border(GAP, 0));
         bar.add(parts, BorderLayout.CENTER);
         JPanel back = new JPanel(new BorderLayout());
         back.add(ButtonSizing.row(6, undoButton, redoButton), BorderLayout.NORTH);

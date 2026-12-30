@@ -2,16 +2,20 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.base.Shapes;
+import com.evefarm.ui.scale.Enlarged;
+import com.formdev.flatlaf.ui.FlatUIUtils;
 
+import javax.swing.JComponent;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
+import java.awt.Stroke;
 import java.util.List;
 
 record StarMapCard(String title, String badge, Color badgeColor, String detail, List<Fact> facts) {
@@ -20,16 +24,18 @@ record StarMapCard(String title, String badge, Color badgeColor, String detail, 
     private static final int COLUMN_GAP = 20;
     private static final int LONGEST_VALUE = 220;
     private static final int EDGE = 8;
+    private static final int ARC = 12;
 
-    void paint(Graphics2D g, Component component, StarMapColors colors, Rectangle buttons, double anchorX,
-               double anchorY, double gap) {
-        Font font = component.getFont();
+    void paint(Graphics2D g, Enlarged map, StarMapColors colors, Rectangle buttons, double anchorX, double anchorY,
+               double gap) {
+        Font font = map.font();
         Font bold = font.deriveFont(Font.BOLD, font.getSize2D() + 1);
-        FontMetrics metrics = component.getFontMetrics(font);
-        FontMetrics large = component.getFontMetrics(bold);
+        FontMetrics metrics = map.metrics(font);
+        FontMetrics large = map.metrics(bold);
         Dimension size = size(metrics, large);
-        Rectangle area = place(size, component.getSize(), buttons, anchorX, anchorY, gap);
-        paintBox(g, colors, area);
+        Rectangle area = place(size, map.size(), buttons, anchorX, anchorY, gap);
+        paintBox(g, colors, Shapes.boxAt100(area.x + 0.5, area.y + 0.5, area.width - 1, area.height - 1, ARC),
+                new BasicStroke(1));
 
         int left = area.x + PADDING;
         int right = area.x + area.width - PADDING;
@@ -54,12 +60,20 @@ record StarMapCard(String title, String badge, Color badgeColor, String detail, 
         }
     }
 
-    static void paintBox(Graphics2D g, StarMapColors colors, Rectangle area) {
-        Shape shape = Shapes.box(area.x + 0.5, area.y + 0.5, area.width - 1, area.height - 1, 12);
+    // behind the parts that lie on the map
+    static void paintUnder(JComponent part, Graphics graphics) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        FlatUIUtils.setRenderingHints(g);
+        paintBox(g, StarMapColors.ofTheme(), Shapes.edge(0, 0, part.getWidth(), part.getHeight(), ARC),
+                Shapes.thinLine());
+        g.dispose();
+    }
+
+    private static void paintBox(Graphics2D g, StarMapColors colors, Shape shape, Stroke outline) {
         g.setColor(colors.card());
         g.fill(shape);
         g.setColor(colors.border());
-        g.setStroke(new BasicStroke(1));
+        g.setStroke(outline);
         g.draw(shape);
     }
 

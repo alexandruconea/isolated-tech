@@ -9,11 +9,12 @@ import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -85,7 +86,7 @@ final class PlanetaryCard {
             body.stack(Titles.section("Storage"), SECTION_GAP);
             snapshot.storages().forEach(storage -> body.stack(storage(storage), ROW_GAP));
         }
-        CardPanel card = new CardPanel(new BorderLayout(0, SECTION_GAP));
+        CardPanel card = new CardPanel(Layouts.border(0, SECTION_GAP));
         card.add(body, BorderLayout.NORTH);
         card.add(footer(colony, snapshot), BorderLayout.SOUTH);
         return new FixedWidth(card, CARD_WIDTH);
@@ -177,7 +178,7 @@ final class PlanetaryCard {
                 : "ended " + DateUtil.span(Duration.between(extractor.ends(), at)) + " ago"));
         ends.setToolTipText(DateUtil.format(extractor.ends()));
         JPanel progress = row(null, new ShareBar(elapsed), ends);
-        progress.setBorder(BorderFactory.createEmptyBorder(0, ITEM + GAP, 0, 0));
+        progress.setBorder(Borders.empty(0, ITEM + GAP, 0, 0));
 
         Column column = new Column();
         column.stack(row(picture(extractor.productTypeId()),
@@ -222,7 +223,7 @@ final class PlanetaryCard {
                 .forEach(entry -> {
                     JLabel item = new JLabel(Text.count(entry.getValue()));
                     item.setIcon(picture(entry.getKey()).getIcon());
-                    item.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, SECTION_GAP));
+                    item.setBorder(Borders.empty(0, 0, 0, SECTION_GAP));
                     double worth = entry.getValue() * prices.getOrDefault(entry.getKey(), 0.0);
                     item.setToolTipText(catalog.item(entry.getKey()).name() + ": " + Text.count(entry.getValue())
                             + " units, " + Text.count(Math.round(
@@ -248,7 +249,7 @@ final class PlanetaryCard {
         JLabel stored = muted(new JLabel(worth > 0 ? IskFormatter.format(worth) : ""));
         stored.setToolTipText(worth > 0 ? "What the storage of this colony is worth at your prices" : null);
         JPanel footer = row(null, seen, stored);
-        footer.setBorder(BorderFactory.createEmptyBorder(0, 0, PADDING, 0));
+        footer.setBorder(Borders.empty(0, 0, PADDING, 0));
         return footer;
     }
 

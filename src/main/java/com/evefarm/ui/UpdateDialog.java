@@ -4,6 +4,10 @@ import com.evefarm.service.UpdateCategories;
 import com.evefarm.ui.DataUpdater.Category;
 import com.evefarm.ui.base.Dialogs;
 import com.evefarm.ui.base.Icons;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -25,10 +29,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class UpdateDialog extends JDialog {
 
-    private static final Dimension NOW_BUTTON_SIZE = new Dimension(100, 26);
-    private static final Dimension LARGEST_LIST = new Dimension(420, 460);
+    private static final int LIST_WIDTH = 420;
+    private static final int HIGHEST_LIST = 460;
     private static final int SCROLL_BAR_ROOM = 12;
 
     private record Row(Category category, JCheckBox box, JButton nowButton) {
@@ -62,7 +68,7 @@ final class UpdateDialog extends JDialog {
 
         JPanel list = new JPanel();
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-        list.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, SCROLL_BAR_ROOM));
+        list.setBorder(Borders.empty(0, 0, 0, SCROLL_BAR_ROOM));
         for (Category category : updater.categories()) {
             list.add(row(category));
         }
@@ -83,10 +89,10 @@ final class UpdateDialog extends JDialog {
         JScrollPane scrollPane = new JScrollPane(list, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
-        scrollPane.setPreferredSize(new Dimension(LARGEST_LIST.width,
-                Math.min(list.getPreferredSize().height, LARGEST_LIST.height)));
+        Scale.follow(scrollPane, "preferred", () -> scrollPane.setPreferredSize(new Dimension(px(LIST_WIDTH),
+                Math.min(list.getPreferredSize().height, px(HIGHEST_LIST)))));
 
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(Rows.of(12, allBox, firstCharacterRadio, allCharactersRadio), BorderLayout.NORTH);
         content.add(scrollPane, BorderLayout.CENTER);
         Dialogs.fill(this, content, Dialogs.confirming(this, updateButton, Dialogs.close(this)));
@@ -99,13 +105,13 @@ final class UpdateDialog extends JDialog {
             box.setToolTipText("Wallet, net worth, skill points and the other values of the Tracker");
         }
         JButton nowButton = new JButton("Now", Icons.PLAY);
-        nowButton.setPreferredSize(NOW_BUTTON_SIZE);
+        Sizes.prefer(nowButton, 100, 26);
         nowButton.setDisabledIcon(Icons.disabled(Icons.PLAY));
         nowButton.addActionListener(e -> updater.update(List.of(category.key()), firstCharacterRadio.isSelected()));
         rows.add(new Row(category, box, nowButton));
 
         JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 0));
+        panel.setBorder(Borders.empty(1, 0, 1, 0));
         panel.add(box, BorderLayout.CENTER);
         panel.add(nowButton, BorderLayout.EAST);
         return panel;

@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.scale.ScaledLook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -10,9 +11,12 @@ import javax.swing.JViewport;
 import javax.swing.UIManager;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -97,11 +101,10 @@ class WindowGroundTest {
 
     @Test
     void thereIsADotEvery24PixelsAtEveryScale() {
-        Color ground = UIManager.getColor("Panel.background");
-        int dot = new Color(ground.getRed() + 11, ground.getGreen() + 11, ground.getBlue() + 11).getRGB();
+        int dot = lighter(UIManager.getColor("Panel.background"));
         for (double scale : new double[]{1, 1.25, 1.5, 2}) {
             int size = (int) Math.round(240 * scale);
-            BufferedImage tile = WindowGround.tile(size);
+            BufferedImage tile = WindowGround.drawn(new WindowGround.Pattern(size, 1));
             int dots = 0;
             for (int y = 0; y < size; y++) {
                 for (int x = 0; x < size; x++) {
@@ -115,9 +118,28 @@ class WindowGroundTest {
     }
 
     @Test
+    void itsDotsGrowWithTheApp() {
+        int dot = lighter(UIManager.getColor("Panel.background"));
+        JComponent rows = part(0, 0, WIDTH, HEIGHT);
+        ScaledLook.scale(200);
+        try {
+            BufferedImage picture = picture(g -> WindowGround.paintUnderRows(g, rows));
+            List<Point> dots = IntStream.range(0, 48 * 48).mapToObj(at -> new Point(at % 48, at / 48))
+                    .filter(at -> picture.getRGB(at.x, at.y) == dot).toList();
+            assertEquals(List.of(new Point(24, 24), new Point(25, 24), new Point(24, 25), new Point(25, 25)), dots);
+        } finally {
+            ScaledLook.scale(100);
+        }
+    }
+
+    private static int lighter(Color ground) {
+        return new Color(ground.getRed() + 11, ground.getGreen() + 11, ground.getBlue() + 11).getRGB();
+    }
+
+    @Test
     void theGrainCanHardlyBeSeen() {
         Color ground = UIManager.getColor("Panel.background");
-        BufferedImage tile = WindowGround.tile(240);
+        BufferedImage tile = WindowGround.drawn(new WindowGround.Pattern(240, 1));
         double sum = 0;
         for (int y = 0; y < 240; y++) {
             for (int x = 0; x < 240; x++) {

@@ -18,6 +18,9 @@ import com.evefarm.ui.Figures.Figure;
 import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -65,26 +68,26 @@ final class PlanetPlanTab extends JPanel {
         SortableTables.withColumnChooser(needsTable, needsModel, "planetNeeds", tableServices.columns());
         RefiningParts.finish(tableServices.icons(), needsTable, needsModel);
 
-        FillViewportPanel page = new FillViewportPanel(new BorderLayout(0, GAP));
-        page.setBorder(BorderFactory.createEmptyBorder(8, 12, 12, 12));
+        FillViewportPanel page = new FillViewportPanel(Layouts.border(0, GAP));
+        page.setBorder(Borders.empty(8, 12, 12, 12));
         page.add(figures, BorderLayout.NORTH);
         page.add(sheet, BorderLayout.CENTER);
         sheetScroll = new JScrollPane(page);
         sheetScroll.setBorder(BorderFactory.createEmptyBorder());
-        sheetScroll.getVerticalScrollBar().setUnitIncrement(24);
+        Sizes.step(sheetScroll, 24);
 
         FillViewportPanel advicePage = new FillViewportPanel(new BorderLayout());
         advicePage.add(adviceList, BorderLayout.NORTH);
         JScrollPane adviceScroll = new JScrollPane(advicePage);
         adviceScroll.setBorder(BorderFactory.createEmptyBorder());
-        JPanel advice = new JPanel(new BorderLayout(0, 2));
-        advice.setBorder(BorderFactory.createEmptyBorder(8, 6, 0, 0));
+        JPanel advice = new JPanel(Layouts.border(0, 2));
+        advice.setBorder(Borders.empty(8, 6, 0, 0));
         advice.add(Titles.section("What would bring more"), BorderLayout.NORTH);
         advice.add(adviceScroll, BorderLayout.CENTER);
         JSplitPane side = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
                 RefiningParts.titled("What it takes", needsTable, new JLabel()), advice);
         side.setResizeWeight(0.55);
-        side.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 8));
+        side.setBorder(Borders.empty(0, 0, 8, 8));
         split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, side, sheetScroll);
         split.setBorder(BorderFactory.createEmptyBorder());
         DividerMemory.install(split, settings, SettingsDao.PLANET_PLAN_DIVIDER, SIDE_WIDTH);

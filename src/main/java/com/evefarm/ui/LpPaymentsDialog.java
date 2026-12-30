@@ -14,6 +14,8 @@ import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.Completions;
 import com.evefarm.util.Text;
 
@@ -31,7 +33,6 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.util.ArrayList;
@@ -61,7 +62,7 @@ final class LpPaymentsDialog extends JDialog {
         this.onChanged = onChanged;
         buildUi();
         load();
-        setSize(960, 480);
+        setSize(Scale.size(960, 480));
         setLocationRelativeTo(owner);
     }
 
@@ -107,7 +108,7 @@ final class LpPaymentsDialog extends JDialog {
         statusLabel.setToolTipText("Payments to LP stores from your wallet journal that are not recorded yet. "
                 + "Run Update > Journal to see the newest ones");
 
-        JPanel choose = new JPanel(new GridBagLayout());
+        JPanel choose = new JPanel(Layouts.gridBag());
         GridBagConstraints c = new GridBagConstraints();
         c.insets = new Insets(0, 0, 3, 8);
         c.anchor = GridBagConstraints.WEST;
@@ -125,7 +126,7 @@ final class LpPaymentsDialog extends JDialog {
         c.insets = new Insets(3, 0, 0, 0);
         choose.add(findField, c);
 
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(statusLabel, BorderLayout.NORTH);
         content.add(new JScrollPane(table), BorderLayout.CENTER);
         content.add(choose, BorderLayout.SOUTH);

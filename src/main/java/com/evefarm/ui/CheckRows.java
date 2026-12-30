@@ -1,21 +1,21 @@
 package com.evefarm.ui;
 
 import com.evefarm.ui.base.Tile;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.util.Collection;
 
 final class CheckRows extends JPanel {
 
     CheckRows() {
-        super(new GridBagLayout());
+        super(Layouts.gridBag());
         setBackground(UIManager.getColor("List.background"));
     }
 
@@ -27,7 +27,7 @@ final class CheckRows extends JPanel {
         place.fill = GridBagConstraints.HORIZONTAL;
         for (JCheckBox box : boxes) {
             Tile row = new Tile(new BorderLayout());
-            row.setBorder(BorderFactory.createEmptyBorder(1, 8, 1, 8));
+            row.setBorder(Borders.empty(1, 8, 1, 8));
             row.add(box);
             row.fill(null, Tile.pointed(this), box);
             box.setOpaque(false);

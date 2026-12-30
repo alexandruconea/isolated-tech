@@ -16,6 +16,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class ComparedPriceCells extends JComponent implements TableCellRenderer {
 
     private static final int GAP = 10;
@@ -47,7 +49,7 @@ final class ComparedPriceCells extends JComponent implements TableCellRenderer {
         FontMetrics metrics = getFontMetrics(getFont());
         int price = shown == null ? 0 : metrics.stringWidth(shown.toString());
         return new Dimension(around.left + price + (shown == null || shown.reference() ? 0
-                : GAP + metrics.stringWidth(WIDEST)) + around.right, metrics.getHeight() + 2);
+                : px(GAP) + metrics.stringWidth(WIDEST)) + around.right, metrics.getHeight() + px(2));
     }
 
     @Override
@@ -67,7 +69,7 @@ final class ComparedPriceCells extends JComponent implements TableCellRenderer {
                 g.setColor(selected ? getForeground() : !shown.trusted() ? UiColors.muted()
                         : TableStyler.colorOf(difference, UiColors.muted()));
                 g.drawString(percent, right - metrics.stringWidth(percent), baseline);
-                right -= metrics.stringWidth(WIDEST) + GAP;
+                right -= metrics.stringWidth(WIDEST) + px(GAP);
             }
             String price = shown.toString();
             g.setColor(shown.trusted() || selected ? getForeground() : UiColors.muted());

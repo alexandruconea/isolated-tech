@@ -10,8 +10,9 @@ import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -102,9 +103,9 @@ final class MarketChips extends JPanel {
 
     private Tile chip(MarketPlace market) {
         boolean chosen = market.equals(against);
-        Tile chip = new Tile(new BorderLayout(4, 0));
+        Tile chip = new Tile(Layouts.border(4, 0));
         JLabel name = new JLabel(market.toString());
-        chip.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, markets.size() > FEWEST ? 3 : 10));
+        chip.setBorder(Borders.empty(3, 10, 3, markets.size() > FEWEST ? 3 : 10));
         chip.add(name, BorderLayout.CENTER);
         if (markets.size() > FEWEST) {
             JButton remove = new JButton(Icons.CLOSE);

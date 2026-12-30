@@ -1,5 +1,7 @@
 package com.evefarm.ui;
 
+import com.evefarm.ui.scale.Borders;
+
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -20,7 +22,7 @@ final class CardsPane extends JScrollPane {
         hint.setMinimumSize(new Dimension());
         hint.setVisible(false);
         FillViewportPanel content = new FillViewportPanel(new BorderLayout());
-        content.setBorder(BorderFactory.createEmptyBorder(6, GAP, GAP, GAP));
+        content.setBorder(Borders.empty(6, GAP, GAP, GAP));
         content.add(cards, BorderLayout.NORTH);
         content.add(hint, BorderLayout.CENTER);
         setViewportView(content);

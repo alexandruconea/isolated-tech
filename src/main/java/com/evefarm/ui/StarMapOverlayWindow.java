@@ -6,9 +6,10 @@ import com.evefarm.ui.StarMapOverlaySettings.Piece;
 import com.evefarm.ui.StarMapOverlaySettings.Place;
 import com.evefarm.ui.StarMapOverlaySettings.Size;
 import com.evefarm.ui.StarMapOverlayView.Portraits;
-import com.formdev.flatlaf.ui.FlatUIUtils;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -16,7 +17,6 @@ import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -45,7 +45,7 @@ final class StarMapOverlayWindow {
     private final StarMapOverlaySheet map;
     private final StarMapOverlaySheet text;
     private final Supplier<List<Rectangle>> screens;
-    private final JPanel bar = new Bar();
+    private final JPanel bar = Scale.drawnElsewhere(new Bar());
     private final Hand hand = new Hand();
     private StarMapOverlayScene scene = StarMapOverlayScene.saying(" ");
     private Runnable done = () -> {
@@ -252,17 +252,14 @@ final class StarMapOverlayWindow {
     private static final class Bar extends JPanel {
 
         Bar() {
-            super(new BorderLayout(10, 0));
+            super(Layouts.border(10, 0));
             setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 8));
+            setBorder(Borders.empty(6, 12, 6, 8));
         }
 
         @Override
         protected void paintComponent(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            FlatUIUtils.setRenderingHints(g);
-            StarMapCard.paintBox(g, StarMapColors.ofTheme(), new Rectangle(getSize()));
-            g.dispose();
+            StarMapCard.paintUnder(this, graphics);
         }
     }
 

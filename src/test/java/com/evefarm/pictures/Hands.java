@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
+import static com.evefarm.ui.scale.Scale.px;
 import static com.evefarm.util.Elsewhere.runInTheWindow;
 
 final class Hands {
@@ -97,7 +98,7 @@ final class Hands {
     }
 
     Hands divide(int nth, int place) {
-        return use(JSplitPane.class, nth, "divider", split -> true, split -> split.setDividerLocation(place));
+        return use(JSplitPane.class, nth, "divider", split -> true, split -> split.setDividerLocation(px(place)));
     }
 
     private <T extends JComponent> Hands use(Class<T> type, int nth, String what, Predicate<T> wanted,

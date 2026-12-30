@@ -17,10 +17,11 @@ import com.evefarm.ui.base.ComboSizing;
 import com.evefarm.ui.base.Icons;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.DateUtil;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -36,7 +37,6 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.List;
@@ -398,22 +398,22 @@ public final class IndustryPanel extends TabPanel {
 
     private void buildUi() {
         setLayout(new BorderLayout());
-        JPanel resultSection = new JPanel(new BorderLayout(0, 6));
+        JPanel resultSection = new JPanel(Layouts.border(0, 6));
         resultSection.add(Titles.section("Result"), BorderLayout.NORTH);
         resultSection.add(resultCard.component(), BorderLayout.CENTER);
-        JPanel cards = new JPanel(new GridBagLayout());
-        cards.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 8));
+        JPanel cards = new JPanel(Layouts.gridBag());
+        cards.setBorder(Borders.empty(8, 8, 0, 8));
         column(cards, blueprintForm().section("Blueprint"), 0, 0);
         column(cards, facility.section(), 1, 0);
         column(cards, resultSection, 2, 1);
 
-        hintLabel.setBorder(BorderFactory.createEmptyBorder(8, 10, 2, 8));
+        hintLabel.setBorder(Borders.empty(8, 10, 2, 8));
         hintLabel.setIconTextGap(8);
         JPanel top = new JPanel(new BorderLayout());
         top.add(cards, BorderLayout.CENTER);
         top.add(hintLabel, BorderLayout.SOUTH);
         JPanel bottom = new JPanel(new BorderLayout());
-        bottom.setBorder(BorderFactory.createEmptyBorder(2, 8, 8, 8));
+        bottom.setBorder(Borders.empty(2, 8, 8, 8));
         bottom.add(production.tabs(), BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
         add(bottom, BorderLayout.CENTER);
@@ -434,10 +434,10 @@ public final class IndustryPanel extends TabPanel {
         characterCombo.setToolTipText("Whose skills build and invent it. Choose your industry character in "
                 + "Characters");
 
-        JPanel blueprintHeader = new JPanel(new BorderLayout(12, 0));
+        JPanel blueprintHeader = new JPanel(Layouts.border(12, 0));
         blueprintHeader.setOpaque(false);
         blueprintHeader.add(blueprintLabel, BorderLayout.CENTER);
-        JPanel chooseHolder = new JPanel(new GridBagLayout());
+        JPanel chooseHolder = new JPanel(Layouts.gridBag());
         chooseHolder.setOpaque(false);
         chooseHolder.add(chooseButton);
         blueprintHeader.add(chooseHolder, BorderLayout.EAST);
@@ -446,13 +446,13 @@ public final class IndustryPanel extends TabPanel {
         JPanel runsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         runsRow.setOpaque(false);
         runsRow.add(runsSpinner);
-        runsRow.add(Box.createHorizontalStrut(14));
+        runsRow.add(Gaps.across(14));
         runsRow.add(UiColors.mutedLabel("ME"));
-        runsRow.add(Box.createHorizontalStrut(8));
+        runsRow.add(Gaps.across(8));
         runsRow.add(meSpinner);
-        runsRow.add(Box.createHorizontalStrut(14));
+        runsRow.add(Gaps.across(14));
         runsRow.add(UiColors.mutedLabel("TE"));
-        runsRow.add(Box.createHorizontalStrut(8));
+        runsRow.add(Gaps.across(8));
         runsRow.add(teSpinner);
         ownedLabel.putClientProperty("html.disable", Boolean.TRUE);
         JPanel ownedRow = new JPanel(new BorderLayout()) {

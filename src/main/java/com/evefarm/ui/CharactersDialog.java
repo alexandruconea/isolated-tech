@@ -18,6 +18,8 @@ import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Sizes;
 import com.evefarm.util.DateUtil;
 
 import javax.swing.DefaultComboBoxModel;
@@ -38,7 +40,6 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -88,7 +89,7 @@ public final class CharactersDialog extends JDialog {
         table = new JTable(tableModel);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         TableStyler.style(table);
-        table.setRowHeight(MainCharacterMarks.LARGE_PORTRAIT_SIZE + 8);
+        Sizes.rows(table, MainCharacterMarks.LARGE_PORTRAIT_SIZE + 8);
         ColumnWidthMemory.install(table, "characters", appContext.tableColumnStateDao);
         DefaultTableCellRenderer nameRenderer = new DefaultTableCellRenderer() {
             @Override
@@ -110,7 +111,7 @@ public final class CharactersDialog extends JDialog {
         EmptyHint.in(table, "No characters yet.\nAdd Character... opens EVE's login page in your browser.");
 
         JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setPreferredSize(new Dimension(480, 220));
+        Sizes.prefer(scrollPane, 480, 220);
 
         addButton = new JButton("Add Character...", Icons.ADD);
         addButton.addActionListener(e -> onAddCharacter());
@@ -148,7 +149,7 @@ public final class CharactersDialog extends JDialog {
             roles.add(combo);
         }
 
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(Rows.of(8, ButtonSizing.row(4, addButton, removeButton, mainButton, copySettingsButton),
                 corporationBox), BorderLayout.NORTH);
         content.add(scrollPane, BorderLayout.CENTER);

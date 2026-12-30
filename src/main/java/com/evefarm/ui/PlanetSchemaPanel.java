@@ -13,6 +13,8 @@ import com.evefarm.ui.base.InlineCompletion;
 import com.evefarm.ui.base.Inputs;
 import com.evefarm.ui.base.UiColors;
 import com.evefarm.ui.base.WrapFlowLayout;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
 import com.evefarm.util.Completions;
 
 import javax.swing.BorderFactory;
@@ -103,14 +105,14 @@ final class PlanetSchemaPanel extends TabPanel {
         controls.add(WrapFlowLayout.group(dimBox));
         status.setForeground(UiColors.muted());
         StarMapColors colors = StarMapColors.ofTheme();
-        JPanel below = new JPanel(new BorderLayout(16, 0));
-        below.setBorder(BorderFactory.createEmptyBorder(0, 6, 6, 0));
+        JPanel below = new JPanel(Layouts.border(16, 0));
+        below.setBorder(Borders.empty(0, 6, 6, 0));
         below.add(status, BorderLayout.CENTER);
         below.add(Rows.of(16, legend(colors.hue(PlanetDiagram.BLUE), "Made from"),
                 legend(colors.hue(PlanetDiagram.ORANGE), "Goes into"),
                 legend(colors.hue(PlanetDiagram.RED), "Not there")), BorderLayout.EAST);
         JPanel bar = new JPanel(new BorderLayout());
-        bar.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 12));
+        bar.setBorder(Borders.empty(4, 6, 4, 12));
         bar.add(controls, BorderLayout.NORTH);
         bar.add(below, BorderLayout.CENTER);
         bar.add(facts, BorderLayout.SOUTH);

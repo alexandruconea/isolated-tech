@@ -11,6 +11,7 @@ import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.ui.StarMapPainter.Scene;
 import com.evefarm.ui.StarMapPainter.Text;
 import com.evefarm.ui.StarMapPins.Pin;
+import com.evefarm.ui.scale.Enlarged;
 import com.evefarm.ui.StarMapPins.Tone;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -52,6 +53,7 @@ class StarMapPainterTest {
             StarMapColors.ofTheme());
     private final StarMapCamera camera = new StarMapCamera();
     private final JPanel component = new JPanel();
+    private final Enlarged sheet = new Enlarged(component);
 
     StarMapPainterTest() {
         component.setSize(WIDTH, HEIGHT);
@@ -82,7 +84,7 @@ class StarMapPainterTest {
         camera.flyTo(0, 0, scale);
         camera.finish();
         return new StarMapPainter(new Scene(map, look, List.of(), jumps, jumps, List.of(), Way.NONE, Set.of(),
-                Shortcuts.NONE, inRange, selected, -1, Set.of(), Map.of(), List.of(LEGEND)), camera, component);
+                Shortcuts.NONE, inRange, selected, -1, Set.of(), Map.of(), List.of(LEGEND)), camera, sheet);
     }
 
     @ParameterizedTest
@@ -192,7 +194,7 @@ class StarMapPainterTest {
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
 
         new StarMapPainter(new Scene(two, security, List.of(), stops, stops, List.of(), Way.NONE, Set.of(),
-                Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, component).paint(picture, 1);
+                Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, sheet).paint(picture, 1);
 
         double from = camera.screenX(two.x(0));
         double to = camera.screenX(two.x(1));
@@ -243,7 +245,7 @@ class StarMapPainterTest {
     private BufferedImage paint(StarMap painted, StarMapLook security, Way other, Way pointed) {
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         new StarMapPainter(new Scene(painted, security, List.of(), List.of(), List.of(), List.of(other), pointed,
-                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, component)
+                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, sheet)
                 .paint(picture, 1);
         return picture;
     }
@@ -257,7 +259,7 @@ class StarMapPainterTest {
 
         List<List<String>> names = Stream.of(Way.NONE, other).map(pointed -> new StarMapPainter(new Scene(map, look,
                 List.of(), List.of(), List.of(), List.of(other), pointed, Set.of(), Shortcuts.NONE, null, -1,
-                -1, Set.of(), Map.of(), List.of()), camera, component).texts().stream().map(Text::text)
+                -1, Set.of(), Map.of(), List.of()), camera, sheet).texts().stream().map(Text::text)
                 .filter(name -> name.startsWith("Long")).sorted().toList()).toList();
 
         assertEquals(List.of(List.of(), other.stops().stream().map(stop -> map.system(stop).name()).sorted()
@@ -295,7 +297,7 @@ class StarMapPainterTest {
 
     private Rectangle2D nameOf(int system, List<Integer> stops, List<Rectangle> reserved) {
         return new StarMapPainter(new Scene(map, look, List.of(), List.of(), stops, List.of(), Way.NONE, Set.of(),
-                Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), reserved), camera, component).texts().stream()
+                Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), reserved), camera, sheet).texts().stream()
                 .filter(text -> text.text().equals(map.system(system).name())).map(Text::area).findFirst()
                 .orElse(null);
     }
@@ -313,7 +315,7 @@ class StarMapPainterTest {
             BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
             new StarMapPainter(new Scene(newEden, security, List.of(), List.of(), List.of(), List.of(), Way.NONE,
                     Set.of(), Shortcuts.NONE, null, -1, hovered, Set.of(), Map.of(), List.of()), camera,
-                    component).paint(picture, 1);
+                    sheet).paint(picture, 1);
             return picture.getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH);
         }).toList();
 
@@ -348,7 +350,7 @@ class StarMapPainterTest {
                 StarMapColors.ofTheme());
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         new StarMapPainter(new Scene(newEden, security, route, List.of(), List.of(), List.of(), Way.NONE, Set.of(),
-                shortcuts, null, selected, -1, Set.of(), Map.of(), List.of()), camera, component)
+                shortcuts, null, selected, -1, Set.of(), Map.of(), List.of()), camera, sheet)
                 .paint(picture, 1);
         return picture;
     }
@@ -418,7 +420,7 @@ class StarMapPainterTest {
         camera.finish();
 
         Set<String> names = new StarMapPainter(new Scene(map, look, route, List.of(), List.of(), List.of(), Way.NONE,
-                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, component).texts()
+                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), Map.of(), List.of()), camera, sheet).texts()
                 .stream().map(Text::text).collect(Collectors.toSet());
 
         assertTrue(names.containsAll(Stream.of(start + 1, start + 7).map(i -> map.system(i).name()).toList()),
@@ -455,7 +457,7 @@ class StarMapPainterTest {
         camera.flyTo(0, 0, scale);
         camera.finish();
         return new StarMapPainter(new Scene(map, look, List.of(), List.of(), List.of(), List.of(), Way.NONE,
-                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), pins, List.of(LEGEND)), camera, component);
+                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), pins, List.of(LEGEND)), camera, sheet);
     }
 
     private Rectangle2D headOfThePin(int system) {

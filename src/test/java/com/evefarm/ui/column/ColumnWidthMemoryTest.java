@@ -3,8 +3,11 @@ package com.evefarm.ui.column;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.TableColumnStateDao;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.ScaledLook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
@@ -131,6 +134,29 @@ class ColumnWidthMemoryTest {
         assertEquals("Price", title(table, "price"));
         drag(table, column(table, "name"), 200);
         assertEquals("Name", title(table, "name"));
+    }
+
+    @Test
+    @ExtendWith(ScaledLook.class)
+    void aWidthIsKeptAsItIsAt100AndGrowsWithTheApp() throws Exception {
+        JTable table = Scale.drawnElsewhere(itemsTable());
+        ColumnWidthMemory.install(table, "items", dao);
+        drag(table, column(table, "name"), 200);
+        JTable never = Scale.drawnElsewhere(itemsTable());
+        int price = column(never, "price").getPreferredWidth();
+
+        ScaledLook.scale(150);
+        assertEquals(300, column(table, "name").getPreferredWidth());
+        assertEquals(iconCellWidth(table), column(table, "icon").getPreferredWidth());
+        assertEquals(1.5 * price, column(never, "price").getPreferredWidth(), 1, "it was never dragged");
+        drag(table, column(table, "name"), 360);
+        assertEquals(240, dao.findWidths("items").get("name"));
+        JTable reopened = itemsTable();
+        ColumnWidthMemory.install(reopened, "items", dao);
+        assertEquals(360, column(reopened, "name").getPreferredWidth());
+
+        ScaledLook.scale(100);
+        assertEquals(240, column(table, "name").getPreferredWidth());
     }
 
     private static String title(JTable table, String key) {

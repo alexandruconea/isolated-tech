@@ -19,11 +19,14 @@ import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.ui.column.TableStyler;
+import com.evefarm.ui.scale.Fonts;
+import com.evefarm.ui.scale.Gaps;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -37,16 +40,17 @@ import javax.swing.SpinnerNumberModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 final class LpSeveralTimesDialog extends JDialog {
 
     private static final int MAX_TIMES = 100_000;
-    private static final int SCREEN_MARGIN_PX = 40;
+    private static final int SCREEN_MARGIN = 40;
 
     private record SaleRow(String how, Sale sale, String daysToSell) {
     }
@@ -119,7 +123,7 @@ final class LpSeveralTimesDialog extends JDialog {
     private final JTextArea warningArea = new JTextArea();
     private JitaOrders orders;
     private String outputName;
-    private int tableWidth = 760;
+    private int tableWidth = px(760);
 
     private LpSeveralTimesDialog(Window owner, TableServices tableServices, LpOfferDepthService lpOfferDepthService,
                                  TypeNameCacheService typeNameCacheService, LpOfferRow offer, SellingFees fees,
@@ -162,14 +166,14 @@ final class LpSeveralTimesDialog extends JDialog {
         JPanel controls = new JPanel();
         controls.setLayout(new BoxLayout(controls, BoxLayout.X_AXIS));
         controls.add(timesLabel);
-        controls.add(Box.createHorizontalStrut(6));
+        controls.add(Gaps.across(6));
         controls.add(timesSpinner);
-        controls.add(Box.createHorizontalStrut(8));
+        controls.add(Gaps.across(8));
         controls.add(UiColors.mutedLabel(lpHint(yourLp, offer.lpCost())));
-        controls.add(Box.createHorizontalStrut(12));
+        controls.add(Gaps.across(12));
         controls.add(refreshButton);
 
-        JPanel header = new JPanel(new GridBagLayout());
+        JPanel header = new JPanel(Layouts.gridBag());
         GridBagConstraints h = new GridBagConstraints();
         h.gridx = 0;
         h.weightx = 1;
@@ -187,10 +191,11 @@ final class LpSeveralTimesDialog extends JDialog {
         TableStyler.style(saleTable);
         ColumnWidthMemory.install(purchaseTable, "lpSeveralTimesPurchases", tableServices.columns());
         ColumnWidthMemory.install(saleTable, "lpSeveralTimesSales", tableServices.columns());
-        int rowHeight = purchaseTable.getRowHeight();
-        int purchaseRows = Math.clamp(offer.requiredItems().size() + offer.buildMaterials().size(), 3, 10);
-        purchaseTable.setPreferredScrollableViewportSize(new Dimension(tableWidth, rowHeight * purchaseRows));
-        saleTable.setPreferredScrollableViewportSize(new Dimension(tableWidth, saleTable.getRowHeight() * 2));
+        fitRows();
+        Scale.onChange(saleTable, "viewport", grown -> {
+            tableWidth = (int) Math.round(tableWidth * grown);
+            fitRows();
+        });
 
         costLabel.putClientProperty("html.disable", Boolean.TRUE);
         warningArea.setEditable(false);
@@ -198,10 +203,10 @@ final class LpSeveralTimesDialog extends JDialog {
         warningArea.setOpaque(false);
         warningArea.setLineWrap(true);
         warningArea.setWrapStyleWord(true);
-        warningArea.setFont(costLabel.getFont());
+        Fonts.ofLabels(warningArea);
         warningArea.setForeground(UiColors.danger());
 
-        JPanel body = new JPanel(new GridBagLayout());
+        JPanel body = new JPanel(Layouts.gridBag());
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
         c.weightx = 1;
@@ -222,7 +227,7 @@ final class LpSeveralTimesDialog extends JDialog {
         body.add(costLabel, c);
         body.add(warningArea, c);
 
-        JPanel content = new JPanel(new BorderLayout(0, 8));
+        JPanel content = new JPanel(Layouts.border(0, 8));
         content.add(header, BorderLayout.NORTH);
         content.add(body, BorderLayout.CENTER);
         Dialogs.fill(this, content, UiColors.mutedLabel(tableText(offer, averagePrices)),
@@ -264,6 +269,13 @@ final class LpSeveralTimesDialog extends JDialog {
         fitTables();
     }
 
+    private void fitRows() {
+        int purchases = Math.clamp(offer.requiredItems().size() + offer.buildMaterials().size(), 3, 10);
+        purchaseTable.setPreferredScrollableViewportSize(new Dimension(tableWidth,
+                purchaseTable.getRowHeight() * purchases));
+        saleTable.setPreferredScrollableViewportSize(new Dimension(tableWidth, saleTable.getRowHeight() * 2));
+    }
+
     private void fitTables() {
         TableStyler.packColumns(purchaseTable);
         TableStyler.packColumns(saleTable);
@@ -272,13 +284,10 @@ final class LpSeveralTimesDialog extends JDialog {
             return;
         }
         tableWidth = width;
-        purchaseTable.setPreferredScrollableViewportSize(new Dimension(width,
-                purchaseTable.getPreferredScrollableViewportSize().height));
-        saleTable.setPreferredScrollableViewportSize(new Dimension(width,
-                saleTable.getPreferredScrollableViewportSize().height));
+        fitRows();
         Dimension preferred = getPreferredSize();
         int screenWidth = getGraphicsConfiguration() == null ? preferred.width
-                : getGraphicsConfiguration().getBounds().width - SCREEN_MARGIN_PX;
+                : getGraphicsConfiguration().getBounds().width - px(SCREEN_MARGIN);
         setSize(Math.max(getWidth(), Math.min(preferred.width, screenWidth)), Math.max(getHeight(), preferred.height));
     }
 

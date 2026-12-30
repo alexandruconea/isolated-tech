@@ -18,6 +18,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 
+import static com.evefarm.ui.scale.Scale.px;
+
 public final class NewEdenButtonUI extends FlatButtonUI {
 
     private static final int LIT = 26;
@@ -78,7 +80,7 @@ public final class NewEdenButtonUI extends FlatButtonUI {
         FlatUIUtils.setRenderingHints(g);
         float edge = FlatUIUtils.getBorderFocusWidth(button);
         Shape box = Shapes.cutBox(edge, edge, button.getWidth() - 2 * edge, button.getHeight() - 2 * edge,
-                CutOutline.CORNER);
+                px(CutOutline.CORNER));
         g.setColor(background);
         g.fill(box);
         if (glow.level() > 0) {
@@ -87,7 +89,7 @@ public final class NewEdenButtonUI extends FlatButtonUI {
             g.fill(box);
             g.clip(box);
             for (int wide = 1; wide <= HALO; wide++) {
-                g.setStroke(new BasicStroke(2 * wide + 1));
+                g.setStroke(new BasicStroke(px(2f * wide + 1)));
                 g.setColor(UiColors.withAlpha(accent, Math.round(HALO_LIT * glow.level())));
                 g.draw(box);
             }

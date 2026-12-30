@@ -5,6 +5,10 @@ import com.evefarm.ui.base.FontAwesome;
 import com.evefarm.ui.base.PointedRow;
 import com.evefarm.ui.base.Tile;
 import com.evefarm.ui.base.UiColors;
+import com.evefarm.ui.scale.Borders;
+import com.evefarm.ui.scale.Layouts;
+import com.evefarm.ui.scale.Scale;
+import com.evefarm.ui.scale.Sizes;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -25,6 +29,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.function.Consumer;
+
+import static com.evefarm.ui.scale.Scale.px;
 
 final class StarMapList extends JList<StarMapList.Entry> {
 
@@ -69,11 +75,12 @@ final class StarMapList extends JList<StarMapList.Entry> {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
-        setFixedCellHeight(getFontMetrics(getFont()).getHeight() + 2 * ROW_PADDING);
+        Scale.follow(this, "rows",
+                () -> setFixedCellHeight(getFontMetrics(getFont()).getHeight() + 2 * px(ROW_PADDING)));
     }
 
     private boolean isOnRemove(Point point) {
-        return onRemoved != null && point.x >= getWidth() - REMOVE_WIDTH;
+        return onRemoved != null && point.x >= getWidth() - px(REMOVE_WIDTH);
     }
 
     private void pointAt(int row, boolean onRemove) {
@@ -109,7 +116,7 @@ final class StarMapList extends JList<StarMapList.Entry> {
         JScrollPane scroll = new JScrollPane(this, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setPreferredSize(new Dimension(WIDTH, 100));
+        Sizes.prefer(scroll, WIDTH, 100);
         return scroll;
     }
 
@@ -122,14 +129,14 @@ final class StarMapList extends JList<StarMapList.Entry> {
         private boolean pointed;
 
         private Row() {
-            super(new BorderLayout(8, 0));
+            super(Layouts.border(8, 0));
             setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(ROW_PADDING, 8, ROW_PADDING, 10));
+            setBorder(Borders.empty(ROW_PADDING, 8, ROW_PADDING, 10));
             name.setIconTextGap(8);
             for (JLabel label : List.of(name, detail, value)) {
                 label.putClientProperty("html.disable", Boolean.TRUE);
             }
-            JPanel right = new JPanel(new BorderLayout(12, 0));
+            JPanel right = new JPanel(Layouts.border(12, 0));
             right.setOpaque(false);
             right.add(value, BorderLayout.CENTER);
             if (onRemoved != null) {
